@@ -62,6 +62,26 @@ export const routes: Routes = [
           import('../flooring/flooring.page').then((m) => m.FlooringPage),
       },
       {
+        path: 'scan',
+        loadComponent: () =>
+          import('../scan/scan.page').then((m) => m.ScanPage),
+      },
+      {
+        path: 'scan/:id',
+        loadComponent: () =>
+          import('../scan-viewer/scan-viewer.page').then((m) => m.ScanViewerPage),
+      },
+      {
+        path: 'demo-threejs',
+        loadComponent: () =>
+          import('../demo-threejs/demo-threejs.page').then((m) => m.DemoThreejsPage),
+      },
+      {
+        path: 'demo-threejs/:id',
+        loadComponent: () =>
+          import('../demo-threejs/apartment-viewer.page').then((m) => m.ApartmentViewerPage),
+      },
+      {
         path: 'result/:id',
         loadComponent: () =>
           import('../result/result.page').then((m) => m.ResultPage),

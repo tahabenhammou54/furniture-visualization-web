@@ -1,0 +1,14 @@
+visitor.glb
+
+Built with MPFB (MakeHuman Plugin For Blender) from assets of the MakeHuman Community asset
+collection, all released under CC0 1.0 (public domain):
+
+- base mesh, "game engine" skeleton and weights, young_caucasian_female skin, low-poly eyes,
+  eyelashes02, ponytail01, shoes04: MakeHuman (CC0 since September 2020)
+- toigo_fisherman_sweater, toigo_wool_pants: MRT (CC0)
+- mindfront_eyebrows_03: Mindfront (CC0)
+
+https://static.makehumancommunity.org/assets/assetpacks.html
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The walk is not an animation clip: it is computed in src/app/demo-threejs/apartment-visitor.ts.

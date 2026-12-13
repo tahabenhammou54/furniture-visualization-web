@@ -1,0 +1,309 @@
+<ion-content [fullscreen]="true" [scrollY]="false" class="ion-no-padding">
+  <div #root class="viewer" [class.editing]="editing()" [class.presenting]="presenting()" [class.comparing]="compare()">
+    <div class="workspace">
+      <div #stage class="stage"></div>
+      <div #stage2 class="stage stage2"></div>
+
+      @if (compare()) {
+        <div class="split-line"></div>
+        <div class="glass side-tag side-tag--left hud">Current</div>
+        <div class="glass compare-bar hud">
+          <select class="select" [ngModel]="compareChoice()" (ngModelChange)="setCompare($event)" aria-label="Compare with">
+            @for (o of compareOptions(); track o.id) { <option [value]="o.id">{{ o.group }}: {{ o.label }}</option> }
+          </select>
+          <button type="button" class="ghost" (click)="useCompared()"><ion-icon name="checkmark-outline"></ion-icon>Use this</button>
+          <button type="button" class="icon" (click)="closeCompare()" title="Close comparison"><ion-icon name="close-outline"></ion-icon></button>
+        </div>
+      }
+
+      @if (!spec() && !error()) {
+        <div class="center">
+          <div class="card">
+            <div class="spinner"></div>
+            <div class="text-sm font-semibold mt-3">
+              @if (apt()?.status === 'processing') { Building the apartment… } @else { Loading… }
+            </div>
+            @if (apt()?.status === 'processing') {
+              <div class="bar mt-3"><div class="bar-fill" [style.width.%]="(apt()?.progress ?? 0) * 100"></div></div>
+            }
+          </div>
+        </div>
+      }
+      @if (error()) {
+        <div class="center">
+          <div class="card">
+            <ion-icon name="warning-outline" class="text-3xl text-red-500"></ion-icon>
+            <div class="text-sm mt-2">{{ error() }}</div>
+            <button type="button" class="pill mt-4" (click)="goBack()">Back</button>
+          </div>
+        </div>
+      }
+
+      @if (presenting()) {
+        <button type="button" class="glass show-tools" (click)="presenting.set(false)" title="Show controls" aria-label="Show controls"><ion-icon name="expand-outline"></ion-icon></button>
+      }
+
+      <!-- Top bar -->
+      <div class="top hud">
+        <button type="button" class="glass identity" (click)="goBack()" aria-label="Back">
+          <ion-icon name="arrow-back-outline"></ion-icon>
+          <span class="identity-text">
+            <strong>{{ spec()?.name || apt()?.name }}</strong>
+            @if (spec()) { <span>{{ activeRoom() ? roomName(activeRoom()) : spec()!.rooms.length + ' rooms · ' + totalArea() + ' m²' }}</span> }
+          </span>
+        </button>
+
+        @if (spec()) {
+          <div class="glass modes" role="group" aria-label="View">
+            <button type="button" [class.on]="view() === 'dollhouse'" (click)="setView('dollhouse')"><ion-icon name="cube-outline"></ion-icon><span>Dollhouse</span></button>
+            <button type="button" [class.on]="view() === 'plan'" (click)="setView('plan')"><ion-icon name="map-outline"></ion-icon><span>Plan</span></button>
+            <button type="button" [class.on]="view() === 'room'" (click)="setView('room')"><ion-icon name="enter-outline"></ion-icon><span>Walk</span></button>
+          </div>
+
+          <div class="tools">
+            <div class="glass actions">
+              <button type="button" class="icon" [class.on]="time() === 'golden'" (click)="toggleTime()" [title]="time() === 'day' ? 'Golden hour' : 'Daylight'"><ion-icon [name]="time() === 'day' ? 'sunny-outline' : 'partly-sunny-outline'"></ion-icon></button>
+              <button type="button" class="icon" [class.on]="lowWalls()" (click)="toggleLowWalls()" [title]="lowWalls() ? 'Show full walls' : 'Low walls'"><ion-icon name="reorder-two-outline"></ion-icon></button>
+              <button type="button" class="icon" [class.on]="overlay()" (click)="toggleOverlay()" [disabled]="!apt()?.planImage" title="Check against the uploaded plan"><ion-icon name="layers-outline"></ion-icon></button>
+              <button type="button" class="icon" [class.on]="!furniture()" (click)="toggleFurniture()" title="Show / hide furniture"><ion-icon [name]="furniture() ? 'eye-outline' : 'eye-off-outline'"></ion-icon></button>
+              <button type="button" class="icon" [class.on]="avatar()" (click)="toggleAvatar()" [title]="avatar() ? 'Hide the visitor' : 'Walk through as a visitor'"><ion-icon name="walk-outline"></ion-icon></button>
+              <button type="button" class="icon" [class.on]="compare()" (click)="toggleCompare()" title="Compare two layouts side by side"><ion-icon name="git-compare-outline"></ion-icon></button>
+              <button type="button" class="icon" [class.on]="mediaOpen()" (click)="toggleMedia()" title="Photos and plan"><ion-icon name="images-outline"></ion-icon></button>
+              <button type="button" class="icon" (click)="screenshot()" title="Save a photo"><ion-icon name="camera-outline"></ion-icon></button>
+              <button type="button" class="icon" (click)="toggleFullscreen()" [title]="fullscreen() ? 'Exit full screen' : 'Full screen'"><ion-icon [name]="fullscreen() ? 'contract-outline' : 'expand-outline'"></ion-icon></button>
+              <button type="button" class="icon" (click)="presenting.set(true)" title="Hide controls"><ion-icon name="scan-outline"></ion-icon></button>
+              <button type="button" class="icon" [class.on]="infoOpen()" (click)="infoOpen.set(!infoOpen()); helpOpen.set(false); mediaOpen.set(false)" title="Details and files"><ion-icon name="information-circle-outline"></ion-icon></button>
+            </div>
+            <button type="button" class="pine" (click)="toggleEdit()">
+              <ion-icon [name]="editing() ? 'close-outline' : 'brush-outline'"></ion-icon><span>{{ editing() ? 'Done' : 'Redesign' }}</span>
+            </button>
+          </div>
+        }
+      </div>
+
+      <!-- Rooms -->
+      @if (spec()) {
+        <div class="glass rooms hud">
+          @for (r of rooms(); track r.id) {
+            <button type="button" class="room" [class.on]="activeRoom() === r.id" (click)="enter(r.id)">
+              <span class="room-text"><strong>{{ r.name }}</strong><span>{{ r.area | number: '1.0-1' }} m²@if (r.fromPhoto) { · photo }</span></span>
+            </button>
+          }
+        </div>
+
+        <div class="zoom hud">
+          <div class="glass zoom-tools">
+            <button type="button" class="icon" (click)="zoom(1.25)" title="Zoom in"><ion-icon name="add-outline"></ion-icon></button>
+            <button type="button" class="icon" (click)="zoom(0.8)" title="Zoom out"><ion-icon name="remove-outline"></ion-icon></button>
+            <button type="button" class="icon" (click)="resetView()" title="Reset view"><ion-icon name="locate-outline"></ion-icon></button>
+          </div>
+          <button type="button" class="glass help-btn" [class.on]="helpOpen()" (click)="helpOpen.set(!helpOpen()); infoOpen.set(false); mediaOpen.set(false)" title="Controls" aria-label="Controls">?</button>
+        </div>
+      }
+
+      @if (helpOpen()) {
+        <div class="glass info hud">
+          <div class="info-title">Controls</div>
+          <div class="info-row"><span>Orbit / look around</span><span>Drag</span></div>
+          <div class="info-row"><span>Zoom</span><span>Scroll or + −</span></div>
+          <div class="info-row"><span>Walk into a room</span><span>Click its floor</span></div>
+          <div class="info-row"><span>Walk</span><span>W A S D / arrows</span></div>
+          <div class="info-row"><span>Walk faster</span><span>Shift</span></div>
+          <div class="info-row"><span>Walk to a spot</span><span>Click the floor</span></div>
+          <div class="info-row"><span>See a visitor walk</span><span>Walking-person button</span></div>
+          <div class="info-title mt-3">Redesign</div>
+          <div class="info-row"><span>Move a piece</span><span>Drag it</span></div>
+          <div class="info-row"><span>Move art or a mirror</span><span>Drag along the walls</span></div>
+          <div class="info-row"><span>Rotate</span><span>R / Shift+R</span></div>
+          <div class="info-row"><span>Duplicate</span><span>Ctrl+D</span></div>
+          <div class="info-row"><span>Delete</span><span>Del</span></div>
+          <div class="info-row"><span>Undo / redo</span><span>Ctrl+Z / Ctrl+Y</span></div>
+        </div>
+      }
+
+      @if (infoOpen() && spec(); as s) {
+        <div class="glass info hud">
+          <div class="info-title">How this apartment was built</div>
+          <div class="info-row"><span>Scale</span><span>{{ scaleLabel() }}</span></div>
+          <div class="info-row"><span>Precision</span><span>2.5 cm grid</span></div>
+          <div class="info-row"><span>Walls / openings</span><span>{{ s.walls.length }} / {{ s.openings.length }}</span></div>
+          <div class="info-row"><span>Rooms with a photo</span><span>{{ photoRooms() }}</span></div>
+          @if (localSpec()) { <div class="note">Showing a JSON file you opened (not saved).</div> }
+          @for (w of s.warnings; track w) { <div class="note"><ion-icon name="warning-outline"></ion-icon> {{ w }}</div> }
+          <div class="file-row">
+            <button type="button" class="ghost" (click)="downloadJson()"><ion-icon name="download-outline"></ion-icon>Apartment JSON</button>
+            <label class="ghost"><input type="file" accept="application/json,.json" hidden (change)="loadJson($any($event.target).files); $any($event.target).value = ''" /><ion-icon name="cloud-upload-outline"></ion-icon>Open JSON</label>
+            <button type="button" class="ghost" (click)="rebuild()" [disabled]="rebuilding()"><ion-icon name="refresh-outline" [class.spin]="rebuilding()"></ion-icon>Rebuild</button>
+          </div>
+          <p class="info-foot">Same plan and photos always give this exact apartment. Use the layers button to check it against your plan.</p>
+        </div>
+      }
+
+      @if (mediaOpen()) {
+        <div class="glass info media hud">
+          <div class="info-title">Photos and plan</div>
+          @if (mediaLoading()) { <div class="dim">Loading…</div> }
+          @if (media(); as m) {
+            @if (m.plan) {
+              <button type="button" class="thumb thumb--plan" (click)="zoomed.set(m.plan)"><img [src]="m.plan" alt="Uploaded floor plan" /><span>Floor plan</span></button>
+            }
+            @if (m.photos.length) {
+              <div class="thumbs">
+                @for (p of m.photos; track $index) {
+                  <button type="button" class="thumb" (click)="zoomed.set(p.image)"><img [src]="p.image" alt="Room photo" /><span>{{ roomName(p.room) || 'Not matched to a room' }}</span></button>
+                }
+              </div>
+            } @else if (m.photoCount) {
+              <p class="info-foot">{{ m.photoCount }} photo{{ m.photoCount > 1 ? 's were' : ' was' }} used to build this apartment, before photos were kept. Upload it again to see them here.</p>
+            } @else {
+              <p class="info-foot">No room photos were uploaded: the rooms were furnished from the plan alone.</p>
+            }
+          }
+        </div>
+      }
+
+      @if (zoomed(); as z) {
+        <div class="lightbox" (click)="zoomed.set(null)">
+          <img [src]="z" alt="" />
+          <button type="button" class="glass icon lightbox-close" aria-label="Close"><ion-icon name="close-outline"></ion-icon></button>
+        </div>
+      }
+
+      @if (spec() && !editing()) {
+        <div class="glass caption hud">
+          @if (compare()) { Both sides move together · left is your layout } @else if (view() === 'room') { Drag to look · W A S D to walk · click the floor to walk there · click a piece to edit it } @else { Click a room to walk in · click a piece to edit it }
+        </div>
+      }
+    </div>
+
+    <!-- Redesign panel -->
+    @if (editing() && spec()) {
+      <aside class="panel" aria-label="Redesign">
+        <header class="panel-head">
+          <h2>Redesign</h2>
+          <span class="save-state">{{ saveState() === 'saving' ? 'Saving…' : saveState() === 'saved' ? 'Saved' : '' }}</span>
+          <button type="button" class="icon" (click)="undo()" [disabled]="!canUndo()" title="Undo"><ion-icon name="arrow-undo-outline"></ion-icon></button>
+          <button type="button" class="icon" (click)="redo()" [disabled]="!canRedo()" title="Redo"><ion-icon name="arrow-redo-outline"></ion-icon></button>
+          <button type="button" class="icon" (click)="toggleEdit()" title="Close editor"><ion-icon name="close-outline"></ion-icon></button>
+        </header>
+
+        <div class="panel-body">
+          @if (selected(); as p) {
+            <section>
+              <div class="sec-head">
+                <h3>{{ selectedPiece()?.name || 'Piece' }}</h3>
+                <button type="button" class="link" (click)="deselect()">Done</button>
+              </div>
+              <p class="dim">{{ cm(p.size[0]) }} × {{ cm(p.size[2]) }} × {{ cm(p.size[1]) }} cm · in {{ roomName(p.room) }}</p>
+              <div class="row">
+                <button type="button" class="ghost" (click)="rotate(-15)" title="Rotate left"><ion-icon name="return-up-back-outline"></ion-icon>Rotate</button>
+                <button type="button" class="ghost" (click)="rotate(15)" title="Rotate right"><ion-icon name="return-up-forward-outline"></ion-icon>Rotate</button>
+                <button type="button" class="ghost" (click)="rotate(90)">90°</button>
+              </div>
+              <div class="row">
+                <button type="button" class="ghost" (click)="resize(1 / 1.08)"><ion-icon name="remove-outline"></ion-icon>Smaller</button>
+                <button type="button" class="ghost" (click)="resize(1.08)"><ion-icon name="add-outline"></ion-icon>Larger</button>
+              </div>
+              <h4>Color</h4>
+              <div class="swatches">
+                @for (c of pieceColors; track c) {
+                  <button type="button" class="sw" [class.on]="p.color === c" [style.background]="c" (click)="recolor(c)" [attr.aria-label]="c"></button>
+                }
+                <label class="sw sw--custom" title="Custom color"><input type="color" [value]="p.color" (change)="recolor($any($event.target).value)" /></label>
+              </div>
+              @if (alternatives().length) {
+                <h4>Replace with</h4>
+                <div class="chips">
+                  @for (a of alternatives(); track a.kind) { <button type="button" class="chip" (click)="replace(a.kind)">{{ a.name }}</button> }
+                </div>
+              }
+              @if (p.kind === 'picture-frame') {
+                <label class="ghost wide mt"><input type="file" accept="image/*" hidden (change)="uploadArt($any($event.target).files); $any($event.target).value = ''" /><ion-icon name="image-outline"></ion-icon>{{ p.art ? 'Change the image' : 'Use your own image' }}</label>
+              }
+              <div class="row mt">
+                <button type="button" class="ghost" (click)="duplicate()"><ion-icon name="copy-outline"></ion-icon>Duplicate</button>
+                <button type="button" class="ghost danger" (click)="removePiece()"><ion-icon name="trash-outline"></ion-icon>Delete</button>
+              </div>
+            </section>
+          } @else {
+            <section>
+              <h3>Style</h3>
+              <p class="dim">One click restyles the whole apartment: paint, floors, colours and finishing pieces. Your furniture stays where it is.</p>
+              <div class="styles">
+                @for (s of presets; track s.id) {
+                  <button type="button" class="style" [class.on]="stylePreset() === s.id" (click)="applyPreset(s)" [title]="s.tagline">
+                    <span class="style-dots">@for (c of swatches(s); track $index) { <i [style.background]="c"></i> }</span>
+                    <strong>{{ s.name }}</strong>
+                    <small>{{ s.tagline }}</small>
+                  </button>
+                }
+              </div>
+              <h4>Accent palette</h4>
+              <div class="chips">
+                @for (c of palettes; track c.id) {
+                  <button type="button" class="chip" [class.on]="palette() === c.id" (click)="applyPalette(c.id)"><span class="chip-dot" [style.background]="c.accent"></span>{{ c.name }}</button>
+                }
+              </div>
+            </section>
+            <section>
+              <h3>Furniture</h3>
+              <p class="dim">Click a piece in the apartment to edit it, or add one:</p>
+              <div class="chips">
+                @for (c of categories; track c) { <button type="button" class="chip" [class.on]="category() === c" (click)="category.set(c)">{{ c }}</button> }
+              </div>
+              <div class="pieces">
+                @for (p of catalog(); track p.kind) {
+                  <button type="button" class="piece" (click)="add(p.kind)">
+                    <span class="piece-dot" [style.background]="p.color"></span>
+                    <span><strong>{{ p.name }}</strong><small>{{ cm(p.size[0]) }} × {{ cm(p.size[2]) }} cm</small></span>
+                    <ion-icon name="add-outline"></ion-icon>
+                  </button>
+                }
+              </div>
+              <label class="ghost wide mt"><input type="file" accept="image/*" hidden (change)="uploadArt($any($event.target).files); $any($event.target).value = ''" /><ion-icon name="image-outline"></ion-icon>Hang your own artwork</label>
+            </section>
+          }
+
+          <section>
+            <h3>Walls and floor</h3>
+            <select class="select" [ngModel]="paintRoom()" (ngModelChange)="paintRoom.set($event)" aria-label="Room">
+              @for (r of spec()!.rooms; track r.id) { <option [value]="r.id">{{ r.name }}</option> }
+            </select>
+            <h4>Wall paint</h4>
+            <div class="swatches">
+              @for (c of wallPaints; track c) {
+                <button type="button" class="sw" [class.on]="finish()?.wallColor === c" [style.background]="c" (click)="paint(c)" [attr.aria-label]="c"></button>
+              }
+              <label class="sw sw--custom" title="Custom color"><input type="color" [value]="finish()?.wallColor || '#f4f1ea'" (change)="paint($any($event.target).value)" /></label>
+            </div>
+            <h4>Floor</h4>
+            <div class="chips">
+              @for (f of floors; track f.id) {
+                <button type="button" class="chip" [class.on]="finish()?.floor === f.id" (click)="floor(f.id, f.swatch)"><span class="chip-dot" [style.background]="f.swatch"></span>{{ f.name }}</button>
+              }
+            </div>
+          </section>
+
+          <section>
+            <h3>Saved versions</h3>
+            <div class="row">
+              <input class="input" [ngModel]="versionName()" (ngModelChange)="versionName.set($event)" placeholder="Version name" aria-label="Version name" maxlength="40" />
+              <button type="button" class="ghost" (click)="saveVersion()"><ion-icon name="bookmark-outline"></ion-icon>Save</button>
+            </div>
+            @for (v of versions(); track v.savedAt) {
+              <div class="version">
+                <button type="button" class="version-open" (click)="openVersion(v)"><strong>{{ v.name }}</strong><small>{{ v.savedAt | date: 'MMM d, HH:mm' }} · {{ v.design.furniture.length }} pieces</small></button>
+                <button type="button" class="icon" (click)="deleteVersion(v)" title="Delete version"><ion-icon name="trash-outline"></ion-icon></button>
+              </div>
+            }
+            <div class="row mt">
+              <button type="button" class="ghost" (click)="exportDesign()"><ion-icon name="download-outline"></ion-icon>Export layout</button>
+              <label class="ghost"><input type="file" accept="application/json,.json" hidden (change)="loadJson($any($event.target).files); $any($event.target).value = ''" /><ion-icon name="cloud-upload-outline"></ion-icon>Open layout</label>
+            </div>
+            <button type="button" class="ghost danger wide mt" (click)="resetDesign()">Reset to the built apartment</button>
+          </section>
+        </div>
+      </aside>
+    }
+  </div>
+</ion-content>

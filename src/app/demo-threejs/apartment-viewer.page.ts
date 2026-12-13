@@ -1,0 +1,522 @@
+import { AfterViewInit, Component, computed, ElementRef, NgZone, OnDestroy, signal, ViewChild } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { IonContent, IonIcon } from '@ionic/angular/standalone';
+import { addIcons } from 'ionicons';
+import {
+  arrowBackOutline, cubeOutline, mapOutline, enterOutline, layersOutline, downloadOutline, cloudUploadOutline,
+  refreshOutline, cameraOutline, informationCircleOutline, warningOutline, eyeOutline, eyeOffOutline, sunnyOutline,
+  partlySunnyOutline, addOutline, removeOutline, expandOutline, contractOutline, helpOutline, closeOutline,
+  arrowUndoOutline, arrowRedoOutline, trashOutline, copyOutline, colorPaletteOutline, bookmarkOutline, scanOutline,
+  reorderTwoOutline, locateOutline, brushOutline, returnUpBackOutline, returnUpForwardOutline,
+  walkOutline, gitCompareOutline, imagesOutline, imageOutline, checkmarkOutline,
+} from 'ionicons/icons';
+import { ApartmentService } from '../services/apartment.service';
+import { ToastService } from '../services/toast.service';
+import { Apartment, ApartmentDesign, ApartmentMedia, ApartmentSpec, AptFurniture, AptRoom, FloorId, FurnitureId } from '../models/apartment.model';
+import { accentDesign, paletteOf, PALETTES, presetOf, PRESETS, styleDesign, StyleExtra, StylePreset } from './apartment-styles';
+import { ApartmentEngine, AptView, TimeOfDay } from './apartment-engine';
+import { APT_CATALOG, CATEGORIES, CatalogPiece, FLOORS, PIECE_COLORS, pieceOf, WALL_PAINTS } from './apartment-catalog';
+
+interface SavedVersion { name: string; savedAt: string; design: ApartmentDesign }
+
+@Component({
+  selector: 'app-apartment-viewer',
+  standalone: true,
+  imports: [CommonModule, FormsModule, IonContent, IonIcon],
+  templateUrl: './apartment-viewer.page.html',
+  styleUrls: ['./apartment-viewer.page.scss'],
+})
+export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
+  @ViewChild('stage') stage!: ElementRef<HTMLDivElement>;
+  @ViewChild('stage2') stage2!: ElementRef<HTMLDivElement>;
+  @ViewChild('root') root!: ElementRef<HTMLDivElement>;
+
+  readonly presets = PRESETS;
+  readonly palettes = PALETTES;
+
+  readonly categories = CATEGORIES;
+  readonly pieceColors = PIECE_COLORS;
+  readonly wallPaints = WALL_PAINTS;
+  readonly floors = FLOORS;
+
+  apt = signal<Apartment | null>(null);
+  spec = signal<ApartmentSpec | null>(null);
+  error = signal('');
+  view = signal<AptView>('dollhouse');
+  activeRoom = signal<string | null>(null);
+  overlay = signal(false);
+  furniture = signal(true);
+  infoOpen = signal(false);
+  helpOpen = signal(false);
+  rebuilding = signal(false);
+  time = signal<TimeOfDay>('day');
+  lowWalls = signal(false);
+  fullscreen = signal(false);
+  presenting = signal(false);
+  /** A spec loaded from a JSON file replaces the server one locally (not saved). */
+  localSpec = signal(false);
+
+  // redesign
+  editing = signal(false);
+  selected = signal<AptFurniture | null>(null);
+  category = signal<(typeof CATEGORIES)[number]>('Seating');
+  paintRoom = signal<string>('');
+  canUndo = signal(false);
+  canRedo = signal(false);
+  saveState = signal<'' | 'saving' | 'saved'>('');
+  versions = signal<SavedVersion[]>([]);
+  versionName = signal('');
+  // styles
+  stylePreset = signal('');
+  palette = signal('');
+  // visitor, comparison, photos
+  avatar = signal(false);
+  compare = signal(false);
+  compareChoice = signal('built');
+  mediaOpen = signal(false);
+  media = signal<ApartmentMedia | null>(null);
+  mediaLoading = signal(false);
+  zoomed = signal<string | null>(null);
+  compareOptions = computed(() => [
+    { id: 'built', label: 'As built', group: 'Apartment' },
+    ...this.versions().map((v, i) => ({ id: `v:${i}`, label: v.name, group: 'Saved versions' })),
+    ...PRESETS.map((p) => ({ id: `p:${p.id}`, label: p.name, group: 'Styles' })),
+  ]);
+  compareLabel = computed(() => this.compareOptions().find((o) => o.id === this.compareChoice())?.label ?? '');
+  /** bumps when the design changes, so finish swatches re-read the engine */
+  private designTick = signal(0);
+
+  rooms = computed<AptRoom[]>(() => (this.spec()?.rooms ?? []).filter((r) => r.type !== 'closet' || r.area >= 3));
+  photoRooms = computed(() => (this.spec()?.rooms ?? []).filter((r) => r.fromPhoto).length);
+  totalArea = computed(() => Math.round((this.spec()?.rooms ?? []).reduce((s, r) => s + r.area, 0) * 10) / 10);
+  catalog = computed<CatalogPiece[]>(() => APT_CATALOG.filter((p) => p.category === this.category()));
+  selectedPiece = computed(() => { const s = this.selected(); return s ? pieceOf(s.kind) : undefined; });
+  alternatives = computed<CatalogPiece[]>(() => {
+    const p = this.selectedPiece();
+    return p ? APT_CATALOG.filter((x) => x.category === p.category && x.kind !== p.kind && x.layer === p.layer) : [];
+  });
+  finish = computed(() => { this.designTick(); return this.engine?.roomFinish(this.paintRoom()) ?? null; });
+  scaleLabel = computed(() => {
+    const s = this.spec()?.scale;
+    if (!s) return '';
+    return s.source === 'overall' ? 'from the plan\'s overall dimensions'
+      : s.source === 'printed' ? `from ${s.samples} printed room size${s.samples > 1 ? 's' : ''}`
+      : s.source === 'area' ? 'from the total area'
+      : s.source === 'doors' ? 'estimated from door widths'
+      : 'guessed (no sizes found)';
+  });
+
+  private engine: ApartmentEngine | null = null;
+  private engine2: ApartmentEngine | null = null;
+  private poll: ReturnType<typeof setInterval> | null = null;
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  private id = '';
+  private onFs = () => this.fullscreen.set(!!document.fullscreenElement);
+
+  constructor(
+    private route: ActivatedRoute,
+    private router: Router,
+    private api: ApartmentService,
+    private toast: ToastService,
+    private zone: NgZone,
+  ) {
+    addIcons({
+      arrowBackOutline, cubeOutline, mapOutline, enterOutline, layersOutline, downloadOutline, cloudUploadOutline,
+      refreshOutline, cameraOutline, informationCircleOutline, warningOutline, eyeOutline, eyeOffOutline, sunnyOutline,
+      partlySunnyOutline, addOutline, removeOutline, expandOutline, contractOutline, helpOutline, closeOutline,
+      arrowUndoOutline, arrowRedoOutline, trashOutline, copyOutline, colorPaletteOutline, bookmarkOutline, scanOutline,
+      reorderTwoOutline, locateOutline, brushOutline, returnUpBackOutline, returnUpForwardOutline,
+      walkOutline, gitCompareOutline, imagesOutline, imageOutline, checkmarkOutline,
+    });
+  }
+
+  async ngAfterViewInit() {
+    this.id = this.route.snapshot.paramMap.get('id') ?? '';
+    document.addEventListener('fullscreenchange', this.onFs);
+    this.versions.set(this.readVersions());
+    await this.load();
+  }
+
+  ngOnDestroy() {
+    if (this.poll) clearInterval(this.poll);
+    if (this.saveTimer) { clearTimeout(this.saveTimer); this.flushSave(); }
+    document.removeEventListener('fullscreenchange', this.onFs);
+    this.engine2?.dispose();
+    this.engine?.dispose();
+  }
+
+  private async load() {
+    try {
+      const a = await firstValueFrom(this.api.get(this.id));
+      this.apt.set(a);
+      if (a.status === 'processing') {
+        this.poll ??= setInterval(() => this.load(), 2500);
+        return;
+      }
+      if (this.poll) { clearInterval(this.poll); this.poll = null; }
+      if (a.status === 'failed' || !a.spec) { this.error.set(a.error || 'This apartment could not be built.'); return; }
+      this.show(a.spec, a.design ?? null);
+    } catch {
+      this.error.set('Apartment not found.');
+    }
+  }
+
+  private show(spec: ApartmentSpec, design: ApartmentDesign | null) {
+    this.closeCompare();
+    this.engine?.dispose();
+    this.spec.set(spec);
+    // engine callbacks fire from raw DOM events: run them in Angular's zone so the UI updates
+    const inZone = <T>(fn: (v: T) => void) => (v: T) => this.zone.run(() => fn(v));
+    this.engine = new ApartmentEngine(this.stage.nativeElement, spec, {
+      onRoomClick: inZone((room) => this.enter(room)),
+      onRoomChange: inZone((room) => { this.activeRoom.set(room); if (room) this.paintRoom.set(room); }),
+      onSelect: inZone((p) => this.selected.set(p)),
+      onPieceClick: inZone((id) => { if (!this.editing()) this.toggleEdit(); this.engine?.select(id); }),
+      onChange: inZone((d) => this.onDesignChange(d)),
+      onMessage: inZone((m) => this.toast.warning(m)),
+    }, design);
+    this.view.set('dollhouse');
+    this.activeRoom.set(null);
+    this.selected.set(null);
+    this.time.set(this.engine.time);
+    this.paintRoom.set(this.rooms()[0]?.id ?? spec.rooms[0]?.id ?? '');
+    this.engine.setFurnitureVisible(this.furniture());
+    this.engine.setLowWalls(this.lowWalls());
+    this.engine.setEditing(this.editing());
+    this.engine.setAvatar(this.avatar());
+    if (this.overlay()) this.engine.setPlanOverlay(this.apt()?.planImage ?? null);
+    this.syncHistory();
+  }
+
+  // ── views ──
+  setView(v: AptView) {
+    if (!this.engine) return;
+    if (v !== 'room' && this.avatar()) { this.avatar.set(false); this.engine.setAvatar(false); }
+    if (v === 'room') { this.enter(this.activeRoom() ?? this.rooms()[0]?.id); return; }
+    this.engine.setView(v);
+    this.view.set(v);
+  }
+
+  enter(roomId: string | undefined) {
+    if (!this.engine || !roomId) return;
+    this.engine.enterRoom(roomId);
+    this.view.set('room');
+  }
+
+  toggleOverlay() {
+    const on = !this.overlay();
+    this.overlay.set(on);
+    this.engine?.setPlanOverlay(on ? this.apt()?.planImage ?? null : null);
+    if (on && this.view() !== 'plan') this.setView('plan');
+  }
+
+  toggleFurniture() {
+    this.furniture.set(!this.furniture());
+    this.engine?.setFurnitureVisible(this.furniture());
+  }
+
+  toggleTime() {
+    const t: TimeOfDay = this.time() === 'day' ? 'golden' : 'day';
+    this.time.set(t);
+    this.engine?.setTime(t);
+  }
+
+  toggleLowWalls() {
+    this.lowWalls.set(!this.lowWalls());
+    this.engine?.setLowWalls(this.lowWalls());
+    if (this.lowWalls() && this.view() === 'room') this.setView('dollhouse');
+  }
+
+  zoom(f: number) { this.engine?.zoom(f); }
+  resetView() { this.engine?.resetView(); }
+
+  toggleFullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else this.root.nativeElement.requestFullscreen?.().catch(() => this.toast.warning('Full screen is not available here.'));
+  }
+
+  // ── redesign ──
+  toggleEdit() {
+    const on = !this.editing();
+    this.editing.set(on);
+    this.engine?.setEditing(on);
+    if (on) { this.presenting.set(false); this.infoOpen.set(false); this.mediaOpen.set(false); this.closeCompare(); }
+  }
+
+  // ── style presets and palettes ──
+  applyPreset(p: StylePreset) {
+    if (!this.engine || !this.spec()) return;
+    const pal = paletteOf(p.palette)!;
+    const { design, extras } = styleDesign(this.spec()!, this.engine.design(), p, pal);
+    this.engine.loadDesign(design, extras);
+    this.toast.success(`${p.name} applied. Undo brings the old look back.`);
+  }
+
+  applyPalette(id: string) {
+    const pal = paletteOf(id);
+    if (!this.engine || !this.spec() || !pal) return;
+    const preset = presetOf(this.stylePreset());
+    if (preset) {
+      const { design, extras } = styleDesign(this.spec()!, this.engine.design(), preset, pal);
+      this.engine.loadDesign(design, extras);
+    } else {
+      this.engine.loadDesign({ ...accentDesign(this.engine.design(), pal), style: undefined });
+      this.palette.set(id);
+    }
+  }
+
+  swatches(p: StylePreset): string[] {
+    return [p.wall, p.sofa, p.wood, paletteOf(p.palette)?.accent ?? p.storage];
+  }
+
+  // ── artwork ──
+  async uploadArt(files: FileList | null) {
+    const f = files?.[0];
+    if (!f || !this.engine) return;
+    try {
+      const bmp = await createImageBitmap(f);
+      const k = Math.min(1, 720 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(bmp.width * k));
+      c.height = Math.max(1, Math.round(bmp.height * k));
+      c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+      this.engine.addArtwork(c.toDataURL('image/jpeg', 0.82), c.width / c.height);
+    } catch {
+      this.toast.error('That file is not an image we can read.');
+    }
+  }
+
+  // ── visitor ──
+  toggleAvatar() {
+    const on = !this.avatar();
+    this.avatar.set(on);
+    this.engine?.setAvatar(on);
+    if (on && this.view() !== 'room') this.setView('room');
+  }
+
+  // ── compare ──
+  toggleCompare() {
+    if (this.compare()) { this.closeCompare(); return; }
+    if (this.editing()) this.toggleEdit();
+    this.infoOpen.set(false); this.helpOpen.set(false); this.mediaOpen.set(false);
+    this.compare.set(true);
+    // the second stage gets its size on the next frame
+    requestAnimationFrame(() => this.buildCompare());
+  }
+
+  setCompare(choice: string) {
+    this.compareChoice.set(choice);
+    this.buildCompare();
+  }
+
+  private buildCompare() {
+    const spec = this.spec();
+    if (!spec || !this.engine || !this.compare()) return;
+    this.engine2?.dispose();
+    const choice = this.compareChoice();
+    let design: ApartmentDesign | null = null;
+    let extras: StyleExtra[] = [];
+    if (choice.startsWith('v:')) design = this.versions()[Number(choice.slice(2))]?.design ?? null;
+    else if (choice.startsWith('p:')) {
+      const p = presetOf(choice.slice(2))!;
+      ({ design, extras } = styleDesign(spec, this.engine.design(), p, paletteOf(p.palette)!));
+    }
+    this.engine2 = new ApartmentEngine(this.stage2.nativeElement, spec, {}, design);
+    if (extras.length && design) this.engine2.loadDesign(design, extras);
+    this.engine2.setFurnitureVisible(this.furniture());
+    this.engine2.follow(this.engine);
+  }
+
+  closeCompare() {
+    this.engine2?.dispose();
+    this.engine2 = null;
+    this.compare.set(false);
+  }
+
+  /** Makes the compared layout the current one (undoable). */
+  useCompared() {
+    if (!this.engine || !this.engine2) return;
+    this.engine.loadDesign(this.engine2.design());
+    this.toast.success(`Now using "${this.compareLabel()}". Undo brings your layout back.`);
+    this.closeCompare();
+  }
+
+  // ── photos and plan ──
+  toggleMedia() {
+    const on = !this.mediaOpen();
+    this.mediaOpen.set(on);
+    if (!on) return;
+    this.infoOpen.set(false); this.helpOpen.set(false);
+    if (this.media() || this.mediaLoading()) return;
+    this.mediaLoading.set(true);
+    this.api.media(this.id).subscribe({
+      next: (m) => { this.media.set(m); this.mediaLoading.set(false); },
+      error: () => { this.mediaLoading.set(false); this.media.set({ plan: this.apt()?.planImage ?? null, photos: [], photoCount: this.apt()?.photoCount ?? 0 }); },
+    });
+  }
+
+  goToPhotoRoom(room: string | null) {
+    if (!room) return;
+    this.zoomed.set(null);
+    this.mediaOpen.set(false);
+    this.enter(room);
+  }
+
+  add(kind: FurnitureId) { this.engine?.addPiece(kind); }
+  rotate(deg: number) { this.engine?.rotateSelected(deg); }
+  resize(f: number) { this.engine?.scaleSelected(f); }
+  recolor(hex: string) { this.engine?.colorSelected(hex); }
+  replace(kind: FurnitureId) { this.engine?.replaceSelected(kind); }
+  duplicate() { this.engine?.duplicateSelected(); }
+  removePiece() { this.engine?.deleteSelected(); }
+  deselect() { this.engine?.select(null); }
+  undo() { this.engine?.undo(); }
+  redo() { this.engine?.redo(); }
+  paint(hex: string) { this.engine?.setWallColor(this.paintRoom(), hex); }
+  floor(id: FloorId, swatch: string) { this.engine?.setFloor(this.paintRoom(), id, swatch); }
+
+  resetDesign() {
+    if (!confirm('Put the apartment back to how it was built? You can undo this.')) return;
+    this.engine?.resetDesign();
+  }
+
+  private syncHistory() {
+    this.canUndo.set(!!this.engine?.canUndo);
+    this.canRedo.set(!!this.engine?.canRedo);
+    const style = this.engine?.style;
+    this.stylePreset.set(style?.preset ?? '');
+    if (style) this.palette.set(style.palette);
+    this.designTick.update((n) => n + 1);
+  }
+
+  private pending: ApartmentDesign | null = null;
+  private onDesignChange(d: ApartmentDesign) {
+    this.syncHistory();
+    if (this.localSpec()) return;
+    this.pending = d;
+    this.saveState.set('saving');
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.flushSave(), 1200);
+  }
+
+  private flushSave() {
+    const d = this.pending;
+    this.pending = null;
+    this.saveTimer = null;
+    if (!d) return;
+    this.api.saveDesign(this.id, d).subscribe({
+      next: () => this.saveState.set('saved'),
+      error: () => { this.saveState.set(''); this.toast.error('Could not save the design. Check your connection.'); },
+    });
+  }
+
+  // ── saved versions (this browser) ──
+  private get versionsKey() { return `homesketch.apartment.versions.${this.id}`; }
+
+  private readVersions(): SavedVersion[] {
+    try { return JSON.parse(localStorage.getItem(this.versionsKey) ?? '[]'); } catch { return []; }
+  }
+
+  saveVersion() {
+    if (!this.engine) return;
+    const name = this.versionName().trim() || `Version ${this.versions().length + 1}`;
+    const list = [{ name, savedAt: new Date().toISOString(), design: this.engine.design() }, ...this.versions()].slice(0, 20);
+    try {
+      localStorage.setItem(this.versionsKey, JSON.stringify(list));
+      this.versions.set(list);
+      this.versionName.set('');
+      this.toast.success(`Saved "${name}".`);
+    } catch {
+      this.toast.error('Browser storage is unavailable.');
+    }
+  }
+
+  openVersion(v: SavedVersion) { this.engine?.loadDesign(v.design); this.time.set(this.engine?.time ?? 'day'); }
+
+  deleteVersion(v: SavedVersion) {
+    const list = this.versions().filter((x) => x !== v);
+    this.versions.set(list);
+    try { localStorage.setItem(this.versionsKey, JSON.stringify(list)); } catch { /* ignore */ }
+  }
+
+  exportDesign() {
+    if (!this.engine) return;
+    const blob = new Blob([JSON.stringify({ apartment: this.spec()?.name, version: 1, design: this.engine.design() }, null, 2)], { type: 'application/json' });
+    this.download(blob, `${slug(this.spec()?.name ?? 'apartment')}.layout.json`);
+  }
+
+  // ── files ──
+  downloadJson() {
+    const spec = this.spec();
+    if (!spec) return;
+    this.download(new Blob([JSON.stringify(spec, null, 2)], { type: 'application/json' }), `${slug(spec.name)}.apartment.json`);
+  }
+
+  /** Opens either a layout export (design) or a whole apartment JSON (spec). */
+  async loadJson(files: FileList | null) {
+    const f = files?.[0];
+    if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      if (j?.design && Array.isArray(j.design.furniture)) {
+        this.engine?.loadDesign(j.design as ApartmentDesign);
+        this.time.set(this.engine?.time ?? 'day');
+        this.toast.success('Layout opened.');
+        return;
+      }
+      const spec = j as ApartmentSpec;
+      if (spec?.version !== 1 || !Array.isArray(spec.rooms) || !Array.isArray(spec.walls)) throw new Error('bad');
+      this.localSpec.set(true);
+      this.show(spec, null);
+      this.toast.success('Apartment opened from file (not saved).');
+    } catch {
+      this.toast.error('That file is not a layout or apartment exported from here.');
+    }
+  }
+
+  async rebuild() {
+    if (this.rebuilding()) return;
+    if (!confirm('Rebuild the apartment from the stored plan reading? Your furniture changes are kept only where rooms stay the same.')) return;
+    this.rebuilding.set(true);
+    try {
+      const a = await firstValueFrom(this.api.rebuild(this.id));
+      this.apt.set(a);
+      this.localSpec.set(false);
+      if (a.spec) this.show(a.spec, null);
+      this.toast.success('Rebuilt from the stored plan reading.');
+    } catch {
+      this.toast.error('Rebuild failed.');
+    } finally {
+      this.rebuilding.set(false);
+    }
+  }
+
+  screenshot() {
+    const url = this.engine?.snapshotImage();
+    if (!url) return;
+    fetch(url).then((r) => r.blob()).then((b) => { this.download(b, `${slug(this.spec()?.name ?? 'apartment')}.jpg`); this.toast.success('Photo saved.'); });
+  }
+
+  roomName(id: string | null): string {
+    return this.spec()?.rooms.find((r) => r.id === id)?.name ?? '';
+  }
+
+  cm(m: number): number { return Math.round(m * 100); }
+
+  goBack() {
+    this.router.navigate(['/tabs/demo-threejs']);
+  }
+
+  private download(blob: Blob, name: string) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  }
+}
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'apartment';

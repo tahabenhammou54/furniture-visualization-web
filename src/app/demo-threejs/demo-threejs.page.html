@@ -1,0 +1,130 @@
+<ion-content [fullscreen]="true" class="ion-no-padding">
+  <div class="min-h-full pb-20">
+
+    <!-- Header -->
+    <div class="header">
+      <div class="max-w-6xl mx-auto flex items-center gap-3 px-5 md:px-10 pt-4 pb-3">
+        <button type="button" class="back-btn" (click)="goBack()" aria-label="Back">
+          <ion-icon name="arrow-back-outline"></ion-icon>
+        </button>
+        <div class="flex-1 min-w-0">
+          <h1 class="page-title truncate">Demo three.js <span class="badge">INTERNAL</span></h1>
+          <p class="page-subtitle truncate">Floor plan + room photos → the whole apartment in 3D</p>
+        </div>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <div class="max-w-6xl mx-auto px-5 md:px-10 pt-10 text-center text-sm opacity-60">Loading…</div>
+    } @else if (!allowed()) {
+      <div class="max-w-xl mx-auto px-5 pt-10">
+        <div class="panel text-center">
+          <ion-icon name="lock-closed-outline" class="text-3xl opacity-50"></ion-icon>
+          <h2 class="hero-title mt-2">Not enabled for this account</h2>
+          <p class="hero-desc">Demo three.js is an internal demo. Add your email to <code>DEMO_THREEJS_EMAILS</code> on the API.</p>
+        </div>
+      </div>
+    } @else {
+      <div class="max-w-6xl mx-auto px-5 md:px-10 pt-6 grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+
+        <!-- New apartment -->
+        <section class="panel">
+          @if (job(); as j) {
+            <div class="job">
+              @if (j.status === 'failed') {
+                <ion-icon name="alert-circle-outline" class="job-icon text-red-500"></ion-icon>
+                <div class="font-semibold">That didn't work</div>
+                <p class="text-sm opacity-70 mt-1">{{ j.error }}</p>
+                <button type="button" class="btn-secondary mt-5" (click)="dismissJob()">Try another plan</button>
+              } @else {
+                <div class="spinner"></div>
+                <div class="font-semibold mt-4">{{ stageLabel(j) }}</div>
+                <div class="bar mt-3"><div class="bar-fill" [style.width.%]="j.progress * 100"></div></div>
+                <p class="text-xs opacity-60 mt-3">Usually 1–2 minutes. You can leave this page; it keeps building.</p>
+              }
+            </div>
+          } @else {
+            <h2 class="section-title">1. Floor plan <span class="req">required</span></h2>
+            <p class="hint">A clear top-down plan: a listing screenshot works best. Printed room sizes (e.g. 12'-0" x 13'-1" or 3.6 × 4.0 m) make it exact.</p>
+            <label class="drop" [class.drop--over]="dragOver() === 'plan'" [class.drop--filled]="!!plan()"
+              (dragover)="$event.preventDefault(); dragOver.set('plan')" (dragleave)="dragOver.set(null)" (drop)="drop($event, 'plan')">
+              <input type="file" accept="image/*,.heic,.heif" hidden (change)="onPlan($any($event.target).files); $any($event.target).value = ''" />
+              @if (planUrl()) {
+                <img [src]="planUrl()" alt="Floor plan" class="plan-preview" />
+              } @else {
+                <ion-icon name="map-outline" class="drop-icon"></ion-icon>
+                <span class="font-semibold text-sm">Drop the floor plan or click to choose</span>
+              }
+            </label>
+
+            <h2 class="section-title mt-6">2. Room photos <span class="opt">optional, up to 12</span></h2>
+            <p class="hint">One or more photos per room. They set each room's wall colour, floor and furniture. Rooms without a photo are furnished by type.</p>
+            <div class="photos">
+              @for (p of photos(); track p.url; let i = $index) {
+                <div class="thumb">
+                  <img [src]="p.url" alt="" />
+                  <button type="button" class="thumb-x" (click)="removePhoto(i)" aria-label="Remove photo"><ion-icon name="close-outline"></ion-icon></button>
+                </div>
+              }
+              @if (photos().length < 12) {
+                <label class="thumb thumb--add" [class.drop--over]="dragOver() === 'photos'"
+                  (dragover)="$event.preventDefault(); dragOver.set('photos')" (dragleave)="dragOver.set(null)" (drop)="drop($event, 'photos')">
+                  <input type="file" accept="image/*,.heic,.heif" multiple hidden (change)="onPhotos($any($event.target).files); $any($event.target).value = ''" />
+                  <ion-icon name="images-outline"></ion-icon>
+                  <span>Add</span>
+                </label>
+              }
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-[1fr_160px] gap-3 mt-6">
+              <div>
+                <label class="field-label">Name</label>
+                <input class="field-input" [ngModel]="name()" (ngModelChange)="name.set($event)" maxlength="80" placeholder="My apartment" />
+              </div>
+              <div>
+                <label class="field-label">Total area (m²)</label>
+                <input class="field-input" type="number" min="10" max="2000" step="0.1" [ngModel]="area()" (ngModelChange)="area.set($event ? +$event : null)" placeholder="optional" />
+              </div>
+            </div>
+            <p class="hint mt-2">The area is only used when the plan prints no room sizes.</p>
+
+            <button type="button" class="btn-primary w-full mt-5" [disabled]="!plan() || busy()" (click)="build()">
+              @if (busy()) { <span class="btn-spinner"></span> } @else { <ion-icon name="sparkles-outline"></ion-icon> }
+              Build the 3D apartment
+            </button>
+            <p class="hint text-center mt-3">Same plan + same photos → the same apartment, every time.</p>
+          }
+        </section>
+
+        <!-- Apartments -->
+        <section>
+          <h2 class="section-title mb-3">Your apartments</h2>
+          @if (!apartments().length) {
+            <div class="panel text-sm opacity-60">Nothing yet. Build one from a floor plan.</div>
+          }
+          <div class="grid gap-3">
+            @for (a of apartments(); track a._id) {
+              <button type="button" class="apt-card" (click)="a.status === 'ready' && open(a)" [disabled]="a.status !== 'ready'">
+                <div class="apt-icon" [class.apt-icon--failed]="a.status === 'failed'">
+                  <ion-icon [name]="a.status === 'ready' ? 'cube-outline' : a.status === 'failed' ? 'alert-circle-outline' : 'time-outline'"></ion-icon>
+                </div>
+                <div class="flex-1 min-w-0 text-left">
+                  <div class="font-semibold text-sm truncate">{{ a.name }}</div>
+                  <div class="text-xs opacity-60 truncate">
+                    @if (a.status === 'ready') { {{ a.roomCount }} rooms · {{ a.photoCount }} photos · }
+                    @else if (a.status === 'failed') { Failed · }
+                    @else { {{ stageLabel(a) }} · }
+                    {{ a.created_at | date: 'MMM d, HH:mm' }}
+                  </div>
+                </div>
+                <span class="icon-btn" role="button" tabindex="0" (click)="remove(a, $event)" (keydown.enter)="remove(a, $event)" aria-label="Delete">
+                  <ion-icon name="trash-outline"></ion-icon>
+                </span>
+              </button>
+            }
+          </div>
+        </section>
+      </div>
+    }
+  </div>
+</ion-content>

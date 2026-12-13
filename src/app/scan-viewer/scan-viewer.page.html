@@ -1,0 +1,370 @@
+<ion-content [fullscreen]="true" [scrollY]="false" class="ion-no-padding">
+  <div class="viewer">
+    <!-- 3D canvas -->
+    <div #stage class="stage" [class.stage--measure]="tool() === 'measure'"></div>
+
+    <!-- Loading / error -->
+    @if (!ready() && !loadError()) {
+      <div class="overlay-center">
+        <div class="loader-card">
+          <ion-icon name="cube-outline" class="loader-icon"></ion-icon>
+          <div class="text-sm font-semibold">{{ 'scan.loading_room' | t }}</div>
+          <div class="bar mt-3"><div class="bar-fill" [style.width.%]="loadProgress() * 100"></div></div>
+        </div>
+      </div>
+    }
+    @if (loadError()) {
+      <div class="overlay-center">
+        <div class="loader-card">
+          <ion-icon name="warning-outline" class="loader-icon text-red-400"></ion-icon>
+          <div class="text-sm">{{ loadError() }}</div>
+          <button type="button" class="chip-btn mt-4" (click)="goBack()">{{ 'scan.back_to_scans' | t }}</button>
+        </div>
+      </div>
+    }
+
+    <!-- Top bar -->
+    <div class="topbar">
+      <button type="button" class="glass-btn" (click)="goBack()" aria-label="Back"><ion-icon name="arrow-back-outline"></ion-icon></button>
+      <div class="title-block">
+        <div class="title">{{ scan()?.name }}</div>
+        <div class="subtitle">{{ roomLabel() }}</div>
+      </div>
+      @if (ready() && !modelOnly()) {
+        <div class="mode-toggle" role="group" aria-label="View">
+          <button type="button" [class.mode-toggle--on]="renderMode() === 'model'" (click)="setRenderMode('model')" [title]="'scan.mode_model' | t">
+            <ion-icon name="cube-outline"></ion-icon><span class="hidden md:inline">{{ 'scan.mode_model' | t }}</span>
+          </button>
+          <button type="button" [class.mode-toggle--on]="renderMode() === 'scan'" (click)="setRenderMode('scan')" [title]="'scan.mode_scan' | t">
+            <ion-icon name="camera-outline"></ion-icon><span class="hidden md:inline">{{ 'scan.mode_scan' | t }}</span>
+          </button>
+        </div>
+      }
+      <div class="save-state" [class.save-state--err]="saveState() === 'error'">
+        @switch (saveState()) {
+          @case ('saved') { <ion-icon name="cloud-done-outline"></ion-icon><span class="hidden sm:inline">{{ 'scan.saved' | t }}</span> }
+          @case ('error') { <ion-icon name="cloud-offline-outline"></ion-icon><span class="hidden sm:inline">{{ 'scan.save_failed' | t }}</span> }
+          @default { <span class="spinner"></span><span class="hidden sm:inline">{{ 'scan.saving' | t }}</span> }
+        }
+      </div>
+      <button type="button" class="render-btn" (click)="openRender()" [disabled]="!ready()">
+        <ion-icon name="sparkles-outline"></ion-icon><span class="hidden sm:inline">{{ 'scan.render' | t }}</span>
+      </button>
+    </div>
+
+    <!-- Left toolbar -->
+    @if (ready()) {
+      <div class="toolbar">
+        <div class="tool-group">
+          <button type="button" class="tool" [class.tool--on]="viewMode() === 'orbit'" (click)="setView('orbit')" [title]="'scan.view_orbit' | t">
+            <ion-icon name="cube-outline"></ion-icon><span>{{ 'scan.view_orbit_short' | t }}</span>
+          </button>
+          <button type="button" class="tool" [class.tool--on]="viewMode() === 'walk'" (click)="setView('walk')" [title]="'scan.view_walk' | t">
+            <ion-icon name="walk-outline"></ion-icon><span>{{ 'scan.view_walk_short' | t }}</span>
+          </button>
+          <button type="button" class="tool" [class.tool--on]="viewMode() === 'top'" (click)="setView('top')" [title]="'scan.view_top' | t">
+            <ion-icon name="grid-outline"></ion-icon><span>{{ 'scan.view_top_short' | t }}</span>
+          </button>
+          <button type="button" class="tool" (click)="resetView()" [title]="'scan.reset_view' | t">
+            <ion-icon name="locate-outline"></ion-icon>
+          </button>
+        </div>
+        <div class="tool-group">
+          <button type="button" class="tool" [class.tool--on]="tool() === 'select'" (click)="setTool('select')" [title]="'scan.tool_select' | t">
+            <ion-icon name="hand-left-outline"></ion-icon>
+          </button>
+          <button type="button" class="tool" [class.tool--on]="tool() === 'measure'" (click)="setTool('measure')" [title]="'scan.tool_measure' | t">
+            <ion-icon name="resize-outline"></ion-icon>
+          </button>
+        </div>
+        <div class="tool-group">
+          <button type="button" class="tool" [class.tool--on]="panel() === 'add'" (click)="togglePanel('add')" [title]="'scan.add' | t">
+            <ion-icon name="add-outline"></ion-icon><span>{{ 'scan.add_short' | t }}</span>
+          </button>
+          <button type="button" class="tool" [class.tool--on]="panel() === 'surfaces'" (click)="togglePanel('surfaces')" [title]="'scan.surfaces' | t">
+            <ion-icon name="color-palette-outline"></ion-icon><span>{{ 'scan.surfaces_short' | t }}</span>
+          </button>
+          <button type="button" class="tool" [class.tool--on]="panel() === 'removed'" (click)="togglePanel('removed')" [title]="'scan.removed' | t">
+            <ion-icon name="eye-off-outline"></ion-icon>
+            @if (removed().length) { <span class="tool-badge">{{ removed().length }}</span> }
+          </button>
+        </div>
+      </div>
+    }
+
+    <!-- Hints -->
+    @if (ready() && tool() === 'measure') {
+      <div class="hint">{{ (measure() === null ? 'scan.measure_hint' : 'scan.measure_again') | t }}
+        @if (measure() !== null) { <b class="ml-1">{{ formatCm(measure()!) }}</b> }
+      </div>
+    } @else if (ready() && viewMode() === 'walk' && !selection()) {
+      <div class="hint">{{ (isTouch ? 'scan.walk_hint_touch' : 'scan.walk_hint') | t }}</div>
+    } @else if (ready() && !selection() && !panel()) {
+      <div class="hint hint--soft">{{ 'scan.select_hint' | t }}</div>
+    }
+
+    <!-- Walk buttons (touch) -->
+    @if (ready() && viewMode() === 'walk' && isTouch) {
+      <div class="walkpad">
+        <button type="button" (pointerdown)="walkMove(0, -1)" (pointerup)="walkMove(0, 0)" (pointerleave)="walkMove(0, 0)"><ion-icon name="chevron-up-outline"></ion-icon></button>
+        <div class="flex gap-2">
+          <button type="button" (pointerdown)="walkMove(-1, 0)" (pointerup)="walkMove(0, 0)" (pointerleave)="walkMove(0, 0)"><ion-icon name="chevron-back-outline"></ion-icon></button>
+          <button type="button" (pointerdown)="walkMove(0, 1)" (pointerup)="walkMove(0, 0)" (pointerleave)="walkMove(0, 0)"><ion-icon name="chevron-down-outline"></ion-icon></button>
+          <button type="button" (pointerdown)="walkMove(1, 0)" (pointerup)="walkMove(0, 0)" (pointerleave)="walkMove(0, 0)"><ion-icon name="chevron-forward-outline"></ion-icon></button>
+        </div>
+      </div>
+    }
+
+    <!-- Side panels -->
+    @if (panel()) {
+      <div class="side-panel">
+        <div class="panel-head">
+          <span>
+            @switch (panel()) {
+              @case ('add') { {{ (replacing() ? 'scan.replace_with' : 'scan.add') | t }} }
+              @case ('surfaces') { {{ 'scan.surfaces' | t }} }
+              @case ('removed') { {{ 'scan.removed' | t }} }
+            }
+          </span>
+          <button type="button" class="icon-btn" (click)="panel.set(null)" aria-label="Close"><ion-icon name="close-outline"></ion-icon></button>
+        </div>
+
+        @if (panel() === 'add') {
+          @if (!replacing()) {
+            <div class="seg">
+              <button type="button" [class.seg--on]="addTab() === 'catalog'" (click)="addTab.set('catalog')">{{ 'scan.tab_catalog' | t }}</button>
+              <button type="button" [class.seg--on]="addTab() === 'openings'" (click)="addTab.set('openings')">{{ 'scan.tab_openings' | t }}</button>
+              <button type="button" [class.seg--on]="addTab() === 'photo'" (click)="addTab.set('photo')">{{ 'scan.tab_photo' | t }}</button>
+            </div>
+          }
+          @if (addTab() === 'openings' && !replacing()) {
+            <div class="catalog">
+              @for (o of openingTypes; track o.type) {
+                <button type="button" class="cat-item" (click)="addOpening(o.type)">
+                  <span class="cat-swatch cat-swatch--opening"><ion-icon [name]="o.icon"></ion-icon></span>
+                  <span class="cat-name">{{ o.key | t }}</span>
+                </button>
+              }
+            </div>
+            <p class="panel-note">{{ 'scan.openings_note' | t }}</p>
+          } @else if (addTab() === 'catalog' || replacing()) {
+            <div class="catalog">
+              @for (item of catalog; track item.id) {
+                <button type="button" class="cat-item" (click)="addCatalog(item)">
+                  <span class="cat-swatch" [style.background]="item.color"><ion-icon [name]="item.icon"></ion-icon></span>
+                  <span class="cat-name">{{ item.nameKey | t }}</span>
+                  <span class="cat-size">{{ item.size[0] * 100 | number:'1.0-0' }}×{{ item.size[2] * 100 | number:'1.0-0' }}</span>
+                </button>
+              }
+            </div>
+            <p class="panel-note">{{ 'scan.catalog_note' | t }}</p>
+          } @else {
+            <div class="photo-form">
+              <p class="panel-note mt-0">{{ 'scan.photo_desc' | t }}</p>
+              <label class="photo-drop">
+                <input type="file" accept="image/*" class="hidden" (change)="onPhoto($event)" />
+                <ion-icon name="image-outline"></ion-icon>
+                <span>{{ photoFile()?.name || ('scan.photo_pick' | t) }}</span>
+              </label>
+              <label class="field-label">{{ 'scan.photo_name' | t }}</label>
+              <input class="field-input" [ngModel]="photoName()" (ngModelChange)="photoName.set($event)" maxlength="40" />
+              <label class="field-label">{{ 'scan.photo_width' | t }}</label>
+              <input class="field-input" type="number" min="5" max="600" [ngModel]="photoWidth()" (ngModelChange)="photoWidth.set($event)" placeholder="e.g. 210" />
+              <button type="button" class="primary-btn w-full mt-3" [disabled]="!photoFile() || !photoWidth() || photoBusy()" (click)="createFromPhoto()">
+                @if (photoBusy()) { <span class="spinner"></span> } @else { <ion-icon name="sparkles-outline"></ion-icon> }
+                {{ 'scan.photo_create' | t }}
+              </button>
+            </div>
+            @if (assets().length) {
+              <div class="section-label">{{ 'scan.my_furniture' | t }}</div>
+              <div class="asset-list">
+                @for (a of assets(); track a._id) {
+                  <button type="button" class="asset" [disabled]="a.status !== 'ready'" (click)="addAsset(a)">
+                    @if (a.sourceImageUrl) { <img [src]="a.sourceImageUrl" alt="" /> }
+                    <div class="flex-1 min-w-0 text-left">
+                      <div class="asset-name">{{ a.name }}</div>
+                      <div class="asset-meta">
+                        @if (a.status === 'processing') { <span class="spinner spinner--sm"></span>{{ 'scan.photo_processing' | t }} }
+                        @else { {{ a.widthM * 100 | number:'1.0-0' }} cm · {{ 'scan.tap_to_add' | t }} }
+                      </div>
+                    </div>
+                    @if (a.status === 'ready') { <ion-icon name="add-outline" class="text-lg"></ion-icon> }
+                  </button>
+                }
+              </div>
+            }
+          }
+        }
+
+        @if (panel() === 'surfaces') {
+          <div class="section-label">{{ 'scan.walls' | t }}</div>
+          <div class="swatches">
+            <button type="button" class="swatch swatch--orig" [class.swatch--on]="!wallColor()" (click)="paint(null)" [title]="'scan.original' | t"><ion-icon name="arrow-undo-outline"></ion-icon></button>
+            @for (p of paints; track p.hex) {
+              <button type="button" class="swatch" [style.background]="p.hex" [class.swatch--on]="wallColor() === p.hex" (click)="paint(p.hex)" [title]="p.nameKey | t"></button>
+            }
+            <label class="swatch swatch--custom" [title]="'scan.custom_color' | t">
+              <input type="color" (change)="paint($any($event.target).value)" />
+              <ion-icon name="color-palette-outline"></ion-icon>
+            </label>
+          </div>
+          <div class="section-label">{{ 'scan.floor' | t }}</div>
+          <div class="floors">
+            <button type="button" class="floor-item" [class.floor-item--on]="!floorMaterial()" (click)="setFloor(null)">
+              <span class="floor-swatch floor-swatch--orig"><ion-icon name="arrow-undo-outline"></ion-icon></span>{{ 'scan.original' | t }}
+            </button>
+            @for (f of floors; track f.id) {
+              <button type="button" class="floor-item" [class.floor-item--on]="floorMaterial() === f.id" (click)="setFloor(f.id)">
+                <span class="floor-swatch" [style.background]="f.swatch"></span>{{ f.nameKey | t }}
+              </button>
+            }
+          </div>
+          <p class="panel-note">{{ 'scan.surfaces_note' | t }}</p>
+        }
+
+        @if (panel() === 'removed') {
+          @if (removed().length === 0) {
+            <p class="panel-note mt-0">{{ 'scan.removed_empty' | t }}</p>
+          } @else {
+            <div class="asset-list">
+              @for (r of removed(); track r.id) {
+                <div class="asset">
+                  <div class="flex-1 asset-name capitalize">{{ tLabel(r.label) }}</div>
+                  <button type="button" class="chip-btn" (click)="restore(r.id)"><ion-icon name="arrow-undo-outline"></ion-icon>{{ 'scan.restore' | t }}</button>
+                </div>
+              }
+            </div>
+          }
+          <button type="button" class="chip-btn chip-btn--danger w-full mt-4" (click)="emptyRoom()"><ion-icon name="trash-outline"></ion-icon>{{ 'scan.empty_room' | t }}</button>
+          <p class="panel-note">{{ 'scan.empty_room_note' | t }}</p>
+        }
+      </div>
+    }
+
+    <!-- Selection sheet -->
+    @if (selection(); as sel) {
+      <div class="sel-sheet">
+        <div class="flex items-start gap-3">
+          <div class="flex-1 min-w-0">
+            <div class="sel-title capitalize">{{ selTitle(sel) }}</div>
+            @if (sel.kind === 'opening') {
+              <div class="sel-dims">{{ sel.size[0] * 100 | number:'1.0-0' }} × {{ sel.size[1] * 100 | number:'1.0-0' }} cm@if (sel.openingType === 'window') { · {{ 'scan.sill' | t }} {{ (sel.sill ?? 0) * 100 | number:'1.0-0' }} cm }</div>
+            } @else {
+              <div class="sel-dims">{{ sel.size[0] * 100 | number:'1.0-0' }} × {{ sel.size[2] * 100 | number:'1.0-0' }} cm · {{ 'scan.height_short' | t }} {{ sel.size[1] * 100 | number:'1.0-0' }} cm</div>
+            }
+          </div>
+          <button type="button" class="icon-btn" (click)="deselect()" aria-label="Close"><ion-icon name="close-outline"></ion-icon></button>
+        </div>
+
+        @if (fitBad()) {
+          <div class="fit fit--bad"><ion-icon name="warning-outline"></ion-icon>
+            <span>
+              @if (sel.conflicts.length) { {{ 'scan.fit_overlap' | t }} {{ conflictNames(sel) }}. }
+              @if (sel.outside) { {{ 'scan.fit_outside' | t }} }
+            </span>
+          </div>
+        } @else if (sel.kind !== 'opening' && (sel.kind === 'added' || sel.moved)) {
+          <div class="fit fit--ok"><ion-icon name="checkmark-outline"></ion-icon><span>{{ 'scan.fit_ok' | t }}</span></div>
+        }
+
+        <div class="sel-actions">
+          @if (sel.kind !== 'opening') {
+            <div class="seg seg--sm">
+              <button type="button" [class.seg--on]="transformMode() === 'translate'" (click)="setTransform('translate')"><ion-icon name="move-outline"></ion-icon>{{ 'scan.move' | t }}</button>
+              <button type="button" [class.seg--on]="transformMode() === 'rotate'" (click)="setTransform('rotate')"><ion-icon name="sync-outline"></ion-icon>{{ 'scan.rotate' | t }}</button>
+            </div>
+            <button type="button" class="chip-btn" (click)="rotate(-15)" title="-15°"><ion-icon name="arrow-undo-outline"></ion-icon>15°</button>
+            <button type="button" class="chip-btn" (click)="rotate(15)" title="+15°"><ion-icon name="arrow-redo-outline"></ion-icon>15°</button>
+            @if (sel.kind === 'added' || renderMode() === 'model') {
+              <button type="button" class="chip-btn" [class.chip-btn--on]="replacing()" (click)="startReplace()" [title]="'scan.replace' | t"><ion-icon name="swap-horizontal-outline"></ion-icon><span class="hidden sm:inline">{{ 'scan.replace' | t }}</span></button>
+            }
+          } @else {
+            <span class="text-[11.5px] opacity-70 flex items-center gap-1"><ion-icon name="move-outline"></ion-icon>{{ 'scan.opening_drag' | t }}</span>
+          }
+          @if (sel.kind === 'added' || sel.kind === 'opening') {
+            <button type="button" class="chip-btn" (click)="duplicate()" [title]="'scan.duplicate' | t"><ion-icon name="copy-outline"></ion-icon></button>
+          }
+          @if (sel.kind === 'scanned' && sel.moved) {
+            <button type="button" class="chip-btn" (click)="restoreSelected()"><ion-icon name="refresh-outline"></ion-icon>{{ 'scan.restore' | t }}</button>
+          }
+          <button type="button" class="chip-btn chip-btn--danger" (click)="deleteSelected()"><ion-icon name="trash-outline"></ion-icon>{{ (sel.kind === 'scanned' ? 'scan.remove' : 'scan.delete') | t }}</button>
+        </div>
+
+        @if (sel.kind === 'opening') {
+          <div class="size-row">
+            <label>W<input type="number" min="30" [ngModel]="sizeW()" (ngModelChange)="sizeW.set($event)" (change)="applySize()" /></label>
+            <label>H<input type="number" min="20" [ngModel]="sizeH()" (ngModelChange)="sizeH.set($event)" (change)="applySize()" /></label>
+            @if (sel.openingType === 'window') {
+              <label>{{ 'scan.sill' | t }}<input type="number" min="5" [ngModel]="sizeSill()" (ngModelChange)="sizeSill.set($event)" (change)="applySize()" /></label>
+            }
+            <span class="text-[11px] opacity-60">cm</span>
+          </div>
+        }
+        @if (sel.kind === 'added') {
+          <div class="size-row">
+            <label>W<input type="number" min="1" [ngModel]="sizeW()" (ngModelChange)="sizeW.set($event)" (change)="applySize()" /></label>
+            <label>D<input type="number" min="1" [ngModel]="sizeD()" (ngModelChange)="sizeD.set($event)" (change)="applySize()" /></label>
+            <label>H<input type="number" min="1" [ngModel]="sizeH()" (ngModelChange)="sizeH.set($event)" (change)="applySize()" /></label>
+            <span class="text-[11px] opacity-60">cm</span>
+          </div>
+        }
+        @if (sel.procedural && sel.kind !== 'opening') {
+          <div class="swatches swatches--sm">
+            @if (sel.kind === 'scanned' && sel.color && !itemColors.includes(sel.color)) {
+              <button type="button" class="swatch swatch--on" [style.background]="sel.color" [title]="'scan.original' | t"></button>
+            }
+            @for (c of itemColors; track c) {
+              <button type="button" class="swatch" [style.background]="c" [class.swatch--on]="sel.color === c" (click)="recolor(c)"></button>
+            }
+            <label class="swatch swatch--custom" [title]="'scan.custom_color' | t">
+              <input type="color" (change)="recolor($any($event.target).value)" />
+              <ion-icon name="color-palette-outline"></ion-icon>
+            </label>
+          </div>
+        }
+        @if (sel.kind === 'scanned') {
+          <p class="panel-note mb-0">{{ (renderMode() === 'model' ? 'scan.model_note' : 'scan.scanned_note') | t }}</p>
+        }
+      </div>
+    }
+
+    <!-- Render modal -->
+    @if (renderOpen()) {
+      <div class="modal-backdrop" (click)="closeRender()">
+        <div class="modal" (click)="$event.stopPropagation()">
+          <div class="panel-head">
+            <span>{{ 'scan.render_title' | t }}</span>
+            <button type="button" class="icon-btn" (click)="closeRender()" aria-label="Close"><ion-icon name="close-outline"></ion-icon></button>
+          </div>
+          @if (renderResult(); as r) {
+            <div class="compare" [style.--pos.%]="sliderPos()">
+              <img [src]="r.imageUrl" alt="" class="compare-img" />
+              <img [src]="renderView()" alt="" class="compare-img compare-img--before" />
+              <div class="compare-line"></div>
+              <input type="range" min="0" max="100" [ngModel]="sliderPos()" (ngModelChange)="sliderPos.set($event)" class="compare-range" aria-label="Compare" />
+              <span class="compare-tag compare-tag--l">3D</span><span class="compare-tag compare-tag--r">AI</span>
+            </div>
+            <div class="flex gap-2 mt-4">
+              <button type="button" class="chip-btn flex-1 justify-center" (click)="renderResult.set(null)"><ion-icon name="refresh-outline"></ion-icon>{{ 'scan.render_again' | t }}</button>
+              <button type="button" class="primary-btn flex-1" (click)="downloadRender()"><ion-icon name="download-outline"></ion-icon>{{ 'scan.download' | t }}</button>
+            </div>
+            <p class="panel-note">{{ 'scan.render_saved' | t }}</p>
+          } @else {
+            <img [src]="renderView()" alt="" class="render-preview" [class.render-preview--busy]="rendering()" />
+            <div class="section-label">{{ 'scan.render_style' | t }}</div>
+            <div class="style-chips">
+              @for (s of styles; track s.id) {
+                <button type="button" class="style-chip" [class.style-chip--on]="renderStyle() === s.id" (click)="renderStyle.set(s.id)" [disabled]="rendering()">{{ s.key | t }}</button>
+              }
+            </div>
+            <input class="field-input mt-3" [ngModel]="renderNotes()" (ngModelChange)="renderNotes.set($event)" [placeholder]="'scan.render_notes' | t" maxlength="200" [disabled]="rendering()" />
+            <button type="button" class="primary-btn w-full mt-4" (click)="doRender()" [disabled]="rendering()">
+              @if (rendering()) { <span class="spinner"></span>{{ 'scan.rendering' | t }} } @else { <ion-icon name="sparkles-outline"></ion-icon>{{ 'scan.render_go' | t }} }
+            </button>
+            <p class="panel-note">{{ 'scan.render_note' | t }}</p>
+          }
+        </div>
+      </div>
+    }
+  </div>
+</ion-content>

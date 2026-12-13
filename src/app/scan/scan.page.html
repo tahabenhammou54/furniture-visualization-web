@@ -1,0 +1,184 @@
+<ion-content [fullscreen]="true" class="ion-no-padding">
+  <div class="min-h-full bg-cream dark:bg-[#0F1A12] pb-20">
+
+    <!-- ── Header ── -->
+    <div class="sticky top-0 z-20 bg-cream/97 dark:bg-[#0F1A12]/97 backdrop-blur-2xl border-b border-black/[0.06] dark:border-white/[0.05]">
+      <div class="max-w-6xl mx-auto flex items-center gap-3 px-5 md:px-10 pt-4 pb-3">
+        <button type="button" class="back-btn" (click)="goBack()" aria-label="Back">
+          <ion-icon name="arrow-back-outline"></ion-icon>
+        </button>
+        <div class="flex-1 min-w-0">
+          <h1 class="page-title truncate">{{ 'scan.title' | t }} <span class="new-badge">{{ 'scan.new' | t }}</span></h1>
+          <p class="page-subtitle truncate">{{ 'scan.subtitle' | t }}</p>
+        </div>
+        @if (quota(); as q) {
+          <div class="credits-chip" [title]="'scan.quota_hint' | t">
+            <ion-icon name="cube-outline" class="text-amber-500 text-xs shrink-0"></ion-icon>
+            <span class="text-xs font-semibold text-amber-600 dark:text-amber-400 leading-none">{{ q.remaining }}/{{ q.limit }}</span>
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="max-w-6xl mx-auto px-5 md:px-10 pt-6 grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+
+      <!-- ── New scan ── -->
+      <section class="panel">
+        @if (photoFile()) {
+          <div class="preview">
+            <img [src]="photoUrl()" alt="" class="preview-video preview-photo" />
+            <div class="flex items-center justify-between mt-3 text-xs text-[#777] dark:text-cream/50">
+              <span><ion-icon name="image-outline" class="align-[-2px]"></ion-icon> {{ (photoFile()!.size / 1048576) | number:'1.1-1' }} MB</span>
+              <button type="button" class="link-btn" (click)="clearPhoto()" [disabled]="photoBusy()">{{ 'scan.change_photo' | t }}</button>
+            </div>
+            <p class="text-[12px] text-[#777] dark:text-cream/60 mt-3">{{ 'scan.photo_tip' | t }}</p>
+            <label class="field-label mt-4">{{ 'scan.name_label' | t }}</label>
+            <input class="field-input" [ngModel]="scanName()" (ngModelChange)="scanName.set($event)" maxlength="80" [disabled]="photoBusy()" />
+            <button type="button" class="btn-primary w-full mt-5" [disabled]="photoBusy()" (click)="buildFromPhoto()">
+              @if (photoBusy()) { <span class="btn-spinner"></span> } @else { <ion-icon name="sparkles-outline"></ion-icon> }
+              {{ 'scan.photo_build' | t }}
+            </button>
+          </div>
+        } @else if (!videoFile()) {
+          <div class="hero">
+            <div class="hero-icon"><ion-icon name="cube-outline"></ion-icon></div>
+            <h2 class="hero-title">{{ 'scan.hero_title' | t }}</h2>
+            <p class="hero-desc">{{ 'scan.hero_desc' | t }}</p>
+            <div class="flex flex-col sm:flex-row gap-3 mt-5">
+              @if (canRecord) {
+                <button type="button" class="btn-primary flex-1" (click)="openRecorder()">
+                  <ion-icon name="videocam-outline"></ion-icon>{{ 'scan.record' | t }}
+                </button>
+              }
+              <button type="button" class="btn-secondary flex-1" (click)="pickFile()">
+                <ion-icon name="cloud-upload-outline"></ion-icon>{{ 'scan.upload' | t }}
+              </button>
+            </div>
+            <input #fileInput type="file" accept="video/*" class="hidden" (change)="onFile($event)" />
+
+            <div class="or-divider"><span>{{ 'scan.or' | t }}</span></div>
+            <button type="button" class="photo-option" (click)="pickPhoto()">
+              <span class="photo-option-icon"><ion-icon name="image-outline"></ion-icon></span>
+              <span class="flex-1 min-w-0 text-start">
+                <span class="photo-option-title">{{ 'scan.photo_option' | t }}</span>
+                <span class="photo-option-desc">{{ 'scan.photo_option_desc' | t }}</span>
+                @if (quota()?.photo; as pq) {
+                  <span class="photo-option-quota">{{ pq.remaining }}/{{ pq.limit }} {{ 'scan.photo_left' | t }}</span>
+                }
+              </span>
+            </button>
+            <input #photoInput type="file" accept="image/*" class="hidden" (change)="onPhoto($event)" />
+          </div>
+
+          <div class="tips">
+            <h3 class="tips-title">{{ 'scan.tips_title' | t }}</h3>
+            <ul>
+              <li><ion-icon name="walk-outline"></ion-icon><span>{{ 'scan.tip1' | t }}</span></li>
+              <li><ion-icon name="phone-portrait-outline"></ion-icon><span>{{ 'scan.tip2' | t }}</span></li>
+              <li><ion-icon name="sunny-outline"></ion-icon><span>{{ 'scan.tip3' | t }}</span></li>
+              <li><ion-icon name="eye-off-outline"></ion-icon><span>{{ 'scan.tip4' | t }}</span></li>
+            </ul>
+          </div>
+        } @else {
+          <div class="preview">
+            <video [src]="videoUrl()" controls playsinline muted (loadedmetadata)="onPreviewMeta($event)" class="preview-video"></video>
+            <div class="flex items-center justify-between mt-3 text-xs text-[#777] dark:text-cream/50">
+              <span>@if (videoDuration()) { {{ formatTime(videoDuration()) }} · } {{ (videoFile()!.size / 1048576) | number:'1.0-0' }} MB</span>
+              <button type="button" class="link-btn" (click)="clearVideo()" [disabled]="uploading()">{{ 'scan.change_video' | t }}</button>
+            </div>
+            @if (videoError()) {
+              <div class="error-box mt-3"><ion-icon name="alert-circle-outline"></ion-icon><span>{{ videoError() }}</span></div>
+            }
+            <label class="field-label mt-4">{{ 'scan.name_label' | t }}</label>
+            <input class="field-input" [ngModel]="scanName()" (ngModelChange)="scanName.set($event)" maxlength="80" [disabled]="uploading()" />
+
+            @if (uploading()) {
+              <div class="mt-5">
+                <div class="flex justify-between text-xs font-semibold mb-1.5"><span>{{ 'scan.uploading' | t }}</span><span>{{ uploadProgress() * 100 | number:'1.0-0' }}%</span></div>
+                <div class="bar"><div class="bar-fill" [style.width.%]="uploadProgress() * 100"></div></div>
+              </div>
+            } @else {
+              <button type="button" class="btn-primary w-full mt-5" [disabled]="!canStart()" (click)="startScan()">
+                <ion-icon name="sparkles-outline"></ion-icon>{{ 'scan.start' | t }}
+              </button>
+              <p class="text-[11px] text-center text-[#999] mt-2">{{ 'scan.eta' | t }}</p>
+            }
+          </div>
+        }
+      </section>
+
+      <!-- ── My scans ── -->
+      <section>
+        <h2 class="section-title">{{ 'scan.my_scans' | t }}</h2>
+        @if (loading()) {
+          <div class="grid grid-cols-2 gap-3">
+            @for (i of [1,2]; track i) { <div class="scan-card skeleton"></div> }
+          </div>
+        } @else if (!auth.token) {
+          <p class="empty">{{ 'scan.signin_to_see' | t }}</p>
+        } @else if (scans().length === 0) {
+          <p class="empty">{{ 'scan.empty' | t }}</p>
+        } @else {
+          <div class="grid grid-cols-2 gap-3">
+            @for (s of scans(); track s._id) {
+              <div class="scan-card" [class.scan-card--ready]="s.status === 'ready'" (click)="open(s)" role="button" tabindex="0" (keydown.enter)="open(s)">
+                <div class="scan-thumb">
+                  @if (s.thumbnailUrl) { <img [src]="s.thumbnailUrl" alt="" loading="lazy" /> }
+                  @else { <ion-icon name="cube-outline"></ion-icon> }
+                  @if (s.status === 'ready') { <span class="badge badge--ok"><ion-icon name="checkmark-circle"></ion-icon>3D</span> }
+                  @if (s.source === 'photo') { <span class="badge badge--src"><ion-icon name="image-outline"></ion-icon>{{ 'scan.from_photo' | t }}</span> }
+                </div>
+                <div class="p-3">
+                  <div class="scan-name">{{ s.name }}</div>
+                  <div class="scan-meta">{{ formatDate(s.created_at) }}
+                    @if (s.status === 'ready' && s.scene) { · {{ s.scene.room.width | number:'1.1-1' }}×{{ s.scene.room.depth | number:'1.1-1' }} m }
+                  </div>
+                  @if (s.status === 'queued' || s.status === 'processing') {
+                    <div class="mt-2">
+                      <div class="text-[11px] font-semibold text-amber-600 dark:text-amber-400 mb-1 flex items-center gap-1">
+                        <ion-icon name="time-outline"></ion-icon>{{ stageLabel(s) | t }}
+                      </div>
+                      <div class="bar bar--sm"><div class="bar-fill" [style.width.%]="(s.progress || 0.02) * 100"></div></div>
+                    </div>
+                  }
+                  @if (s.status === 'failed') {
+                    <div class="text-[11px] text-red-500 mt-2 line-clamp-3">{{ s.error }}</div>
+                    <div class="flex gap-2 mt-2">
+                      @if (!s.userError && s.source !== 'photo') {
+                        <button type="button" class="mini-btn" (click)="retry(s, $event)"><ion-icon name="refresh-outline"></ion-icon>{{ 'try_again' | t }}</button>
+                      }
+                      <button type="button" class="mini-btn mini-btn--danger" (click)="remove(s, $event)"><ion-icon name="trash-outline"></ion-icon></button>
+                    </div>
+                  }
+                  @if (s.status === 'ready') {
+                    <button type="button" class="mini-btn mini-btn--danger mt-2" (click)="remove(s, $event)" [attr.aria-label]="'scan.delete' | t"><ion-icon name="trash-outline"></ion-icon></button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </section>
+    </div>
+  </div>
+
+  <!-- ── Recorder overlay ── -->
+  @if (recorderOpen()) {
+    <div class="recorder">
+      <video #liveVideo autoplay playsinline muted class="recorder-video"></video>
+      <div class="recorder-top">
+        <button type="button" class="round-btn" (click)="closeRecorder()" aria-label="Close"><ion-icon name="close-outline"></ion-icon></button>
+        @if (recording()) { <span class="rec-time"><span class="rec-dot"></span>{{ formatTime(recordSeconds()) }}</span> }
+      </div>
+      <div class="recorder-tip">{{ (recording() ? recordTips[tipIndex()] : 'scan.rec_ready') | t }}</div>
+      <div class="recorder-bottom">
+        @if (!recording()) {
+          <button type="button" class="rec-btn" (click)="startRecording()" aria-label="Record"><ion-icon name="radio-button-on"></ion-icon></button>
+        } @else {
+          <button type="button" class="rec-btn rec-btn--stop" (click)="stopRecording()" [disabled]="recordSeconds() < 10" aria-label="Stop"><ion-icon name="stop-circle"></ion-icon></button>
+          @if (recordSeconds() < 10) { <div class="text-white/70 text-xs mt-2">{{ 'scan.rec_min' | t }}</div> }
+        }
+      </div>
+    </div>
+  }
+</ion-content>

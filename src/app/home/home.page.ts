@@ -1,4 +1,4 @@
-import { Component, ViewChild, signal } from '@angular/core';
+import { Component, OnInit, ViewChild, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { IonContent, IonIcon } from '@ionic/angular/standalone';
@@ -17,8 +17,10 @@ import {
   arrowForwardOutline,
   timeOutline,
   lockClosedOutline,
+  cubeOutline,
 } from 'ionicons/icons';
 import { AuthService } from '../services/auth.service';
+import { ApartmentService } from '../services/apartment.service';
 import { TranslatePipe } from '../pipes/translate.pipe';
 
 export interface StudioFeature {
@@ -42,12 +44,33 @@ export interface StudioFeature {
   templateUrl: './home.page.html',
   styleUrls: ['./home.page.scss'],
 })
-export class HomePage {
+export class HomePage implements OnInit {
   @ViewChild(IonContent, { static: false }) private content!: IonContent;
 
-  activeFeatureId = signal<string>('interior');
+  activeFeatureId = signal<string>('scan3d');
 
-  readonly features: StudioFeature[] = [
+  /** Internal "Demo three.js" card: only for accounts the API allows (DEMO_THREEJS_EMAILS). */
+  private readonly demoThreejs = signal<StudioFeature | null>(null);
+
+  get features(): StudioFeature[] {
+    const demo = this.demoThreejs();
+    return demo ? [this.baseFeatures[0], demo, ...this.baseFeatures.slice(1)] : this.baseFeatures;
+  }
+
+  private readonly baseFeatures: StudioFeature[] = [
+    {
+      id: 'scan3d',
+      nameKey: 'studio.scan3d.name',
+      descKey: 'studio.scan3d.desc',
+      highlights: ['studio.scan3d.h1', 'studio.scan3d.h2', 'studio.scan3d.h3'],
+      tagKey: 'studio.tag.scan3d',
+      icon: 'cube-outline',
+      gradientFrom: '#E8983A',
+      gradientTo: '#B8641E',
+      image: 'assets/features/scan3d.svg',
+      route: '/tabs/scan',
+      available: true,
+    },
     {
       id: 'interior',
       nameKey: 'studio.interior.name',
@@ -164,11 +187,31 @@ export class HomePage {
     return this.auth.currentUser?.avatar;
   }
 
-  constructor(public auth: AuthService, private router: Router) {
+  constructor(public auth: AuthService, private router: Router, private apartments: ApartmentService) {
     addIcons({
       layersOutline, flashOutline, homeOutline, businessOutline, leafOutline,
       swapHorizontalOutline, colorPaletteOutline, constructOutline, gridOutline,
-      sparklesOutline, arrowForwardOutline, timeOutline, lockClosedOutline,
+      sparklesOutline, arrowForwardOutline, timeOutline, lockClosedOutline, cubeOutline,
+    });
+  }
+
+  ngOnInit(): void {
+    if (!this.auth.currentUser) return;
+    this.apartments.access().subscribe({
+      next: ({ allowed }) => this.demoThreejs.set(allowed ? {
+        id: 'demo-threejs',
+        nameKey: 'studio.demo3js.name',
+        descKey: 'studio.demo3js.desc',
+        highlights: ['studio.demo3js.h1', 'studio.demo3js.h2', 'studio.demo3js.h3'],
+        tagKey: 'studio.tag.demo3js',
+        icon: 'cube-outline',
+        gradientFrom: '#2E6B55',
+        gradientTo: '#174D3C',
+        image: 'assets/features/demo-threejs.svg',
+        route: '/tabs/demo-threejs',
+        available: true,
+      } : null),
+      error: () => this.demoThreejs.set(null),
     });
   }
 
