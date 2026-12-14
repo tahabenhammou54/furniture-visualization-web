@@ -1,12 +1,14 @@
 # HomeSketch AI
 
-> AI-powered interior design and room redesign tool. Transform any room photo into a stunning redesign in seconds.
+> AI interior design, virtual staging and 3D home tours. Redesign any room from one photo, or turn a floor plan into a walkable 3D home.
 
-HomeSketch AI is a web and mobile application that uses AI to help homeowners, renters, interior designers, and real estate professionals visualize room redesigns instantly. Upload a photo of any room and get a photorealistic AI-generated redesign in under 30 seconds.
+HomeSketch AI is a web and Android application that uses AI to help homeowners, Airbnb and short-term rental hosts, interior designers, architects and real estate agents visualize spaces before spending money on them. Upload a photo of any room and get a photorealistic AI-generated redesign in under 30 seconds.
 
 ## Features
 
-- **AI Room Redesign**: Upload a room photo, choose from 20+ design styles (Modern, Minimalist, Japandi, Boho, Scandinavian, Industrial, Coastal, Mediterranean, Farmhouse, Art Deco, Rustic, Mid-Century, and more), and get a complete interior redesign in seconds.
+- **AI Interior Design**: Upload a room photo (or a preset room), choose from 20+ styles or describe your own, and get a photorealistic redesign that keeps the room's architecture and camera angle. Advanced controls: room type detection, up to 8 of your own furniture pieces or catalogue items, colour palettes, lighting (keep, daylight, golden hour, evening) and fidelity (exact, balanced, creative).
+- **Sketch mode**: Place furniture cut-outs on the room photo, resize and rotate them, and the render follows the layout. Product backgrounds are removed automatically.
+- **3D Home Tour (experimental)**: Upload a floor plan and up to 12 room photos; the AI reads rooms, walls, doors and printed dimensions and builds the whole home in 3D. Orbit it or walk through it, switch layout presets and colour palettes, compare two layouts side by side. The same plan and photos give the same home every time.
 - **Furniture Replacement**: Upload a room photo and a furniture image. The AI places the new furniture naturally into the room with realistic lighting and shadows.
 - **AI Object Removal**: Paint over any unwanted object in a room photo and the AI removes it seamlessly, reconstructing the background behind it.
 - **Style Transfer**: Select any object in your room (sofa, table, rug, etc.) and replace it with a new style, material, or design using AI.
@@ -16,7 +18,17 @@ HomeSketch AI is a web and mobile application that uses AI to help homeowners, r
 
 ## Pricing
 
-HomeSketch AI is free to start. Free users get daily generations. Premium plans unlock unlimited AI redesigns and priority generation.
+HomeSketch AI is free to start: one free design per day, no card required. Paid plans (weekly, monthly, yearly, or a one-time lifetime plan) raise the daily limit.
+
+## Who it is for
+
+- AI interior design: https://www.homesketchai.com/ai-interior-design
+- Airbnb and short-term rental hosts: https://www.homesketchai.com/airbnb-interior-design
+- Virtual staging for real estate: https://www.homesketchai.com/virtual-staging
+- Interior designers: https://www.homesketchai.com/interior-designers
+- Architects: https://www.homesketchai.com/architects
+- Floor plan to 3D home tour: https://www.homesketchai.com/3d-home-tour
+- Furniture visualizer: https://www.homesketchai.com/furniture-visualizer
 
 ## Links
 
@@ -35,5 +47,5 @@ HomeSketch AI is free to start. Free users get daily generations. Premium plans 
 ## Availability
 
 - Web: https://www.homesketchai.com (works on all browsers)
-- Mobile: Progressive Web App (add to home screen on iOS/Android)
+- Mobile: Android app on Google Play, and installable as a web app on iOS and Android
 - Supported styles: Modern, Minimalist, Japandi, Luxury, Boho, Scandinavian, Industrial, Coastal, Mediterranean, Farmhouse, Contemporary, Art Deco, Rustic, Mid-Century Modern, Wabi-Sabi, Neo-Classic, Tropical, Eclectic, French Country, Hollywood Regency

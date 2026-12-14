@@ -16,8 +16,8 @@ const DEFAULT_OG_IMAGE = `${BASE_URL}/assets/og/og-image.jpg`;
 
 const ROUTE_META: Record<string, SeoConfig> = {
   '/': {
-    title: 'HomeSketch AI — AI Interior Design & Room Redesign',
-    description: 'Transform any room photo into a stunning redesign in seconds. AI-powered interior design, furniture visualization, style transfer, wall & flooring changes. Free to start.',
+    title: 'AI Interior Design & 3D Home Tours | HomeSketch AI',
+    description: 'Redesign rooms from a photo, stage listings and turn floor plans into 3D home tours. For homeowners, Airbnb hosts, designers and architects. Free to start.',
     canonical: `${BASE_URL}/`,
     ogImage: DEFAULT_OG_IMAGE,
     ogType: 'website',
@@ -79,6 +79,11 @@ const ROUTE_META: Record<string, SeoConfig> = {
     description: 'Visualize hardwood, tile, marble, carpet, and other flooring options in your actual room using AI. Upload a photo and see photorealistic new floors in seconds.',
     canonical: `${BASE_URL}/tabs/flooring`,
     ogImage: `${BASE_URL}/assets/features/floor.webp`,
+  },
+  '/tabs/home-tour': {
+    title: '3D Home Tour — Floor Plan to 3D Home | HomeSketch AI',
+    description: 'Upload a floor plan and room photos and walk through the whole home in 3D. Furnished rooms, real dimensions, layout presets. Experimental.',
+    canonical: `${BASE_URL}/3d-home-tour`,
   },
   '/tabs/subscription': {
     title: 'Pricing & Plans — Unlock Unlimited AI Designs | HomeSketch AI',

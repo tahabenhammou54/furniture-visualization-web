@@ -51,7 +51,7 @@
             <a href="#process" class="btn btn--ghost" (click)="go('process', $event)">See how it works</a>
           </div>
           <dl class="hero-meta">
-            <div class="row"><dt class="k">Rooms redesigned</dt><dd class="v num">50,000+</dd></div>
+            <div class="row"><dt class="k">Starts from</dt><dd class="v">One photo of your room</dd></div>
             <div class="row"><dt class="k">Styles</dt><dd class="v">20+ curated looks, or your own words</dd></div>
             <div class="row"><dt class="k">Experimental</dt><dd class="v">3D Home Tour: your floor plan, walked through in 3D</dd></div>
           </dl>
@@ -166,7 +166,7 @@
         <div class="lab"><span class="idx">02</span> 3D Home Tour · <b>experimental</b></div>
         <div class="h-row">
           <h2>Floor plan in.<br />Home out.</h2>
-          <p class="muted">For hosts and owners: turn a listing floor plan and a few photos into the whole home in 3D. Walk through it, restyle it in one tap, compare looks side by side.</p>
+          <p class="muted">For hosts and owners: turn a listing floor plan and a few photos into the whole home in 3D. Walk through it, restyle it in one tap, compare looks side by side. <a href="/3d-home-tour" class="link">How the 3D Home Tour works</a></p>
         </div>
       </div>
 
@@ -239,6 +239,29 @@
             <button type="button" class="btn" (click)="openTour()">Build my 3D tour <span class="arr">→</span></button>
           </div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════ WHO IT'S FOR ═════ -->
+  <section class="sec" id="for">
+    <div class="wrap">
+      <div class="sec-head rv">
+        <div class="lab">Who it's for</div>
+        <div class="h-row">
+          <h2>Built for people<br />who shape spaces.</h2>
+          <p class="muted">Hosts, designers, architects and agents use HomeSketch AI to see a space finished before anyone spends money on it.</p>
+        </div>
+      </div>
+      <div class="aud-grid">
+        @for (a of audiences; track a.href) {
+          <a class="card tick aud rv" [href]="a.href">
+            <span class="lab">{{ a.kicker }}</span>
+            <b>{{ a.title }}</b>
+            <span class="muted">{{ a.text }}</span>
+            <span class="aud-go">{{ a.cta }} <span class="arr">→</span></span>
+          </a>
+        }
       </div>
     </div>
   </section>
@@ -347,7 +370,7 @@
         <div class="hero-cta">
           <a class="btn" href="https://play.google.com/store/apps/details?id=homesketchai.app" target="_blank" rel="noopener">Get it on Google Play <span class="arr">↗</span></a>
         </div>
-        <p class="lab app-rating"><b>★ 4.8</b> · 50k+ downloads</p>
+        <p class="lab app-rating">Android · free to install</p>
       </div>
       <figure class="qr rv">
         <div class="card tick qr-card">
@@ -364,7 +387,7 @@
       <div class="sec-head rv">
         <div class="lab"><span class="idx">07</span> Questions</div>
         <h2>Asked,<br />answered.</h2>
-        <p class="muted">Something else? Write to <a href="mailto:hello@homesketch.ai" class="link">hello&#64;homesketch.ai</a>.</p>
+        <p class="muted">Something else? Write to <a href="mailto:homesketchai@gmail.com" class="link">homesketchai&#64;gmail.com</a>.</p>
       </div>
       <div class="faq rv">
         @for (f of faqs; track f.q; let i = $index) {
@@ -419,12 +442,18 @@
         </ul>
       </div>
       <div>
+        <div class="lab foot-h">Solutions</div>
+        <ul>
+          @for (l of solutionLinks; track l.href) { <li><a [href]="l.href">{{ l.label }}</a></li> }
+        </ul>
+      </div>
+      <div>
         <div class="lab foot-h">Company</div>
         <ul>
           <li><a routerLink="/tabs/subscription">Pricing</a></li>
           <li><a routerLink="/tabs/privacy">Privacy policy</a></li>
           <li><a routerLink="/tabs/terms">Terms of service</a></li>
-          <li><a href="mailto:hello@homesketch.ai">Contact</a></li>
+          <li><a href="mailto:homesketchai@gmail.com">Contact</a></li>
         </ul>
       </div>
     </div>

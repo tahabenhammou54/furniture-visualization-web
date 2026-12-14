@@ -26,5 +26,25 @@
         ]
       }
     }
+  ],
+  "navigationUrls": [
+    "/**",
+    "!/**/*.*",
+    "!/**/*__*",
+    "!/**/*__*/**",
+    "!/ai-interior-design",
+    "!/ai-interior-design/**",
+    "!/airbnb-interior-design",
+    "!/airbnb-interior-design/**",
+    "!/virtual-staging",
+    "!/virtual-staging/**",
+    "!/interior-designers",
+    "!/interior-designers/**",
+    "!/architects",
+    "!/architects/**",
+    "!/3d-home-tour",
+    "!/3d-home-tour/**",
+    "!/furniture-visualizer",
+    "!/furniture-visualizer/**"
   ]
 }

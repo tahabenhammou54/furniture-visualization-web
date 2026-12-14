@@ -596,7 +596,7 @@ const EN: Dict = {
   'privacy.right_opt_out_desc': 'Disable push notifications or withdraw consent for optional data uses.',
   'privacy.contact_title': 'Contact Us',
   'privacy.contact_desc': 'If you have any questions about this Privacy Policy or want to exercise your rights, please contact us:',
-  'privacy.contact_email': 'privacy@homesketch.ai',
+  'privacy.contact_email': 'homesketchai@gmail.com',
 };
 
 const FR: Dict = {
@@ -1190,7 +1190,7 @@ const FR: Dict = {
   'privacy.right_opt_out_desc': 'Desactivez les notifications push ou retirez votre consentement aux usages optionnels des donnees.',
   'privacy.contact_title': 'Nous contacter',
   'privacy.contact_desc': 'Si vous avez des questions sur cette politique de confidentialite ou souhaitez exercer vos droits, veuillez nous contacter :',
-  'privacy.contact_email': 'privacy@homesketch.ai',
+  'privacy.contact_email': 'homesketchai@gmail.com',
 };
 
 const AR: Dict = {
@@ -1784,7 +1784,7 @@ const AR: Dict = {
   'privacy.right_opt_out_desc': 'عطّل إشعارات الدفع أو اسحب موافقتك على استخدامات البيانات الاختيارية.',
   'privacy.contact_title': 'تواصل معنا',
   'privacy.contact_desc': 'إذا كانت لديك أي أسئلة حول سياسة الخصوصية هذه أو رغبت في ممارسة حقوقك، يرجى التواصل معنا:',
-  'privacy.contact_email': 'privacy@homesketch.ai',
+  'privacy.contact_email': 'homesketchai@gmail.com',
 };
 
 const TRANSLATIONS: Record<Language, Dict> = { en: EN, fr: FR, ar: AR };

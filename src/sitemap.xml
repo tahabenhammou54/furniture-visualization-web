@@ -1,70 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <!-- Landing page -->
-  <url>
-    <loc>https://www.homesketchai.com/</loc>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
-  </url>
-
-  <!-- Feature pages -->
-  <url>
-    <loc>https://www.homesketchai.com/tabs/home</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://www.homesketchai.com/tabs/build-room</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://www.homesketchai.com/tabs/exterior-design</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://www.homesketchai.com/tabs/replace</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://www.homesketchai.com/tabs/cleanup</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://www.homesketchai.com/tabs/style-transfer</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://www.homesketchai.com/tabs/walls</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://www.homesketchai.com/tabs/flooring</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-
-  <!-- Subscription / Pricing -->
-  <url>
-    <loc>https://www.homesketchai.com/tabs/subscription</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-
-  <!-- Legal -->
-  <url>
-    <loc>https://www.homesketchai.com/tabs/privacy</loc>
-    <changefreq>yearly</changefreq>
-    <priority>0.3</priority>
-  </url>
-  <url>
-    <loc>https://www.homesketchai.com/tabs/terms</loc>
-    <changefreq>yearly</changefreq>
-    <priority>0.3</priority>
-  </url>
+  <url><loc>https://www.homesketchai.com/</loc><lastmod>2026-12-14</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://www.homesketchai.com/ai-interior-design</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://www.homesketchai.com/airbnb-interior-design</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://www.homesketchai.com/virtual-staging</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://www.homesketchai.com/interior-designers</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://www.homesketchai.com/architects</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://www.homesketchai.com/3d-home-tour</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://www.homesketchai.com/furniture-visualizer</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://www.homesketchai.com/tabs/home</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://www.homesketchai.com/tabs/build-room</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://www.homesketchai.com/tabs/exterior-design</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://www.homesketchai.com/tabs/replace</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://www.homesketchai.com/tabs/cleanup</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://www.homesketchai.com/tabs/style-transfer</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://www.homesketchai.com/tabs/walls</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://www.homesketchai.com/tabs/flooring</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://www.homesketchai.com/tabs/subscription</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://www.homesketchai.com/tabs/privacy</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
+  <url><loc>https://www.homesketchai.com/tabs/terms</loc><changefreq>yearly</changefreq><priority>0.2</priority></url>
 </urlset>
