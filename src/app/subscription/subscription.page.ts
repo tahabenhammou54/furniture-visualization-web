@@ -24,6 +24,7 @@ import {
   lockClosedOutline,
   personOutline,
   alertCircleOutline,
+  refreshOutline,
 } from 'ionicons/icons';
 import { AuthService } from '../services/auth.service';
 import { TranslatePipe } from '../pipes/translate.pipe';
@@ -126,9 +127,12 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
   selectedPlan = signal<SubscriptionPlan>('yearly');
   loading = signal(false);
   error = signal<string | null>(null);
+  notice = signal<string | null>(null);
+  cancelling = signal(false);
+  confirmCancel = signal(false);
 
   private paypalButtons: any = null;
-  private paypalScriptLoaded = false;
+  private renderToken = 0;
 
   constructor(
     public auth: AuthService,
@@ -147,11 +151,14 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
       lockClosedOutline,
       personOutline,
       alertCircleOutline,
+      refreshOutline,
     });
   }
 
   ngAfterViewInit(): void {
-    this.loadPayPalScript().then(() => this.renderPayPalButtons());
+    this.renderPayPalButtons();
+    // Make sure renewal state is fresh (the server re-checks PayPal if needed).
+    if (this.isLoggedIn) this.auth.refreshUser();
   }
 
   ngOnDestroy(): void {
@@ -162,9 +169,38 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
     return !!this.auth.token;
   }
 
+  private get user(): any {
+    return this.auth.currentUser as any;
+  }
+
   get isSubscribed(): boolean {
-    const sub = (this.auth.currentUser as any)?.subscription;
-    return sub && sub !== 'free';
+    const sub = this.user?.subscription;
+    return !!sub && sub !== 'free';
+  }
+
+  /** Current paid plan, if any. */
+  get currentPlan(): SubscriptionPlan {
+    return (this.user?.subscription as SubscriptionPlan) || 'free';
+  }
+
+  get autoRenew(): boolean {
+    return !!this.user?.subscriptionAutoRenew && this.currentPlan !== 'lifetime';
+  }
+
+  get expiresAt(): Date | null {
+    const d = this.user?.subscriptionExpiresAt;
+    return d ? new Date(d) : null;
+  }
+
+  /** The selected plan is the one already running: nothing to buy. */
+  get selectedIsCurrent(): boolean {
+    const p = this.selectedPlan();
+    if (this.currentPlan === 'lifetime') return p !== 'free';
+    return p === this.currentPlan && this.autoRenew;
+  }
+
+  isRecurring(plan: SubscriptionPlan): boolean {
+    return plan === 'weekly' || plan === 'monthly' || plan === 'yearly';
   }
 
   navigateToLogin(): void {
@@ -176,9 +212,8 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
   select(plan: SubscriptionPlan): void {
     this.selectedPlan.set(plan);
     this.error.set(null);
-    if (this.paypalScriptLoaded) {
-      this.renderPayPalButtons();
-    }
+    this.notice.set(null);
+    this.renderPayPalButtons();
   }
 
   close(): void {
@@ -196,24 +231,48 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
     this.close();
   }
 
-  private async loadPayPalScript(): Promise<void> {
-    if (this.paypalScriptLoaded) return;
+  // ── Cancel auto-renew ─────────────────────────────────────
+  async cancelAutoRenew(): Promise<void> {
+    if (!this.confirmCancel()) { this.confirmCancel.set(true); return; }
+    this.cancelling.set(true);
+    this.error.set(null);
+    try {
+      await firstValueFrom(this.http.post(`${environment.apiUrl}/subscription/cancel`, {}));
+      await this.auth.refreshUser();
+      this.notice.set('sub.cancelled_ok');
+      this.renderPayPalButtons();
+    } catch (err: any) {
+      this.error.set(err?.error?.message || 'Could not cancel. Please try again.');
+    } finally {
+      this.cancelling.set(false);
+      this.confirmCancel.set(false);
+    }
+  }
 
+  // ── PayPal ────────────────────────────────────────────────
+  /** Recurring plans and one-time payments need the SDK loaded with different
+   *  options, so each gets its own namespace (window.paypalSub / window.paypalOnce). */
+  private loadPayPal(kind: 'sub' | 'once'): Promise<any> {
+    const ns = kind === 'sub' ? 'paypalSub' : 'paypalOnce';
+    const w = window as any;
+    if (w[ns]) return Promise.resolve(w[ns]);
+    const id = `paypal-sdk-${kind}`;
     return new Promise((resolve, reject) => {
-      const existing = document.getElementById('paypal-sdk');
-      if (existing) {
-        this.paypalScriptLoaded = true;
-        resolve();
+      let script = document.getElementById(id) as HTMLScriptElement | null;
+      const done = () => (w[ns] ? resolve(w[ns]) : reject(new Error('PayPal SDK not available')));
+      if (script) {
+        script.addEventListener('load', done, { once: true });
+        script.addEventListener('error', () => reject(new Error('Failed to load PayPal SDK')), { once: true });
         return;
       }
-
-      const script = document.createElement('script');
-      script.id = 'paypal-sdk';
-      script.src = `https://www.paypal.com/sdk/js?client-id=${environment.paypalClientId}&currency=USD&components=buttons&enable-funding=card`;
-      script.onload = () => {
-        this.paypalScriptLoaded = true;
-        resolve();
-      };
+      const params = kind === 'sub'
+        ? 'vault=true&intent=subscription'
+        : 'currency=USD&intent=capture&enable-funding=card';
+      script = document.createElement('script');
+      script.id = id;
+      script.src = `https://www.paypal.com/sdk/js?client-id=${environment.paypalClientId}&components=buttons&${params}`;
+      script.setAttribute('data-namespace', ns);
+      script.onload = done;
       script.onerror = () => reject(new Error('Failed to load PayPal SDK'));
       document.head.appendChild(script);
     });
@@ -226,78 +285,80 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
       } catch (_) {}
       this.paypalButtons = null;
     }
+    const el = this.paypalContainerRef?.nativeElement;
+    if (el) el.innerHTML = '';
   }
 
-  private renderPayPalButtons(): void {
+  private async renderPayPalButtons(): Promise<void> {
     const plan = this.selectedPlan();
+    const token = ++this.renderToken; // ignore renders overtaken by a newer selection
+    this.destroyPayPalButtons();
+    if (plan === 'free' || !this.isLoggedIn || this.selectedIsCurrent) return;
 
-    // For free plan, no PayPal buttons needed
-    if (plan === 'free') {
-      this.destroyPayPalButtons();
+    const recurring = this.isRecurring(plan);
+    let paypal: any;
+    try {
+      paypal = await this.loadPayPal(recurring ? 'sub' : 'once');
+    } catch {
+      if (token === this.renderToken) this.ngZone.run(() => this.error.set('Could not load PayPal. Check your connection and try again.'));
       return;
     }
+    const el = this.paypalContainerRef?.nativeElement;
+    if (token !== this.renderToken || !el) return;
 
-    const paypal = (window as any)['paypal'];
-    if (!paypal || !this.paypalContainerRef?.nativeElement) return;
-
-    this.destroyPayPalButtons();
-
-    // Clear container before re-render
-    this.paypalContainerRef.nativeElement.innerHTML = '';
-
-    this.paypalButtons = paypal.Buttons({
-      style: {
-        layout: 'vertical',
-        color: 'gold',
-        shape: 'rect',
-        label: 'pay',
-        height: 48,
-      },
-      createOrder: () => {
-        return firstValueFrom(
-          this.http.post<{ orderId: string }>(
-            `${environment.apiUrl}/subscription/create-order`,
-            { plan },
-          ),
-        ).then((res) => res!.orderId);
-      },
-      onApprove: (data: { orderID: string }) => {
-        this.ngZone.run(async () => {
-          this.loading.set(true);
-          this.error.set(null);
-          try {
-            await firstValueFrom(
-              this.http.post(
-                `${environment.apiUrl}/subscription/capture-order`,
-                { orderId: data.orderID, plan },
-              ),
-            );
-            await this.auth.refreshUser();
-            this.router.navigate(['/tabs/home'], { replaceUrl: true });
-          } catch (err: any) {
-            this.error.set(
-              err?.error?.message || 'Payment failed. Please try again.',
-            );
-          } finally {
-            this.loading.set(false);
-          }
-        });
-      },
-      onError: (err: any) => {
-        this.ngZone.run(() => {
-          console.error('PayPal error:', err);
-          this.error.set('Payment failed. Please try again.');
-        });
-      },
-      onCancel: () => {
-        this.ngZone.run(() => {
-          this.error.set(null);
-        });
-      },
+    const onError = (err: any) => this.ngZone.run(() => {
+      console.error('PayPal error:', err);
+      this.error.set(err?.error?.message || err?.message || 'Payment failed. Please try again.');
     });
 
+    const common = {
+      style: { layout: 'vertical', color: 'gold', shape: 'rect', label: recurring ? 'subscribe' : 'pay', height: 48 },
+      onError,
+      onCancel: () => this.ngZone.run(() => this.error.set(null)),
+    };
+
+    const finish = async (call: () => Promise<unknown>) => {
+      this.ngZone.run(async () => {
+        this.loading.set(true);
+        this.error.set(null);
+        try {
+          await call();
+          await this.auth.refreshUser();
+          this.router.navigate(['/tabs/home'], { replaceUrl: true });
+        } catch (err: any) {
+          this.error.set(err?.error?.message || 'Payment failed. Please try again.');
+        } finally {
+          this.loading.set(false);
+        }
+      });
+    };
+
+    this.paypalButtons = recurring
+      ? paypal.Buttons({
+          ...common,
+          createSubscription: () =>
+            firstValueFrom(
+              this.http.post<{ subscriptionId: string }>(`${environment.apiUrl}/subscription/create-subscription`, { plan }),
+            ).then((res) => res.subscriptionId),
+          onApprove: (data: { subscriptionID: string }) =>
+            finish(() =>
+              firstValueFrom(this.http.post(`${environment.apiUrl}/subscription/activate-subscription`, { subscriptionId: data.subscriptionID })),
+            ),
+        })
+      : paypal.Buttons({
+          ...common,
+          createOrder: () =>
+            firstValueFrom(
+              this.http.post<{ orderId: string }>(`${environment.apiUrl}/subscription/create-order`, { plan }),
+            ).then((res) => res.orderId),
+          onApprove: (data: { orderID: string }) =>
+            finish(() =>
+              firstValueFrom(this.http.post(`${environment.apiUrl}/subscription/capture-order`, { orderId: data.orderID, plan })),
+            ),
+        });
+
     if (this.paypalButtons.isEligible()) {
-      this.paypalButtons.render(this.paypalContainerRef.nativeElement);
+      this.paypalButtons.render(el);
     }
   }
 }

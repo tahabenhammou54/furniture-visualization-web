@@ -165,17 +165,59 @@
           </button>
         }
 
+        <!-- Current plan: renewal info + cancel auto-renew -->
+        @if (isLoggedIn && isSubscribed) {
+          <div class="hs-card hs-tick sub-panel mb-5 sub-manage">
+            <p class="hs-lab mb-2">{{ 'sub.your_plan' | t }}</p>
+            <p class="sub-manage__plan">{{ ('sub.' + currentPlan + '.name') | t }}</p>
+            @if (currentPlan === 'lifetime') {
+              <p class="sub-manage__meta">{{ 'sub.lifetime_active' | t }}</p>
+            } @else if (autoRenew && expiresAt) {
+              <p class="sub-manage__meta">
+                <ion-icon name="refresh-outline"></ion-icon>
+                {{ 'sub.renews_on' | t }} <b class="hs-num">{{ expiresAt | date:'mediumDate' }}</b>
+              </p>
+              @if (confirmCancel()) {
+                <p class="sub-manage__warn">{{ 'sub.cancel_confirm' | t }}</p>
+              }
+              <div class="flex gap-2 mt-3">
+                <button type="button" class="hs-btn hs-btn--ghost" [disabled]="cancelling()" (click)="cancelAutoRenew()">
+                  @if (cancelling()) { <span class="animate-spin w-3.5 h-3.5 border-2 border-current/30 border-t-current rounded-full"></span> }
+                  {{ (confirmCancel() ? 'sub.cancel_yes' : 'sub.cancel_renew') | t }}
+                </button>
+                @if (confirmCancel()) {
+                  <button type="button" class="hs-btn hs-btn--ghost" (click)="confirmCancel.set(false)">{{ 'sub.keep_plan' | t }}</button>
+                }
+              </div>
+            } @else if (expiresAt) {
+              <p class="sub-manage__meta">{{ 'sub.ends_on' | t }} <b class="hs-num">{{ expiresAt | date:'mediumDate' }}</b></p>
+              <p class="text-xs text-[var(--hs-ink-3)] mt-1">{{ 'sub.resubscribe_hint' | t }}</p>
+            }
+            @if (notice()) {
+              <p class="sub-manage__ok">{{ notice()! | t }}</p>
+            }
+          </div>
+        }
+
         <!-- Logged in + paid plan → PayPal -->
         @if (isLoggedIn && selectedPlan() !== 'free') {
-          @if (loading()) {
-            <div class="hs-card w-full py-5 flex items-center justify-center gap-2 mb-4">
-              <span class="animate-spin w-4 h-4 border-2 border-[#e8480c]/30 border-t-[#e8480c] rounded-full"></span>
-              <span class="hs-lab">{{ 'sub.processing' | t }}</span>
-            </div>
+          @if (selectedIsCurrent) {
+            <p class="text-center text-sm text-[var(--hs-ink-3)] mb-4">{{ 'sub.already_on_plan' | t }}</p>
           } @else {
-            <div #paypalContainer class="paypal-container max-w-[500px] mx-auto overflow-hidden mb-4"></div>
+            @if (isRecurring(selectedPlan())) {
+              <p class="text-center text-xs text-[var(--hs-ink-3)] mb-3">{{ 'sub.auto_renew_hint' | t }}</p>
+            }
+            @if (loading()) {
+              <div class="hs-card w-full py-5 flex items-center justify-center gap-2 mb-4">
+                <span class="animate-spin w-4 h-4 border-2 border-[#e8480c]/30 border-t-[#e8480c] rounded-full"></span>
+                <span class="hs-lab">{{ 'sub.processing' | t }}</span>
+              </div>
+            }
           }
         }
+        <!-- Always in the DOM so the buttons survive a failed attempt; empty when not needed. -->
+        <div #paypalContainer class="paypal-container max-w-[500px] mx-auto overflow-hidden mb-4"
+             [class.hidden]="loading() || !isLoggedIn || selectedPlan() === 'free' || selectedIsCurrent"></div>
 
         <!-- Trust badges -->
         <div class="flex items-center justify-center gap-5 mt-4 flex-wrap">

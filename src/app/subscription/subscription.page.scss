@@ -86,3 +86,11 @@
 .paypal-container {
   :deep(iframe) { border-radius: 2px !important; }
 }
+
+// ── Manage current plan ──
+.sub-manage {
+  &__plan { font-size: 18px; font-weight: 600; color: var(--hs-ink-1); margin-bottom: 4px; }
+  &__meta { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--hs-ink-2); ion-icon { color: var(--hs-flare); } }
+  &__warn { margin-top: 10px; font-size: 12.5px; color: var(--hs-flare-ink); }
+  &__ok { margin-top: 10px; font-size: 12.5px; color: #2f7d55; }
+}
