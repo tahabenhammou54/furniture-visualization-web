@@ -390,7 +390,8 @@ const EN: Dict = {
   'studio.tag.ai_edit': 'AI Edit',
 
   // 3D Room Scan
-  "studio.tag.hometour": "New",
+  "studio.tag.hometour": "Experimental",
+  "tour.experimental_note": "Experimental feature: results can vary and things may change.",
   "studio.hometour.name": "3D Home Tour",
   "studio.hometour.desc": "Upload your floor plan and a few room photos: walk through the whole home in 3D and try new looks before your guests arrive.",
   "studio.hometour.h1": "Floor plan → every room, wall and door",
@@ -983,7 +984,8 @@ const FR: Dict = {
   'studio.tag.ai_edit': 'Édition IA',
 
   // 3D Room Scan
-  "studio.tag.hometour": "Nouveau",
+  "studio.tag.hometour": "Expérimental",
+  "tour.experimental_note": "Fonctionnalité expérimentale : les résultats peuvent varier et elle peut évoluer.",
   "studio.hometour.name": "Visite 3D du logement",
   "studio.hometour.desc": "Importez votre plan et quelques photos des pièces : visitez tout le logement en 3D et essayez de nouveaux styles avant l’arrivée de vos voyageurs.",
   "studio.hometour.h1": "Plan → chaque pièce, mur et porte",
@@ -1576,7 +1578,8 @@ const AR: Dict = {
   'studio.tag.ai_edit': 'تعديل ذكي',
 
   // 3D Room Scan
-  "studio.tag.hometour": "جديد",
+  "studio.tag.hometour": "تجريبي",
+  "tour.experimental_note": "ميزة تجريبية: قد تختلف النتائج وقد تتغير الميزة.",
   "studio.hometour.name": "جولة ثلاثية الأبعاد في المنزل",
   "studio.hometour.desc": "ارفع مخطط منزلك وبعض صور الغرف: تجوّل في المنزل كله بالأبعاد الثلاثية وجرّب طرزًا جديدة قبل وصول ضيوفك.",
   "studio.hometour.h1": "المخطط ← كل غرفة وجدار وباب",

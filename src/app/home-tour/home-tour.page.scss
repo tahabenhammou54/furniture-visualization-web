@@ -114,3 +114,13 @@
   width: 34px; height: 34px; border-radius: 4px; display: flex; align-items: center; justify-content: center; color: var(--muted);
   &:hover { background: rgba(0, 0, 0, 0.05); color: #9b3f32; }
 }
+
+.exp-badge {
+  flex: none;
+  font-family: var(--hs-mono, ui-monospace, monospace);
+  font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 2px 7px; border-radius: var(--hs-r, 2px);
+  color: var(--hs-flare, #e8480c);
+  border: 1px solid currentColor;
+  line-height: 1.4;
+}

@@ -1,4 +1,5 @@
 import { Component, OnDestroy, OnInit, signal } from '@angular/core';
+import { TranslatePipe } from '../pipes/translate.pipe';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -26,7 +27,7 @@ const STAGES: Record<string, string> = {
 @Component({
   selector: 'app-home-tour',
   standalone: true,
-  imports: [CommonModule, FormsModule, IonContent, IonIcon],
+  imports: [CommonModule, FormsModule, IonContent, IonIcon, TranslatePipe],
   templateUrl: './home-tour.page.html',
   styleUrls: ['./home-tour.page.scss'],
 })
