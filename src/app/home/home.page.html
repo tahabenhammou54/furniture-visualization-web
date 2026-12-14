@@ -1,47 +1,36 @@
 <ion-content [fullscreen]="true" class="ion-no-padding">
-  <div class="min-h-full bg-cream dark:bg-[#0F1A12] pb-16">
+  <div class="min-h-full pb-16">
 
-    <!-- ── Sticky Header ── -->
-    <div class="sticky top-0 z-20 bg-cream/97 dark:bg-[#0F1A12]/97 backdrop-blur-2xl border-b border-black/[0.06] dark:border-white/[0.05]">
-
-      <!-- Brand Row -->
-      <div class="max-w-7xl mx-auto flex items-center px-5 md:px-10 pt-4 pb-2.5 title-p">
-        <div class="flex-1 min-w-0 flex flex-row gap-2 items-center">
-          <div>
-          <img src="assets/icon/icon.png" class="rounded-lg w-10 h-10 bg-contain" alt="Logo" loading="lazy" />
-          </div>
-          <div>
-            <a routerLink="/" class="text-[18px] font-semibold tracking-[-0.5px] text-[#1A1A1A] dark:text-cream leading-none cursor-pointer">HomeSketch AI</a>
-            <p class="text-[11.5px] text-[#9A9A9A] dark:text-cream/35 mt-1 leading-none truncate">{{ 'studio.subtitle' | t }}</p>
-          </div>
-        </div>
+    <!-- ── Sticky header ── -->
+    <header class="studio-head">
+      <div class="studio-head__row max-w-7xl mx-auto px-5 md:px-10 title-p">
+        <a routerLink="/" class="studio-brand" aria-label="HomeSketch AI home">
+          <img src="assets/icon/icon.png" class="studio-brand__img" alt="" loading="lazy" />
+          <span class="min-w-0">
+            <span class="studio-brand__name">HomeSketch AI</span>
+            <span class="studio-brand__sub hs-lab truncate">{{ 'studio.subtitle' | t }}</span>
+          </span>
+        </a>
         @if (auth.currentUser) {
           @if (auth.isPro()) {
-            <div class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-violet-50 dark:bg-violet-900/20 border border-violet-200/60 dark:border-violet-600/25 shrink-0">
-              <ion-icon name="flash-outline" class="text-violet-500 dark:text-violet-400 text-xs shrink-0"></ion-icon>
-              <span class="text-xs font-bold text-violet-600 dark:text-violet-400 leading-none">PRO</span>
-            </div>
+            <span class="studio-quota studio-quota--pro"><ion-icon name="flash-outline"></ion-icon>PRO</span>
           } @else {
-            <div class="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-amber-50 dark:bg-amber-900/20 border border-amber-200/60 dark:border-amber-600/25 shrink-0">
-              <ion-icon name="flash-outline" class="text-amber-500 dark:text-amber-400 text-xs shrink-0"></ion-icon>
-              <span class="text-xs font-semibold text-amber-600 dark:text-amber-400 leading-none">{{ auth.dailyRemaining() }}/{{ auth.dailyLimit() }}</span>
-            </div>
+            <span class="studio-quota"><ion-icon name="flash-outline"></ion-icon><span class="hs-num">{{ auth.dailyRemaining() }}/{{ auth.dailyLimit() }}</span></span>
           }
         }
       </div>
 
-      <!-- Feature Quick-Nav -->
-      <div class="overflow-x-auto no-scrollbar px-5 md:px-10 pb-3.5">
-        <div class="flex gap-1.5 w-max md:w-auto md:flex-wrap max-w-7xl mx-auto">
+      <!-- Tool quick-nav -->
+      <nav class="overflow-x-auto no-scrollbar px-5 md:px-10 pb-3" aria-label="Tools">
+        <div class="studio-nav max-w-7xl mx-auto">
           @for (feature of features; track feature.id) {
             <button
               type="button"
-              class="feature-nav-pill shrink-0"
-              [class.feature-nav-pill--active]="activeFeatureId() === feature.id"
-              [style.--pill-color]="feature.gradientFrom"
+              class="studio-nav__btn"
+              [class.studio-nav__btn--on]="activeFeatureId() === feature.id"
               (click)="scrollToFeature(feature.id)"
             >
-              <ion-icon [name]="feature.icon" class="text-sm shrink-0"></ion-icon>
+              <ion-icon [name]="feature.icon"></ion-icon>
               <span>{{ feature.nameKey | t }}</span>
               @if (!feature.available) {
                 <span class="nav-soon-dot"></span>
@@ -49,16 +38,18 @@
             </button>
           }
         </div>
-      </div>
-    </div>
-    <!-- ── Feature Gallery Grid ── -->
-    <div class="max-w-7xl mx-auto px-4 md:px-8 pt-3 pb-8">
+      </nav>
+    </header>
+
+    <!-- ── Tool sheets ── -->
+    <div class="max-w-7xl mx-auto px-4 md:px-8 pt-6 pb-8">
+      <div class="hs-lab hs-rule mb-4"><span><b class="studio-idx">01</b> {{ 'studio.subtitle' | t }}</span></div>
       <div class="gallery-grid">
 
-        @for (feature of features; track feature.id) {
+        @for (feature of features; track feature.id; let i = $index) {
           <article
             [id]="'feature-' + feature.id"
-            class="gallery-card"
+            class="gallery-card hs-tick"
             [class.gallery-card--clickable]="feature.available"
             [class.gallery-card--unavailable]="!feature.available"
             (click)="navigate(feature)"
@@ -66,48 +57,43 @@
             [attr.tabindex]="feature.available ? 0 : null"
             (keydown.enter)="feature.available && navigate(feature)"
           >
-            <img
-              [src]="feature.image"
-              [alt]="feature.nameKey | t"
-              class="gallery-card__img"
-              loading="lazy"
-            />
-
-            <div class="gallery-card__gradient"></div>
-
-            <div class="gallery-card__top">
-              <span class="gallery-card__tag" [style.--tag-accent]="feature.gradientFrom">
+            <div class="gallery-card__media">
+              <img
+                [src]="feature.image"
+                [alt]="feature.nameKey | t"
+                class="gallery-card__img"
+                loading="lazy"
+              />
+              <span class="gallery-card__tag">
                 <ion-icon [name]="feature.icon"></ion-icon>
                 <span>{{ feature.tagKey | t }}</span>
               </span>
-            </div>
 
-            @if (!feature.available) {
-              <div class="gallery-card__soon">
-                <span class="gallery-card__soon-pill">
-                  <ion-icon name="time-outline"></ion-icon>
-                  {{ 'studio.coming_soon' | t }}
-                </span>
-              </div>
-            }
-
-            <div class="gallery-card__bottom">
-              <h3 class="gallery-card__name">{{ feature.nameKey | t }}</h3>
-              @if (feature.available) {
-                <div class="gallery-card__launch" [style.--launch-color]="feature.gradientFrom">
-                  <ion-icon name="arrow-forward-outline" class="gallery-card__launch-icon"></ion-icon>
+              @if (!feature.available) {
+                <div class="gallery-card__soon">
+                  <span class="gallery-card__soon-pill">
+                    <ion-icon name="time-outline"></ion-icon>
+                    {{ 'studio.coming_soon' | t }}
+                  </span>
                 </div>
               }
             </div>
 
+            <div class="gallery-card__block">
+              <span class="gallery-card__no hs-num">T-{{ (i + 1).toString().padStart(2, '0') }}</span>
+              <h3 class="gallery-card__name">{{ feature.nameKey | t }}</h3>
+              @if (feature.available) {
+                <span class="gallery-card__launch" aria-hidden="true">
+                  <ion-icon name="arrow-forward-outline"></ion-icon>
+                </span>
+              }
+            </div>
           </article>
         }
 
       </div>
     </div>
 
-    <!-- ── Bottom padding ── -->
     <div class="h-8"></div>
-
   </div>
 </ion-content>

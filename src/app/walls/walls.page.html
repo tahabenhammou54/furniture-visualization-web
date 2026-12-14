@@ -1,8 +1,8 @@
 <ion-content [fullscreen]="true" class="ion-no-padding">
-  <div class="min-h-full bg-cream dark:bg-[#0F1A12] pb-16">
+  <div class="min-h-full pb-16">
 
     <!-- ── Sticky Header ── -->
-    <div class="sticky top-0 z-20 bg-cream/97 dark:bg-[#0F1A12]/97 backdrop-blur-2xl border-b border-black/[0.06] dark:border-white/[0.05]">
+    <div class="sticky top-0 z-20 bg-cream/97 dark:bg-[#0b1f33]/97 backdrop-blur-2xl border-b border-black/[0.06] dark:border-white/[0.05]">
 
       <!-- Title Row -->
       <div class="max-w-6xl mx-auto flex items-center gap-3 px-5 md:px-10 pt-4 pb-2.5 title-p">
@@ -72,6 +72,7 @@
             <app-photo-picker
               [label]="'home.upload_room' | t"
               [required]="true"
+              [file]="roomFile()"
               (imageSelected)="onRoomSelected($event)"
               (imageRemoved)="onRoomRemoved()" />
             @if (!roomFile()) {
@@ -104,7 +105,7 @@
                   [placeholder]="'walls.custom_placeholder' | t"
                   rows="3" maxlength="300"
                   class="wizard-textarea"></textarea>
-                <span class="absolute bottom-3 right-4 text-xs text-[#8A8A8A]/50">{{ customStyle().length }}/300</span>
+                <span class="absolute bottom-3 right-4 text-xs text-[#57697a]/50">{{ customStyle().length }}/300</span>
               </div>
             </div>
 
@@ -123,21 +124,7 @@
             </div>
             <p class="hint-text mt-1 mb-4">{{ 'palette.hint' | t }}</p>
 
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-              @for (palette of palettes; track palette.id) {
-                <button type="button"
-                  class="palette-card"
-                  [class.palette-card--active]="selectedPalette()?.id === palette.id"
-                  (click)="togglePalette(palette)">
-                  <div class="flex gap-1 mb-2">
-                    @for (color of palette.colors; track color) {
-                      <div class="h-5 flex-1 rounded-md" [style.background]="color"></div>
-                    }
-                  </div>
-                  <p class="text-[12px] font-semibold text-[#1A1A1A] dark:text-cream leading-tight">{{ palette.name }}</p>
-                </button>
-              }
-            </div>
+            <app-palette-picker [value]="palette()" (valueChange)="palette.set($event)" />
 
             <!-- Requirements summary -->
             <div class="req-summary mt-6">
@@ -164,7 +151,7 @@
             } @else if (generationResult()) {
               <div class="result-reveal">
                 <div class="flex items-center justify-between mb-3">
-                  <h2 class="text-sm font-semibold text-[#1A1A1A] dark:text-cream">{{ 'walls.your_result' | t }}</h2>
+                  <h2 class="text-sm font-semibold text-[#0b1f33] dark:text-cream">{{ 'walls.your_result' | t }}</h2>
                   <button type="button" class="text-xs text-primary font-semibold" (click)="goToHistory()">{{ 'view_history' | t }}</button>
                 </div>
                 <div class="result-gallery rounded-2xl shadow-xl overflow-hidden" #galleryRef

@@ -1,4 +1,4 @@
-import { Component, computed, signal, ViewChild } from '@angular/core';
+import { Component, computed, effect, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -56,7 +56,10 @@ export class ReplacePage {
 
   // ── Form state ───────────────────────────────────────────
   furnitureFile  = signal<File | null>(null);
-  roomFile       = signal<File | null>(null);
+  uploadFile     = signal<File | null>(null);
+  presetFile     = signal<File | null>(null);
+  /** The room for the active input mode; each mode keeps its own pick. */
+  roomFile       = computed(() => this.roomInputMode() === 'upload' ? this.uploadFile() : this.presetFile());
   selectedRoomId = signal<string | null>(null);
   isFetchingRoom = signal<boolean>(false);
   prompt         = signal<string>('');
@@ -77,22 +80,17 @@ export class ReplacePage {
 
   canGoNext = computed(() => {
     if (this.currentStep() === 0) return this.furnitureFile() !== null;
+    if (this.currentStep() === 1) return !this.isFetchingRoom();
     return true;
   });
 
-  canGenerate = computed(() => this.furnitureFile() !== null && !this.isGenerating());
+  canGenerate = computed(() => this.furnitureFile() !== null && !this.isFetchingRoom() && !this.isGenerating());
 
-  roomPreviewUrl = computed(() => {
-    const file = this.roomFile();
-    return file ? URL.createObjectURL(file) : '';
-  });
+  /** Object URL for the room photo; revoked whenever the photo changes. */
+  roomPreviewUrl = signal<string>('');
 
-  loaderImageUrl = computed(() => {
-    const room = this.roomFile();
-    if (room) return URL.createObjectURL(room);
-    const furniture = this.furnitureFile();
-    return furniture ? URL.createObjectURL(furniture) : '';
-  });
+  furniturePreviewUrl = signal<string>('');
+  loaderImageUrl = computed(() => this.roomPreviewUrl() || this.furniturePreviewUrl());
 
   get userInitials(): string {
     const name = this.auth.currentUser?.name || '';
@@ -111,6 +109,21 @@ export class ReplacePage {
     private authModal: AuthModalService,
   ) {
     addIcons({ sparklesOutline, arrowBackOutline, flashOutline, swapHorizontalOutline, chevronForwardOutline, chevronBackOutline, checkmarkOutline });
+
+    effect((onCleanup) => {
+      const file = this.roomFile();
+      if (!file) { this.roomPreviewUrl.set(''); return; }
+      const url = URL.createObjectURL(file);
+      this.roomPreviewUrl.set(url);
+      onCleanup(() => URL.revokeObjectURL(url));
+    });
+    effect((onCleanup) => {
+      const file = this.furnitureFile();
+      if (!file) { this.furniturePreviewUrl.set(''); return; }
+      const url = URL.createObjectURL(file);
+      this.furniturePreviewUrl.set(url);
+      onCleanup(() => URL.revokeObjectURL(url));
+    });
   }
 
   // ── Navigation ───────────────────────────────────────────
@@ -140,6 +153,11 @@ export class ReplacePage {
 
   onNewDesign(): void {
     this.generationResult.set(null);
+    this.furnitureFile.set(null);
+    this.uploadFile.set(null);
+    this.presetFile.set(null);
+    this.selectedRoomId.set(null);
+    this.prompt.set('');
     this.stepDirection.set('back');
     this.currentStep.set(0);
     this.content?.scrollToTop(300);
@@ -158,16 +176,16 @@ export class ReplacePage {
   onFurnitureSelected(file: File): void { this.furnitureFile.set(file); this.generationResult.set(null); }
   onFurnitureRemoved(): void { this.furnitureFile.set(null); this.generationResult.set(null); }
 
-  onRoomSelected(file: File): void { this.roomFile.set(file); this.selectedRoomId.set(null); }
-  onRoomRemoved(): void { this.roomFile.set(null); }
+  onRoomSelected(file: File): void { this.uploadFile.set(file); }
+  onRoomRemoved(): void { this.uploadFile.set(null); }
 
   async onPresetRoomSelected(room: PresetRoom): Promise<void> {
     this.selectedRoomId.set(room.id);
-    this.roomFile.set(null);
+    this.presetFile.set(null);
     this.isFetchingRoom.set(true);
     try {
-      const file = await urlToFile(room.thumbnailUrl, `${room.id}.jpg`);
-      this.roomFile.set(file);
+      const file = await urlToFile(room.fullUrl ?? room.thumbnailUrl, `${room.id}.jpg`);
+      if (this.selectedRoomId() === room.id) this.presetFile.set(file);
     } catch {
       await this.toast.warning('Could not load preset room image. Generation will proceed without a room.');
     } finally {
@@ -177,8 +195,6 @@ export class ReplacePage {
 
   setRoomMode(mode: RoomInputMode): void {
     this.roomInputMode.set(mode);
-    this.roomFile.set(null);
-    this.selectedRoomId.set(null);
   }
 
   // ── Generate ─────────────────────────────────────────────

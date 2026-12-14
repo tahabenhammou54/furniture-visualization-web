@@ -5,45 +5,44 @@
   gap: 10px;
   width: 100%;
   padding: 14px 16px;
-  border-radius: 16px;
-  border: 2px dashed var(--ion-color-primary, #2d6a4f);
-  border-opacity: 0.4;
+  border-radius: 4px;
+  border: 1px dashed var(--hs-flare);
   background: transparent;
   cursor: pointer;
   transition: all 0.15s ease;
 
   &:active {
     transform: scale(0.98);
-    background: rgba(45, 106, 79, 0.04);
+    background: rgba(11, 31, 51, 0.04);
   }
 
   .dark & {
-    border-color: rgba(45, 106, 79, 0.35);
+    border-color: rgba(11, 31, 51, 0.35);
   }
 }
 
 .add-photo-icon-wrap {
   width: 44px;
   height: 44px;
-  border-radius: 12px;
-  background: rgba(45, 106, 79, 0.1);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--hs-ink-1) 7%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 
   .dark & {
-    background: rgba(45, 106, 79, 0.18);
+    background: rgba(11, 31, 51, 0.18);
   }
 }
 
 .add-photo-label {
   font-size: 0.9375rem;
   font-weight: 600;
-  color: #1A1A1A;
+  color: var(--hs-ink-1);
 
   .dark & {
-    color: #f0ede8;
+    color: #f2f1ec;
   }
 }
 
@@ -70,8 +69,8 @@
   right: 0;
   bottom: 0;
   z-index: 1001;
-  background: #ffffff;
-  border-radius: 24px 24px 0 0;
+  background: var(--hs-panel);
+  border-radius: 4px 24px 0 0;
   padding: 0 0 calc(24px + env(safe-area-inset-bottom));
   box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.14);
   animation: slideUpPanel 0.32s cubic-bezier(0.16, 1, 0.3, 1);
@@ -116,10 +115,10 @@
 .picker-header-title {
   font-size: 1rem;
   font-weight: 700;
-  color: #1A1A1A;
+  color: var(--hs-ink-1);
 
   .dark & {
-    color: #f0ede8;
+    color: #f2f1ec;
   }
 }
 
@@ -155,7 +154,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #8A8A8A;
+  color: #57697a;
   margin-bottom: 10px;
 
   .dark & {
@@ -171,7 +170,7 @@
 
 .recent-thumb-btn {
   aspect-ratio: 1;
-  border-radius: 10px;
+  border-radius: 4px;
   overflow: hidden;
   transition: transform 0.15s;
 
@@ -198,44 +197,44 @@
   align-items: center;
   gap: 8px;
   padding: 16px 12px;
-  border-radius: 16px;
-  background: rgba(45, 106, 79, 0.06);
+  border-radius: 4px;
+  background: rgba(11, 31, 51, 0.06);
   transition: all 0.15s;
 
   &:active {
     transform: scale(0.96);
-    background: rgba(45, 106, 79, 0.12);
+    background: rgba(11, 31, 51, 0.12);
   }
 
   .dark & {
-    background: rgba(45, 106, 79, 0.14);
+    background: rgba(11, 31, 51, 0.14);
   }
 
   ion-icon {
-    color: var(--ion-color-primary, #2d6a4f);
+    color: var(--ion-color-primary, #12293f);
   }
 }
 
 .picker-action-icon-wrap {
   width: 52px;
   height: 52px;
-  border-radius: 14px;
-  background: rgba(45, 106, 79, 0.1);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--hs-ink-1) 7%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
 
   .dark & {
-    background: rgba(45, 106, 79, 0.2);
+    background: rgba(11, 31, 51, 0.2);
   }
 }
 
 .picker-action-label {
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #1A1A1A;
+  color: var(--hs-ink-1);
 
   .dark & {
-    color: #f0ede8;
+    color: #f2f1ec;
   }
 }

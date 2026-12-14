@@ -1,8 +1,8 @@
 <ion-content [fullscreen]="true" class="ion-no-padding">
-  <div class="min-h-full bg-cream dark:bg-[#0F1A12] pb-16">
+  <div class="min-h-full pb-16">
 
     <!-- ── Sticky Header ── -->
-    <div class="sticky top-0 z-20 bg-cream/97 dark:bg-[#0F1A12]/97 backdrop-blur-2xl border-b border-black/[0.06] dark:border-white/[0.05]">
+    <div class="sticky top-0 z-20 bg-cream/97 dark:bg-[#0b1f33]/97 backdrop-blur-2xl border-b border-black/[0.06] dark:border-white/[0.05]">
 
       <!-- Title Row -->
       <div class="max-w-6xl mx-auto flex items-center gap-3 px-5 md:px-10 pt-4 pb-2.5 title-p">
@@ -77,6 +77,7 @@
             @if (photoInputMode() === 'upload') {
               <app-photo-picker
                 [label]="'exterior.upload_photo' | t"
+                [file]="uploadFile()"
                 (imageSelected)="onPhotoSelected($event)"
                 (imageRemoved)="onPhotoRemoved()" />
             } @else {
@@ -98,7 +99,7 @@
                 <button type="button" class="type-chip"
                         [class.type-chip--active]="selectedBuildingType() === opt.id"
                         (click)="selectBuildingType(opt.id)">
-                  <span class="text-lg leading-none">{{ opt.icon }}</span>
+                  <ion-icon [name]="opt.icon" class="type-chip__icon"></ion-icon>
                   <span>{{ opt.label }}</span>
                 </button>
               }
@@ -134,41 +135,7 @@
               <span class="optional-tag">{{ 'optional' | t }}</span>
             </div>
             <p class="hint-text mt-2 mb-5">{{ 'palette.hint' | t }}</p>
-            <div class="palette-grid">
-              <button type="button" class="palette-card"
-                      [class.palette-card--selected]="selectedColorPalette() === 'keep'"
-                      (click)="selectedColorPalette.set(selectedColorPalette() === 'keep' ? null : 'keep')">
-                @if (selectedColorPalette() === 'keep') {
-                  <div class="palette-check"><ion-icon name="checkmark-outline" class="text-xs"></ion-icon></div>
-                }
-                <div class="palette-special-icon">🎨</div>
-                <span class="palette-name">{{ 'palette.keep' | t }}</span>
-              </button>
-              <button type="button" class="palette-card"
-                      [class.palette-card--selected]="selectedColorPalette() === 'surprise'"
-                      (click)="selectedColorPalette.set(selectedColorPalette() === 'surprise' ? null : 'surprise')">
-                @if (selectedColorPalette() === 'surprise') {
-                  <div class="palette-check"><ion-icon name="checkmark-outline" class="text-xs"></ion-icon></div>
-                }
-                <div class="palette-special-icon">✨</div>
-                <span class="palette-name">{{ 'palette.surprise' | t }}</span>
-              </button>
-              @for (palette of colorPalettes; track palette.id) {
-                <button type="button" class="palette-card"
-                        [class.palette-card--selected]="selectedColorPalette() === palette.id"
-                        (click)="selectedColorPalette.set(selectedColorPalette() === palette.id ? null : palette.id)">
-                  @if (selectedColorPalette() === palette.id) {
-                    <div class="palette-check"><ion-icon name="checkmark-outline" class="text-xs"></ion-icon></div>
-                  }
-                  <div class="palette-dots">
-                    @for (color of palette.colors; track color) {
-                      <div class="palette-dot" [style.background]="color"></div>
-                    }
-                  </div>
-                  <span class="palette-name">{{ palette.name }}</span>
-                </button>
-              }
-            </div>
+            <app-palette-picker context="exterior" [value]="palette()" (valueChange)="palette.set($event)" />
           </div>
         }
 
@@ -180,7 +147,7 @@
             } @else if (generationResult()) {
               <div class="result-reveal">
                 <div class="flex items-center justify-between mb-3">
-                  <h2 class="text-sm font-semibold text-[#1A1A1A] dark:text-cream">{{ 'exterior.your_design' | t }}</h2>
+                  <h2 class="text-sm font-semibold text-[#0b1f33] dark:text-cream">{{ 'exterior.your_design' | t }}</h2>
                   <button type="button" class="text-xs text-blue-500 font-semibold" (click)="goToHistory()">{{ 'view_history' | t }}</button>
                 </div>
                 <div class="result-gallery rounded-2xl shadow-xl overflow-hidden" #galleryRef

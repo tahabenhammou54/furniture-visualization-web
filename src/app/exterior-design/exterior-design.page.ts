@@ -1,4 +1,4 @@
-import { Component, computed, signal, ViewChild } from '@angular/core';
+import { Component, computed, effect, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -13,13 +13,21 @@ import {
   checkmarkOutline,
   businessOutline,
   cameraOutline,
+  diamondOutline,
+  homeOutline,
+  storefrontOutline,
+  albumsOutline,
+  cubeOutline,
+  leafOutline,
+  informationCircleOutline,
 } from 'ionicons/icons';
 import { GenerationService } from '../services/generation.service';
 import { AuthService } from '../services/auth.service';
 import { AuthModalService } from '../services/auth-modal.service';
 import { ToastService } from '../services/toast.service';
 import { GenerateResponse, PresetRoom, BuildRoomApiRequest } from '../models/generation.model';
-import { RoomStyle, COLOR_PALETTES, ColorPalette } from '../models/build-room.model';
+import { RoomStyle, PaletteChoice, NO_PALETTE, buildPalettePrompt } from '../models/build-room.model';
+import { PalettePickerComponent } from '../components/palette-picker/palette-picker.component';
 import { PhotoPickerComponent } from '../components/photo-picker/photo-picker.component';
 import { ExteriorGalleryComponent } from '../components/exterior-gallery/exterior-gallery.component';
 import { StyleSelectorComponent } from '../components/style-selector/style-selector.component';
@@ -39,13 +47,13 @@ export interface BuildingTypeOption {
 }
 
 export const BUILDING_TYPE_OPTIONS: BuildingTypeOption[] = [
-  { id: 'villa',          label: 'Villa',           icon: '🏡' },
-  { id: 'house',          label: 'House',            icon: '🏠' },
-  { id: 'apartment',      label: 'Apartment',        icon: '🏢' },
-  { id: 'commercial',     label: 'Commercial',       icon: '🏬' },
-  { id: 'townhouse',      label: 'Townhouse',        icon: '🏘️' },
-  { id: 'modern_complex', label: 'Modern Complex',   icon: '🏙️' },
-  { id: 'garden', label: 'Garden', icon: '🌳'},
+  { id: 'villa',          label: 'Villa',           icon: 'diamond-outline' },
+  { id: 'house',          label: 'House',           icon: 'home-outline' },
+  { id: 'apartment',      label: 'Apartment',       icon: 'business-outline' },
+  { id: 'commercial',     label: 'Commercial',      icon: 'storefront-outline' },
+  { id: 'townhouse',      label: 'Townhouse',       icon: 'albums-outline' },
+  { id: 'modern_complex', label: 'Modern Complex',  icon: 'cube-outline' },
+  { id: 'garden',         label: 'Garden',          icon: 'leaf-outline' },
 ];
 
 export interface WizardStep { id: string; labelKey: string; required: boolean; }
@@ -56,7 +64,7 @@ export interface WizardStep { id: string; labelKey: string; required: boolean; }
   imports: [
     CommonModule, FormsModule, IonContent, IonIcon,
     PhotoPickerComponent, ExteriorGalleryComponent, StyleSelectorComponent,
-    ResultActionsComponent, AiLoaderComponent, TranslatePipe,
+    ResultActionsComponent, AiLoaderComponent, TranslatePipe, PalettePickerComponent,
   ],
   templateUrl: './exterior-design.page.html',
   styleUrls: ['./exterior-design.page.scss'],
@@ -81,12 +89,14 @@ export class ExteriorDesignPage {
   // ── Form state ───────────────────────────────────────────
   selectedBuildingType   = signal<BuildingType | null>(null);
   photoInputMode         = signal<PhotoInputMode>('upload');
-  photoFile              = signal<File | null>(null);
+  // Each input mode keeps its own photo, so switching tabs never loses work.
+  uploadFile             = signal<File | null>(null);
+  presetFile             = signal<File | null>(null);
+  photoFile              = computed<File | null>(() => this.photoInputMode() === 'upload' ? this.uploadFile() : this.presetFile());
   selectedPhotoId        = signal<string | null>(null);
   isFetchingPhoto        = signal<boolean>(false);
   selectedStyle          = signal<RoomStyle | null>(null);
-  readonly colorPalettes = COLOR_PALETTES;
-  selectedColorPalette   = signal<string | null>(null);
+  palette                = signal<PaletteChoice>(NO_PALETTE);
 
   // ── Result ───────────────────────────────────────────────
   isGenerating     = signal<boolean>(false);
@@ -103,21 +113,21 @@ export class ExteriorDesignPage {
 
   canGoNext = computed(() => {
     const s = this.currentStep();
+    if (s === 0) return this.photoFile() !== null && !this.isFetchingPhoto();
     if (s === 1) return this.selectedBuildingType() !== null;
     if (s === 2) return this.selectedStyle() !== null;
     return true;
   });
 
   canGenerate = computed(() =>
+    this.photoFile() !== null &&
+    !this.isFetchingPhoto() &&
     this.selectedBuildingType() !== null &&
     this.selectedStyle() !== null &&
     !this.isGenerating()
   );
 
-  photoPreviewUrl = computed(() => {
-    const f = this.photoFile();
-    return f ? URL.createObjectURL(f) : '';
-  });
+  photoPreviewUrl = signal<string>('');
 
   get userInitials(): string {
     const name = this.auth.currentUser?.name || '';
@@ -135,7 +145,16 @@ export class ExteriorDesignPage {
     private router: Router,
     private authModal: AuthModalService,
   ) {
-    addIcons({ sparklesOutline, flashOutline, arrowBackOutline, chevronForwardOutline, chevronBackOutline, checkmarkOutline, businessOutline, cameraOutline });
+    addIcons({ sparklesOutline, flashOutline, arrowBackOutline, chevronForwardOutline, chevronBackOutline, checkmarkOutline, businessOutline, cameraOutline, diamondOutline, homeOutline, storefrontOutline, albumsOutline, cubeOutline, leafOutline, informationCircleOutline });
+
+    // Preview URL for the current photo; the previous one is revoked when it changes.
+    effect((onCleanup) => {
+      const f = this.photoFile();
+      if (!f) { this.photoPreviewUrl.set(''); return; }
+      const url = URL.createObjectURL(f);
+      this.photoPreviewUrl.set(url);
+      onCleanup(() => URL.revokeObjectURL(url));
+    });
   }
 
   // ── Navigation ───────────────────────────────────────────
@@ -165,7 +184,12 @@ export class ExteriorDesignPage {
 
   onNewDesign(): void {
     this.generationResult.set(null);
-    this.selectedColorPalette.set(null);
+    this.uploadFile.set(null);
+    this.presetFile.set(null);
+    this.selectedPhotoId.set(null);
+    this.selectedBuildingType.set(null);
+    this.selectedStyle.set(null);
+    this.palette.set(NO_PALETTE);
     this.stepDirection.set('back');
     this.currentStep.set(0);
     this.content?.scrollToTop(300);
@@ -183,23 +207,21 @@ export class ExteriorDesignPage {
   // ── Form handlers ────────────────────────────────────────
   selectBuildingType(type: BuildingType): void { this.selectedBuildingType.set(type); }
 
-  setPhotoMode(mode: PhotoInputMode): void {
-    this.photoInputMode.set(mode);
-    this.photoFile.set(null);
-    this.selectedPhotoId.set(null);
-  }
+  setPhotoMode(mode: PhotoInputMode): void { this.photoInputMode.set(mode); }
 
-  onPhotoSelected(file: File): void { this.photoFile.set(file); this.selectedPhotoId.set(null); }
-  onPhotoRemoved(): void { this.photoFile.set(null); }
+  onPhotoSelected(file: File): void { this.uploadFile.set(file); }
+  onPhotoRemoved(): void { this.uploadFile.set(null); }
 
   async onPresetPhotoSelected(item: PresetRoom): Promise<void> {
+    if (this.selectedPhotoId() === item.id && this.presetFile()) return;
     this.selectedPhotoId.set(item.id);
-    this.photoFile.set(null);
+    this.presetFile.set(null);
     this.isFetchingPhoto.set(true);
     try {
-      const file = await urlToFile(item.thumbnailUrl, `${item.id}.jpg`);
-      this.photoFile.set(file);
+      const file = await urlToFile(item.fullUrl ?? item.thumbnailUrl, `${item.id}.jpg`);
+      if (this.selectedPhotoId() === item.id) this.presetFile.set(file); // ignore stale responses
     } catch {
+      if (this.selectedPhotoId() === item.id) this.selectedPhotoId.set(null);
       await this.toast.warning('Could not load preset photo.');
     } finally {
       this.isFetchingPhoto.set(false);
@@ -256,11 +278,7 @@ export class ExteriorDesignPage {
   onRegenerate(): void { this.generationResult.set(null); this.onGenerate(); }
 
   private _buildColorPalettePrompt(): string | undefined {
-    const id = this.selectedColorPalette();
-    if (!id || id === 'keep') return undefined;
-    if (id === 'surprise') return 'Use a creative and surprising color palette that complements the style beautifully.';
-    const palette = this.colorPalettes.find(p => p.id === id);
-    return palette ? `Use a color palette inspired by ${palette.name}: ${palette.prompt}.` : undefined;
+    return buildPalettePrompt(this.palette(), 'exterior');
   }
 
   private async _compressPhoto(file: File): Promise<File> {

@@ -38,8 +38,7 @@
 @import '@ionic/angular/css/palettes/dark.class.css';
 /* @import '@ionic/angular/css/palettes/dark.system.css'; */
 
-// Font: Plus Jakarta Sans
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800&display=swap');
+// Type: system sans for reading, system mono for labels (no web-font download).
 
 // Smooth scrolling (used by landing page anchor links)
 html {
@@ -61,6 +60,8 @@ app-landing {
 
 ion-content {
   --padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  // the drafting sheet: chalk ground with a hairline grid
+  --background: var(--hs-grid), var(--hs-cloth);
 }
 .title-p{
   padding-top: 40px;
@@ -114,9 +115,9 @@ ion-router-outlet > * {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(27, 50, 32, 0.2);
+  background: rgba(11, 31, 51, 0.22);
   border-radius: 99px;
-  &:hover { background: rgba(27, 50, 32, 0.35); }
+  &:hover { background: rgba(11, 31, 51, 0.4); }
 }
 
 // Desktop: no tab bar offset needed (tabs appear as sidebar or are detached)
@@ -131,4 +132,111 @@ ion-router-outlet > * {
   -ms-overflow-style: none;
   scrollbar-width: none;
   &::-webkit-scrollbar { display: none; }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * Drafting-sheet design system (shared with the landing page)
+ * ──────────────────────────────────────────────────────────────────────────── */
+body { font-family: var(--hs-sans); color: var(--hs-ink-1); }
+::selection { background: var(--hs-flare-ink); color: #fff; }
+:focus-visible { outline: 2px solid var(--hs-flare-ink); outline-offset: 2px; }
+
+h1, h2, h3 { letter-spacing: -0.03em; }
+
+// mono uppercase label, e.g. section kickers and meta text
+.hs-lab { font-family: var(--hs-mono); font-size: 10.5px; line-height: 1.5; letter-spacing: 0.16em; text-transform: uppercase; color: var(--hs-ink-3); }
+.hs-idx { font-family: var(--hs-mono); font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--hs-flare-ink); }
+.hs-num { font-family: var(--hs-mono); font-variant-numeric: tabular-nums; }
+
+// panel pinned to the board, with orange corner ticks
+.hs-card { background: var(--hs-panel); border: 1px solid var(--hs-line); border-radius: var(--hs-r); position: relative; }
+.hs-tick { position: relative; }
+.hs-tick::before, .hs-tick::after { content: ''; position: absolute; width: 9px; height: 9px; pointer-events: none; border: 0 solid var(--hs-flare); opacity: 0.85; z-index: 3; }
+.hs-tick::before { top: -1px; left: -1px; border-top-width: 1px; border-left-width: 1px; }
+.hs-tick::after { bottom: -1px; right: -1px; border-bottom-width: 1px; border-right-width: 1px; }
+
+// section heading with a hairline after it: "01  Title ———"
+.hs-rule { display: flex; align-items: baseline; gap: 12px; }
+.hs-rule::after { content: ''; flex: 1; height: 1px; background: var(--hs-line); min-width: 24px; transform: translateY(-4px); }
+
+// buttons
+.hs-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 12px 22px; border-radius: var(--hs-r);
+  font-family: var(--hs-mono); font-size: 11.5px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 500;
+  background: var(--hs-ink-1); color: var(--hs-cloth); transition: background-color 0.28s var(--hs-ease), transform 0.28s var(--hs-ease);
+  &:hover { background: var(--hs-flare-ink); color: #fff; transform: translateY(-2px); }
+  &:disabled { opacity: 0.45; transform: none; cursor: not-allowed; }
+}
+.hs-btn--ghost { background: transparent; color: var(--hs-ink-1); box-shadow: inset 0 0 0 1px var(--hs-line-2); &:hover { background: var(--hs-ink-1); color: var(--hs-cloth); box-shadow: none; } }
+
+// Ionic components in the sheet style
+ion-button {
+  --border-radius: 2px;
+  --box-shadow: none;
+  font-family: var(--hs-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
+}
+ion-toolbar { --border-width: 0 0 1px; }
+ion-card { border-radius: var(--hs-r); box-shadow: none; border: 1px solid var(--hs-line); }
+ion-modal { --border-radius: 4px; }
+ion-segment { --background: var(--hs-line); border-radius: var(--hs-r); }
+ion-segment-button {
+  --border-radius: 0; --indicator-box-shadow: none; --color-checked: var(--hs-cloth); --indicator-color: var(--hs-ink-1);
+  font-family: var(--hs-mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; min-height: 38px;
+}
+ion-searchbar { --border-radius: 2px; --box-shadow: inset 0 0 0 1px var(--hs-line); }
+ion-chip { border-radius: 2px; font-family: var(--hs-mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }
+ion-alert {
+  --border-radius: 4px;
+  .alert-wrapper { border-radius: 4px !important; }
+  .alert-title { letter-spacing: -0.02em; }
+  .alert-button { font-family: var(--hs-mono); letter-spacing: 0.12em; text-transform: uppercase; font-size: 12px; }
+}
+.custom-toast { --border-radius: 2px; font-family: var(--hs-mono); letter-spacing: 0.04em; }
+
+// small uppercase labels read as drafting annotations
+.uppercase.tracking-wide, .uppercase.tracking-wider, .uppercase.tracking-widest { font-family: var(--hs-mono); font-weight: 500; }
+
+// ── Gallery: filter bar + photo tiles (room, exterior and furniture galleries) ──
+.hs-filters {
+  display: flex; gap: 0; overflow-x: auto; scrollbar-width: none;
+  border: 1px solid var(--hs-line); border-radius: var(--hs-r); background: var(--hs-panel);
+  &::-webkit-scrollbar { display: none; }
+}
+.hs-filter {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
+  padding: 9px 12px; border-right: 1px solid var(--hs-line);
+  font-family: var(--hs-mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--hs-ink-3); background: transparent; transition: background-color .2s, color .2s;
+  &:last-child { border-right: 0; }
+  &:hover { color: var(--hs-ink-1); }
+  .hs-filter__n { font-size: 9.5px; opacity: .6; font-variant-numeric: tabular-nums; }
+  &.is-on { background: var(--hs-ink-1); color: var(--hs-cloth); .hs-filter__n { opacity: .75; } }
+}
+.hs-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 900px) { .hs-tiles--wide { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.hs-tile {
+  position: relative; display: block; width: 100%; text-align: left; padding: 0;
+  background: var(--hs-panel); border: 1px solid var(--hs-line); border-radius: var(--hs-r);
+  overflow: hidden; transition: border-color .2s, transform .2s var(--hs-ease);
+  &:hover { border-color: var(--hs-line-2); }
+  &:active { transform: scale(.98); }
+  &:disabled { opacity: .4; cursor: not-allowed; }
+  .hs-tile__img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; background: var(--hs-cloth-2); }
+  &.hs-tile--square .hs-tile__img { aspect-ratio: 1; }
+  .hs-tile__cap {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 6px;
+    padding: 6px 7px 7px; border-top: 1px solid var(--hs-line);
+    font-size: 11px; line-height: 1.25; color: var(--hs-ink-1); font-weight: 500;
+    span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+  .hs-tile__no { font-family: var(--hs-mono); font-size: 9px; letter-spacing: .1em; color: var(--hs-ink-3); flex: none; }
+  .hs-tile__check {
+    position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; display: grid; place-items: center;
+    background: var(--hs-flare); color: #fff; border-radius: var(--hs-r); font-size: 14px;
+  }
+  &.is-on { border-color: var(--hs-flare); box-shadow: 0 0 0 1px var(--hs-flare); }
 }

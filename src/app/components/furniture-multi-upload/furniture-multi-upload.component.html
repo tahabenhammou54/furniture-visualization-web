@@ -1,101 +1,72 @@
 <!-- Mode toggle -->
-<div class="flex rounded-full bg-cream-dark dark:bg-forest p-0.5 w-fit mb-4">
-  <button
-    type="button"
-    class="px-3 py-1 rounded-full text-xs font-semibold transition-all"
-    [class]="mode() === 'upload'
-      ? 'bg-white dark:bg-forest-light text-[#1A1A1A] dark:text-cream shadow-sm'
-      : 'text-[#8A8A8A] dark:text-cream/40'"
-    (click)="setMode('upload')"
-  >
-    Upload
-  </button>
-  <button
-    type="button"
-    class="px-3 py-1 rounded-full text-xs font-semibold transition-all"
-    [class]="mode() === 'gallery'
-      ? 'bg-white dark:bg-forest-light text-[#1A1A1A] dark:text-cream shadow-sm'
-      : 'text-[#8A8A8A] dark:text-cream/40'"
-    (click)="setMode('gallery')"
-  >
-    Gallery
-  </button>
+<div class="fm-head">
+  <div class="fm-seg" role="tablist">
+    <button type="button" role="tab" class="fm-seg__btn" [class.is-on]="mode() === 'gallery'" (click)="setMode('gallery')">
+      <ion-icon name="images-outline"></ion-icon>{{ 'furn.catalogue' | t }}
+    </button>
+    <button type="button" role="tab" class="fm-seg__btn" [class.is-on]="mode() === 'upload'" (click)="setMode('upload')">
+      <ion-icon name="cloud-upload-outline"></ion-icon>{{ 'upload' | t }}
+    </button>
+  </div>
+  <span class="fm-count hs-num">{{ items().length }}/{{ MAX_ITEMS }}</span>
 </div>
 
-<!-- Selected items chips -->
+<!-- Selected items -->
 @if (items().length > 0) {
-  <div class="flex flex-wrap gap-2 mb-4">
-    @for (item of items(); track item.id) {
-      <div class="selected-chip">
-        <img [src]="item.previewUrl" [alt]="item.name" class="chip-img" />
-        <span class="chip-name">{{ item.name }}</span>
-        <button type="button" class="chip-remove" (click)="removeItem(item.id)">
-          <ion-icon name="close-circle" class="text-base"></ion-icon>
+  <ol class="fm-picked">
+    @for (item of items(); track item.id; let i = $index) {
+      <li class="fm-picked__item">
+        <img [src]="item.previewUrl" [alt]="item.name" />
+        <span class="fm-picked__no">{{ i + 1 }}</span>
+        <span class="fm-picked__name">{{ item.name }}</span>
+        <button type="button" class="fm-picked__del" (click)="removeItem(item.id)" [attr.aria-label]="'Remove ' + item.name">
+          <ion-icon name="close-circle"></ion-icon>
         </button>
-      </div>
+      </li>
     }
-  </div>
+  </ol>
 }
 
 <!-- Upload mode -->
 @if (mode() === 'upload') {
-  @if (items().length < 5) {
-    <app-photo-picker
-      label="Add a photo"
-      [multiple]="true"
-      (imageSelected)="onPickerFileSelected($event)"
-    />
+  @if (items().length < MAX_ITEMS) {
+    <app-photo-picker [label]="'furn.add_photo' | t" [multiple]="true" (imageSelected)="onPickerFileSelected($event)" />
   } @else {
-    <div class="flex items-center gap-3 px-4 py-4 rounded-2xl border-2 border-dashed border-cream-dark dark:border-forest-light/30 opacity-50">
-      <ion-icon name="images-outline" class="text-2xl text-primary/50"></ion-icon>
-      <span class="text-sm font-medium text-[#8A8A8A] dark:text-cream/40">Maximum 5 items reached</span>
+    <div class="fm-full">
+      <ion-icon name="images-outline"></ion-icon>
+      <span>{{ 'furn.max_reached' | t }}</span>
     </div>
   }
-  <p class="text-xs text-[#8A8A8A] dark:text-cream/40 mt-2 text-right">{{ items().length }}/5 items</p>
 }
 
 <!-- Gallery mode -->
 @if (mode() === 'gallery') {
-  <!-- Category filter -->
-  <div class="flex gap-2 overflow-x-auto no-scrollbar mb-3 pb-1">
-    @for (f of galleryFilters; track f.id) {
-      <button
-        type="button"
-        class="filter-chip"
-        [class.filter-chip--active]="galleryFilter() === f.id"
-        (click)="galleryFilter.set(f.id)"
-      >
-        {{ f.label }}
+  <div class="hs-filters">
+    @for (f of galleryFilters; track f) {
+      <button type="button" class="hs-filter" [class.is-on]="galleryFilter() === f" (click)="galleryFilter.set(f)">
+        {{ ('furn.cat_' + f) | t }} <span class="hs-filter__n">{{ countFor(f) }}</span>
       </button>
     }
   </div>
 
-  <div class="grid grid-cols-3 gap-2">
+  <div class="hs-tiles hs-tiles--wide mt-3">
     @for (preset of filteredPresets; track preset.id) {
       <button
         type="button"
-        class="preset-item"
-        [class.preset-item--selected]="isSelected(preset.id)"
-        [disabled]="!isSelected(preset.id) && items().length >= 5"
+        class="hs-tile hs-tile--square"
+        [class.is-on]="isSelected(preset.id)"
+        [attr.aria-pressed]="isSelected(preset.id)"
+        [disabled]="(!isSelected(preset.id) && items().length >= MAX_ITEMS) || loadingId() === preset.id"
         (click)="togglePreset(preset)"
       >
-        <div class="preset-img-wrap">
-          <img
-            [src]="preset.thumbnailUrl"
-            [alt]="preset.name"
-            class="preset-img"
-            onerror="this.src='assets/icon/favicon.ico'"
-          />
-          @if (isSelected(preset.id)) {
-            <div class="preset-check">
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
-            </div>
-          }
-        </div>
-        <span class="preset-label">{{ preset.name }}</span>
+        <img class="hs-tile__img" [src]="preset.thumbnailUrl" [alt]="preset.name" loading="lazy" />
+        @if (isSelected(preset.id)) {
+          <span class="hs-tile__check"><ion-icon name="checkmark"></ion-icon></span>
+        }
+        @if (loadingId() === preset.id) {
+          <span class="fm-busy"><span class="fm-spin"></span></span>
+        }
+        <span class="hs-tile__cap"><span>{{ preset.name }}</span><span class="hs-tile__no">{{ preset.style }}</span></span>
       </button>
     }
   </div>

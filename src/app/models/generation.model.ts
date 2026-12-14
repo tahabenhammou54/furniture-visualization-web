@@ -31,6 +31,21 @@ export interface BuildRoomApiRequest {
   prompt?: string;
   userId: string;
   fromSketch?: boolean;
+  /** Sketch mode: the clean room photo (the composite goes in roomImage). */
+  sketchBackground?: File;
+  /** Sketch mode: JSON of SketchLayoutEntry[] (one per furnitureItems file, same order). */
+  sketchLayout?: string;
+  /** How strictly the AI must follow the user's placement. */
+  fidelity?: 'exact' | 'balanced' | 'creative';
+  /** Lighting mood for the render. */
+  lighting?: 'keep' | 'daylight' | 'golden' | 'evening';
+}
+
+/** What the API reads from a room photo before generating. */
+export interface RoomAnalysis {
+  roomType: string | null;
+  confidence: number;
+  summary: string;
 }
 
 export interface GenerateResponse {
@@ -57,5 +72,7 @@ export interface PresetRoom {
   id: string;
   name: string;
   thumbnailUrl: string;
+  /** Higher-resolution source sent to the AI (falls back to thumbnailUrl). */
+  fullUrl?: string;
   category: 'living' | 'bedroom' | 'kitchen' | 'office' | 'dining' | 'outdoor' | 'empty' | 'gaming' | 'bathroom' | 'buildings' | 'gardens';
 }

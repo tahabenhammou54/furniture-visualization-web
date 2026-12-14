@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  effect,
   ElementRef,
   NgZone,
   signal,
@@ -66,7 +67,10 @@ export class CleanupPage implements AfterViewInit, OnDestroy {
 
   // ── Form state ────────────────────────────────────────────
   roomInputMode  = signal<RoomInputMode>('upload');
-  roomFile       = signal<File | null>(null);
+  uploadFile     = signal<File | null>(null);
+  presetFile     = signal<File | null>(null);
+  /** The room for the active input mode; each mode keeps its own pick. */
+  roomFile       = computed(() => this.roomInputMode() === 'upload' ? this.uploadFile() : this.presetFile());
   selectedRoomId = signal<string | null>(null);
   isFetchingRoom = signal<boolean>(false);
 
@@ -98,17 +102,15 @@ export class CleanupPage implements AfterViewInit, OnDestroy {
   );
 
   canGoNext = computed(() => {
-    if (this.currentStep() === 0) return this.roomFile() !== null;
+    if (this.currentStep() === 0) return this.roomFile() !== null && !this.isFetchingRoom();
     if (this.currentStep() === 1) return this.hasMask();
     return true;
   });
 
   canGenerate = computed(() => this.hasMask() && this.roomFile() !== null && !this.isGenerating());
 
-  roomPreviewUrl = computed(() => {
-    const file = this.roomFile();
-    return file ? URL.createObjectURL(file) : '';
-  });
+  /** Object URL for the room photo; revoked whenever the photo changes. */
+  roomPreviewUrl = signal<string>('');
 
   get userInitials(): string {
     const name = this.auth.currentUser?.name || '';
@@ -128,6 +130,14 @@ export class CleanupPage implements AfterViewInit, OnDestroy {
     private authModal: AuthModalService,
   ) {
     addIcons({ sparklesOutline, arrowBackOutline, flashOutline, brushOutline, trashOutline, chevronForwardOutline, chevronBackOutline, checkmarkOutline });
+
+    effect((onCleanup) => {
+      const file = this.roomFile();
+      if (!file) { this.roomPreviewUrl.set(''); return; }
+      const url = URL.createObjectURL(file);
+      this.roomPreviewUrl.set(url);
+      onCleanup(() => URL.revokeObjectURL(url));
+    });
   }
 
   ngAfterViewInit(): void {}
@@ -168,6 +178,9 @@ export class CleanupPage implements AfterViewInit, OnDestroy {
   onNewDesign(): void {
     this.generationResult.set(null);
     this.hasMask.set(false);
+    this.uploadFile.set(null);
+    this.presetFile.set(null);
+    this.selectedRoomId.set(null);
     this.stepDirection.set('back');
     this.currentStep.set(0);
     this.content?.scrollToTop(300);
@@ -184,31 +197,29 @@ export class CleanupPage implements AfterViewInit, OnDestroy {
 
   // ── Room input ────────────────────────────────────────────
   setRoomMode(mode: RoomInputMode): void {
+    if (mode === this.roomInputMode()) return;
     this.roomInputMode.set(mode);
-    this.roomFile.set(null);
-    this.selectedRoomId.set(null);
-    this.hasMask.set(false);
+    this.hasMask.set(false); // the mask belongs to the other photo
   }
 
   onRoomSelected(file: File): void {
-    this.roomFile.set(file);
-    this.selectedRoomId.set(null);
+    this.uploadFile.set(file);
     this.generationResult.set(null);
     this.hasMask.set(false);
   }
   onRoomRemoved(): void {
-    this.roomFile.set(null);
+    this.uploadFile.set(null);
     this.hasMask.set(false);
   }
 
   async onPresetRoomSelected(room: PresetRoom): Promise<void> {
     this.selectedRoomId.set(room.id);
-    this.roomFile.set(null);
+    this.presetFile.set(null);
     this.hasMask.set(false);
     this.isFetchingRoom.set(true);
     try {
-      const file = await urlToFile(room.thumbnailUrl, `${room.id}.jpg`);
-      this.roomFile.set(file);
+      const file = await urlToFile(room.fullUrl ?? room.thumbnailUrl, `${room.id}.jpg`);
+      if (this.selectedRoomId() === room.id) this.presetFile.set(file);
     } catch {
       await this.toast.warning('Could not load preset room.');
     } finally {
@@ -242,6 +253,7 @@ export class CleanupPage implements AfterViewInit, OnDestroy {
     this.brushCtx.lineJoin = 'round';
 
     // Offscreen canvas holds full-opacity mask data to prevent alpha accumulation on overlap
+    const prevMask = this.hasMask() ? this.maskOffscreen : undefined;
     this.maskOffscreen = document.createElement('canvas');
     this.maskOffscreen.width  = cssW * dpr;
     this.maskOffscreen.height = cssH * dpr;
@@ -252,6 +264,18 @@ export class CleanupPage implements AfterViewInit, OnDestroy {
 
     this.removeCanvasListeners();
     this.addCanvasListeners(canvasEl);
+    if (prevMask) {
+      // Same photo, canvas rebuilt (user went back and returned): carry the marks over.
+      this.maskCtx.save();
+      this.maskCtx.setTransform(1, 0, 0, 1, 0, 0);
+      this.maskCtx.drawImage(prevMask, 0, 0, this.maskOffscreen.width, this.maskOffscreen.height);
+      this.maskCtx.restore();
+      this.brushCtx.globalAlpha = 0.55;
+      this.brushCtx.drawImage(this.maskOffscreen, 0, 0, cssW, cssH);
+      this.brushCtx.globalAlpha = 1;
+    } else {
+      this.hasMask.set(false);
+    }
     this.canvasReady.set(true);
   }
 

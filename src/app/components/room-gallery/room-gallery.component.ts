@@ -1,76 +1,94 @@
 import { Component, EventEmitter, Input, Output, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { IonIcon } from '@ionic/angular/standalone';
+import { addIcons } from 'ionicons';
+import { checkmark } from 'ionicons/icons';
 import { PresetRoom } from '../../models/generation.model';
+import { stock } from '../../models/stock-images';
 
-// Static preset rooms — replace thumbnailUrl with real assets or CDN links
+// Preset rooms. Every photo was verified (HTTP 200 + matches its category).
+// Strings are Unsplash ids, numbers are Pexels ids — see models/stock-images.ts.
+const r = (id: string, name: string, category: PresetRoom['category'], src: string | number): PresetRoom =>
+  ({ id, name, category, ...stock(src) });
+
 export const PRESET_ROOMS: PresetRoom[] = [
-  // --- LIVING ROOMS (Modern) ---
-  { id: 'living-modern-1', name: 'Modern Living', category: 'living', thumbnailUrl: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=800&q=80' },
-  { id: 'living-modern-2', name: 'Modern Living', category: 'living', thumbnailUrl: 'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=800&q=80' },
-  { id: 'living-modern-3', name: 'Modern Living', category: 'living', thumbnailUrl: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=800&q=80' },
-  { id: 'living-modern-4', name: 'Modern Living', category: 'living', thumbnailUrl: 'https://images.unsplash.com/photo-1567016432779-094069958ea5?auto=format&fit=crop&w=800&q=80' },
-  { id: 'living-modern-5', name: 'Modern Living', category: 'living', thumbnailUrl: 'https://images.unsplash.com/photo-1598928506311-c55dd1b31042?auto=format&fit=crop&w=800&q=80' },
+  // --- LIVING ---
+  r('living-1', 'Bright Open Living', 'living', '1600210492486-724fe5c67fb0'),
+  r('living-2', 'Soft Grey Lounge', 'living', '1618221195710-dd6b41faaea6'),
+  r('living-3', 'Reading Corner', 'living', '1586023492125-27b2c045efd7'),
+  r('living-4', 'Luxe Living', 'living', '1598928506311-c55ded91a20c'),
+  r('living-5', 'Warm Modern Living', 'living', '1554995207-c18c203602cb'),
+  r('living-6', 'Plant-Filled Living', 'living', '1616486338812-3dadae4b4ace'),
+  r('living-7', 'Sage Boho Living', 'living', '1616046229478-9901c5536a45'),
+  r('living-8', 'Dark Sectional Den', 'living', '1550581190-9c1c48d21d6c'),
+  r('living-9', 'Neutral Living', 'living', '1583847268964-b28dc8f51f92'),
+  r('living-10', 'Boho Living', 'living', '1631679706909-1844bbd07221'),
 
-  // --- LIVING ROOMS (Cozy) ---
-  { id: 'living-cozy-1', name: 'Cozy Living', category: 'living', thumbnailUrl: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=800&q=80' },
-  { id: 'living-cozy-2', name: 'Cozy Living', category: 'living', thumbnailUrl: 'https://images.unsplash.com/photo-1554995207-c18c203602cb?auto=format&fit=crop&w=800&q=80' },
-  { id: 'living-cozy-3', name: 'Cozy Living', category: 'living', thumbnailUrl: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=800&q=80' },
-  { id: 'living-cozy-4', name: 'Cozy Living', category: 'living', thumbnailUrl: 'https://images.unsplash.com/photo-1505693415957-283a9f6d5f14af?auto=format&fit=crop&w=800&q=80' },
-  { id: 'living-cozy-5', name: 'Cozy Living', category: 'living', thumbnailUrl: 'https://images.unsplash.com/photo-1505691938895-1758d7feb511?auto=format&fit=crop&w=800&q=80' },
+  // --- BEDROOM ---
+  r('bedroom-1', 'Warm Bedroom', 'bedroom', '1540518614846-7eded433c457'),
+  r('bedroom-2', 'Hotel Bedroom', 'bedroom', '1631049307264-da0ec9d70304'),
+  r('bedroom-3', 'Oak Platform Bedroom', 'bedroom', '1617325247661-675ab4b64ae2'),
+  r('bedroom-4', 'White Bedroom', 'bedroom', '1588046130717-0eb0c9a3ba15'),
+  r('bedroom-5', 'Dark Luxe Bedroom', 'bedroom', '1617104678098-de229db51175'),
+  r('bedroom-6', 'Soft Grey Bedroom', 'bedroom', '1616594039964-ae9021a400a0'),
+  r('bedroom-7', 'Boho Bedroom', 'bedroom', '1615874959474-d609969a20ed'),
 
-  // --- BEDROOMS (Minimal) ---
-  { id: 'bedroom-minimal-1', name: 'Minimal Bedroom', category: 'bedroom', thumbnailUrl: 'https://images.unsplash.com/photo-1505693415957-283a9f9b581c?auto=format&fit=crop&w=800&q=80' },
-  { id: 'bedroom-minimal-2', name: 'Minimal Bedroom', category: 'bedroom', thumbnailUrl: 'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=800&q=80' },
-  { id: 'bedroom-minimal-3', name: 'Minimal Bedroom', category: 'bedroom', thumbnailUrl: 'https://images.unsplash.com/photo-1595428774223-ef52624120d2?auto=format&fit=crop&w=800&q=80' },
-  { id: 'bedroom-minimal-4', name: 'Minimal Bedroom', category: 'bedroom', thumbnailUrl: 'https://images.unsplash.com/photo-1560185127-6ed189bf02f4?auto=format&fit=crop&w=800&q=80' },
-  { id: 'bedroom-minimal-5', name: 'Minimal Bedroom', category: 'bedroom', thumbnailUrl: 'https://images.unsplash.com/photo-1616594831707-320d0396106e?auto=format&fit=crop&w=800&q=80' },
+  // --- KITCHEN ---
+  r('kitchen-1', 'Marble Island Kitchen', 'kitchen', '1769326541248-5e09a8ace25b'),
+  r('kitchen-2', 'Light Wood Kitchen', 'kitchen', '1759239572496-4ec13e7643d6'),
+  r('kitchen-3', 'Farmhouse Kitchen', 'kitchen', '1768486143865-342d8cc12c90'),
+  r('kitchen-4', 'Green Island Kitchen', 'kitchen', '1758240689297-d8613ca753f3'),
+  r('kitchen-5', 'Graphite Kitchen', 'kitchen', '1600489000022-c2086d79f9d4'),
+  r('kitchen-6', 'Black Marble Kitchen', 'kitchen', '1793905228745-958077009bb2'),
+  r('kitchen-7', 'Minimal White Kitchen', 'kitchen', 19889115),
 
-  // --- KITCHENS (Bright) ---
-  { id: 'kitchen-bright-1', name: 'Bright Kitchen', category: 'kitchen', thumbnailUrl: 'https://images.unsplash.com/photo-1556911223-e250e3383f58?auto=format&fit=crop&w=800&q=80' },
-  { id: 'kitchen-bright-2', name: 'Bright Kitchen', category: 'kitchen', thumbnailUrl: 'https://images.unsplash.com/photo-1600489000022-c2086d79f9d4?auto=format&fit=crop&w=800&q=80' },
-  { id: 'kitchen-bright-3', name: 'Bright Kitchen', category: 'kitchen', thumbnailUrl: 'https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?auto=format&fit=crop&w=800&q=80' },
-  { id: 'kitchen-bright-4', name: 'Bright Kitchen', category: 'kitchen', thumbnailUrl: 'https://images.unsplash.com/photo-1564013799919-ab600027ffc6?auto=format&fit=crop&w=800&q=80' },
-  { id: 'kitchen-bright-5', name: 'Bright Kitchen', category: 'kitchen', thumbnailUrl: 'https://images.unsplash.com/photo-1519643381401-22c77e60520e?auto=format&fit=crop&w=800&q=80' },
+  // --- OFFICE ---
+  r('office-1', 'Studio Desk', 'office', '1518455027359-f3f8164ba6bd'),
+  r('office-2', 'Minimal Workspace', 'office', '1611269154421-4e27233ac5c7'),
+  r('office-3', 'Navy Study', 'office', 7014764),
+  r('office-4', 'Wood Desk Office', 'office', 11438347),
+  r('office-5', 'Scandi Home Office', 'office', 6000854),
+  r('office-6', 'Sunlit Office', 'office', 39383502),
 
-  // --- OFFICES (Home) ---
-  { id: 'office-home-1', name: 'Home Office', category: 'office', thumbnailUrl: 'https://images.unsplash.com/photo-1593062096033-9a26b09da705?auto=format&fit=crop&w=800&q=80' },
-  { id: 'office-home-2', name: 'Home Office', category: 'office', thumbnailUrl: 'https://images.unsplash.com/photo-1497215728101-856f4ea42174?auto=format&fit=crop&w=800&q=80' },
-  { id: 'office-home-3', name: 'Home Office', category: 'office', thumbnailUrl: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=800&q=80' },
-  { id: 'office-home-4', name: 'Home Office', category: 'office', thumbnailUrl: 'https://images.unsplash.com/photo-1491975474562-1f4e30bc9468?auto=format&fit=crop&w=800&q=80' },
-  { id: 'office-home-5', name: 'Home Office', category: 'office', thumbnailUrl: 'https://images.unsplash.com/photo-1504384764586-bb4cdc17497a?auto=format&fit=crop&w=800&q=80' },
+  // --- BATHROOM ---
+  r('bathroom-1', 'Spa Bathroom', 'bathroom', '1507652313519-d4e9174996dd'),
+  r('bathroom-2', 'Dark Stone Bathroom', 'bathroom', '1600566752355-35792bedcfea'),
+  r('bathroom-3', 'Bright Bathroom', 'bathroom', '1552321554-5fefe8c9ef14'),
+  r('bathroom-4', 'Walk-in Shower', 'bathroom', '1584622650111-993a426fbf0a'),
+  r('bathroom-5', 'Freestanding Tub', 'bathroom', '1620626011761-996317b8d101'),
+  r('bathroom-6', 'Floating Vanity', 'bathroom', '1595515106969-1ce29566ff1c'),
 
-  // --- BATHROOMS (Luxury) ---
-  { id: 'bathroom-luxury-1', name: 'Luxury Bathroom', category: 'bathroom', thumbnailUrl: 'https://images.unsplash.com/photo-1552321554-5fefe8c9ef14?auto=format&fit=crop&w=800&q=80' },
-  { id: 'bathroom-luxury-2', name: 'Luxury Bathroom', category: 'bathroom', thumbnailUrl: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=800&q=80' },
-  { id: 'bathroom-luxury-3', name: 'Luxury Bathroom', category: 'bathroom', thumbnailUrl: 'https://images.unsplash.com/photo-1600566752355-35792bedcfea?auto=format&fit=crop&w=800&q=80' },
-  { id: 'bathroom-luxury-4', name: 'Luxury Bathroom', category: 'bathroom', thumbnailUrl: 'https://images.unsplash.com/photo-1620626011761-9963d7521576?auto=format&fit=crop&w=800&q=80' },
-  { id: 'bathroom-luxury-5', name: 'Luxury Bathroom', category: 'bathroom', thumbnailUrl: 'https://images.unsplash.com/photo-1507652313519-d4e9174996dd?auto=format&fit=crop&w=800&q=80' },
+  // --- DINING ---
+  r('dining-1', 'Emerald Dining', 'dining', '1617806118233-18e1de247200'),
+  r('dining-2', 'Navy Dining', 'dining', '1615066390971-03e4e1c36ddf'),
+  r('dining-3', 'Open Plan Dining', 'dining', '1604578762246-41134e37f9cc'),
+  r('dining-4', 'Classic Dining', 'dining', '1616486701797-0f33f61038ec'),
+  r('dining-5', 'Round Table Dining', 'dining', 6969827),
+  r('dining-6', 'Scandi Dining', 'dining', 19846386),
+  r('dining-7', 'Modern Dining', 'dining', 34165826),
 
-  // --- DINING (Modern) ---
-  { id: 'dining-modern-1', name: 'Modern Dining', category: 'dining', thumbnailUrl: 'https://images.unsplash.com/photo-1617806118233-18e1674745ef?auto=format&fit=crop&w=800&q=80' },
-  { id: 'dining-modern-2', name: 'Modern Dining', category: 'dining', thumbnailUrl: 'https://images.unsplash.com/photo-1533090161767-e6ffed986c88?auto=format&fit=crop&w=800&q=80' },
-  { id: 'dining-modern-3', name: 'Modern Dining', category: 'dining', thumbnailUrl: 'https://images.unsplash.com/photo-1517705008128-361805f42e86?auto=format&fit=crop&w=800&q=80' },
-  { id: 'dining-modern-4', name: 'Modern Dining', category: 'dining', thumbnailUrl: 'https://images.unsplash.com/photo-1544145945-f904253d0c71?auto=format&fit=crop&w=800&q=80' },
-  { id: 'dining-modern-5', name: 'Modern Dining', category: 'dining', thumbnailUrl: 'https://images.unsplash.com/photo-1604578762246-41134e37f9cc?auto=format&fit=crop&w=800&q=80' },
+  // --- GAMING ---
+  r('gaming-1', 'Neon Purple Setup', 'gaming', 38498457),
+  r('gaming-2', 'Anime Battlestation', 'gaming', 33050959),
+  r('gaming-3', 'Pink Glow Setup', 'gaming', 7858743),
+  r('gaming-4', 'Teal Gaming Room', 'gaming', 13071304),
+  r('gaming-5', 'RGB Gaming Room', 'gaming', '1616588589676-62b3bd4ff6d2'),
+  r('gaming-6', 'Fluid Wall Setup', 'gaming', '1603481546238-487240415921'),
+  r('gaming-7', 'Console Lounge', 'gaming', '1593305841991-05c297ba4575'),
 
-  // --- GAMING (Setup) ---
-  { id: 'gaming-setup-1', name: 'Gaming Setup', category: 'gaming', thumbnailUrl: 'https://images.unsplash.com/photo-1603481546238-487240415921?auto=format&fit=crop&w=800&q=80' },
-  { id: 'gaming-setup-2', name: 'Gaming Setup', category: 'gaming', thumbnailUrl: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=800&q=80' },
-  { id: 'gaming-setup-3', name: 'Gaming Setup', category: 'gaming', thumbnailUrl: 'https://images.unsplash.com/photo-1598550476439-6847785fce66?auto=format&fit=crop&w=800&q=80' },
-  { id: 'gaming-setup-4', name: 'Gaming Setup', category: 'gaming', thumbnailUrl: 'https://images.unsplash.com/photo-1616588589676-62b3bd4ff6d2?auto=format&fit=crop&w=800&q=80' },
-  { id: 'gaming-setup-5', name: 'Gaming Setup', category: 'gaming', thumbnailUrl: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=800&q=80' },
-
-  // --- EMPTY ROOMS ---
-  { id: 'empty-modern-1', name: 'Empty Modern Room', category: 'empty', thumbnailUrl: 'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=800&q=80' },
-  { id: 'empty-modern-2', name: 'Empty Modern Room', category: 'empty', thumbnailUrl: 'https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?auto=format&fit=crop&w=800&q=80' },
-  { id: 'empty-modern-3', name: 'Empty Modern Room', category: 'empty', thumbnailUrl: 'https://images.unsplash.com/photo-1600607687920-4e2a09be1587?auto=format&fit=crop&w=800&q=80' },
-  { id: 'empty-modern-4', name: 'Empty Modern Room', category: 'empty', thumbnailUrl: 'https://images.unsplash.com/photo-1598928666358-5237f1f0423e?auto=format&fit=crop&w=800&q=80' },
-  { id: 'empty-modern-5', name: 'Empty Modern Room', category: 'empty', thumbnailUrl: 'https://images.unsplash.com/photo-1616486701797-0f33f61038ec?auto=format&fit=crop&w=800&q=80' }
+  // --- EMPTY ---
+  r('empty-1', 'Empty Long Room', 'empty', 7031599),
+  r('empty-2', 'Empty Oak Room', 'empty', 7865621),
+  r('empty-3', 'Empty Tiled Room', 'empty', 33197285),
+  r('empty-4', 'Empty Brick Room', 'empty', 7045322),
+  r('empty-5', 'Empty Loft Room', 'empty', 8146213),
+  r('empty-6', 'Empty Bright Room', 'empty', '1722942721219-e679311d24c0'),
+  r('empty-7', 'Empty Apartment', 'empty', '1721901950690-90d2df5385bd'),
 ];
 @Component({
   selector: 'app-room-gallery',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, IonIcon],
   templateUrl: './room-gallery.component.html',
 })
 export class RoomGalleryComponent implements OnInit {
@@ -92,8 +110,16 @@ export class RoomGalleryComponent implements OnInit {
     { id: 'empty', label: 'Empty' },
   ];
 
+  constructor() {
+    addIcons({ checkmark });
+  }
+
   ngOnInit(): void {
     this.rooms.set(PRESET_ROOMS);
+  }
+
+  countFor(id: string): number {
+    return id === 'all' ? this.rooms().length : this.rooms().filter((r) => r.category === id).length;
   }
 
   get filteredRooms(): PresetRoom[] {

@@ -1,27 +1,27 @@
 :host {
   ion-content {
-    --background: #F5EFE0;
+    --background: var(--hs-grid), var(--hs-cloth);
   }
   ion-toolbar {
-    --background: #F5EFE0;
-    --color: #1A1A1A;
+    --background: #f2f1ec;
+    --color: #0b1f33;
   }
   ion-toggle {
-    --track-background: #D4C9B0;
-    --track-background-checked: #E8983A;
-    --handle-background: #ffffff;
+    --track-background: #cfccc2;
+    --track-background-checked: #e8480c;
+    --handle-background: var(--hs-panel);
   }
 }
 
 :host-context(.ion-palette-dark) {
   ion-content {
-    --background: #0F1A12;
+    --background: var(--hs-grid), var(--hs-cloth);
   }
   ion-toolbar {
-    --background: #0F1A12;
-    --color: #F5EFE0;
+    --background: #0b1f33;
+    --color: #f2f1ec;
   }
   ion-toggle {
-    --track-background: #2A3D2E;
+    --track-background: #2a3e52;
   }
 }

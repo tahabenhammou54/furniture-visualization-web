@@ -1,18 +1,18 @@
 :host {
   ion-content {
-    --background: #F5EFE0;
+    --background: var(--hs-grid), var(--hs-cloth);
   }
   ion-toolbar {
-    --background: #ffffff;
+    --background: var(--hs-cloth);
   }
 }
 
 :host-context(.ion-palette-dark) {
   ion-content {
-    --background: #0F1A12;
+    --background: var(--hs-grid), var(--hs-cloth);
   }
   ion-toolbar {
-    --background: #1B3220;
-    --color: #F5EFE0;
+    --background: #0b1f33;
+    --color: #f2f1ec;
   }
 }

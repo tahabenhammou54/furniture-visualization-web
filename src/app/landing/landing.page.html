@@ -1,923 +1,436 @@
-<!-- NAV — floating glass pill -->
-<nav id="site-nav" class="sticky top-4 left-4 right-4 z-50">
-  <div class="max-w-[1220px] mx-auto">
-    <div class="nav-pill flex items-center justify-between gap-6
-                bg-white/90 dark:bg-white/5
-                backdrop-blur-2xl
-                border border-cream-dark dark:border-white/10
-                rounded-2xl px-5 h-[56px]
-                shadow-sm dark:shadow-[0_8px_32px_rgba(0,0,0,0.4)]
-                transition-all duration-300">
+<a class="skip" href="#top" (click)="go('top', $event)">Skip to content</a>
 
-      <!-- Logo -->
-      <a routerLink="/" class="flex items-center gap-2.5 shrink-0">
-        <span class="w-7 h-7 rounded-lg bg-white flex items-center justify-center shadow-[0_0_12px_rgba(232,152,58,0.5)]">
-          <img src="assets/icon/icon.png" class="w-full h-full bg-cover rounded-lg " alt="HomeSketch AI logo">
-        </span>
-        <span class="text-[15px] font-extrabold tracking-tight text-forest dark:text-white">
-          HomeSketch  <span class="text-primary">AI</span>
-        </span>
-      </a>
+<!-- ═════ NAV ═════ -->
+<header class="nav" [class.stuck]="stuck()">
+  <div class="wrap nav-in">
+    <a routerLink="/" class="mark" aria-label="HomeSketch AI home">
+      <img src="assets/icon/icon.png" alt="" class="mark-img" />
+      <span><span class="nm">HomeSketch AI</span><span class="sub">AI interior design studio</span></span>
+    </a>
 
-      <!-- Links -->
-      <div class="hidden md:flex items-center gap-7 text-[13px] font-medium text-forest/50 dark:text-white/50">
-        <a href="#features"     class="hover:text-forest dark:hover:text-white transition-colors duration-200">Features</a>
-        <a href="#styles"       class="hover:text-forest dark:hover:text-white transition-colors duration-200">Styles</a>
-        <a href="#how-it-works" class="hover:text-forest dark:hover:text-white transition-colors duration-200">How It Works</a>
-        <a href="#transform"    class="hover:text-forest dark:hover:text-white transition-colors duration-200">Gallery</a>
-        <a routerLink="/tabs/subscription"
-           class="flex items-center gap-1.5 font-semibold hover:text-forest dark:hover:text-white transition-colors duration-200">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-          </svg>
-          Pricing
-        </a>
-        <a href="#apps"         class="flex items-center gap-1.5 hover:text-forest dark:hover:text-white transition-colors duration-200">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>
-          </svg>
-          Apps
-        </a>
-      </div>
-
-      <!-- Actions -->
-      <div class="flex items-center gap-2 shrink-0">
-
-        <!-- Hamburger — mobile only -->
-        <button (click)="toggleMenu()"
-                class="md:hidden w-9 h-9 rounded-xl flex items-center justify-center
-                       bg-forest/6 dark:bg-white/6
-                       border border-forest/10 dark:border-white/10
-                       text-forest/60 dark:text-white/60
-                       hover:text-primary dark:hover:text-primary
-                       hover:border-primary/30 dark:hover:border-primary/30
-                       transition-all duration-200 cursor-pointer"
-                aria-label="Open menu">
-          @if (menuOpen()) {
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          } @else {
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-          }
-        </button>
-
-        <!-- Theme toggle -->
-        <button (click)="toggleTheme()"
-                class="hidden md:flex w-9 h-9 rounded-xl items-center justify-center
-                       bg-forest/6 dark:bg-white/6
-                       border border-forest/10 dark:border-white/10
-                       text-forest/60 dark:text-white/60
-                       hover:text-primary dark:hover:text-primary
-                       hover:border-primary/30 dark:hover:border-primary/30
-                       transition-all duration-200 cursor-pointer"
-                [attr.aria-label]="isDark() ? 'Switch to light mode' : 'Switch to dark mode'">
-          @if (isDark()) {
-            <!-- Sun: switch to light -->
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <circle cx="12" cy="12" r="5"/>
-              <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
-              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-              <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
-              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-            </svg>
-          } @else {
-            <!-- Moon: switch to dark -->
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-            </svg>
-          }
-        </button>
-
+    <nav class="nav-links" [class.open]="menuOpen()" aria-label="Sections">
+      @for (l of navLinks; track l.id) {
+        <a [href]="'#' + l.id" [class.on]="active() === l.id" (click)="go(l.id, $event)">{{ l.label }}</a>
+      }
+      <div class="nav-mobile-cta">
         @if (currentUser()) {
-          <!-- Logged-in: avatar + Open Studio -->
-          <a routerLink="/tabs/home"
-             class="hidden md:flex items-center gap-2 group
-                    bg-forest/6 dark:bg-white/6
-                    border border-forest/10 dark:border-white/10
-                    hover:border-primary/40 dark:hover:border-primary/40
-                    rounded-xl pl-1.5 pr-3.5 py-1.5
-                    transition-all duration-200">
-            @if (currentUser()?.imageUrl) {
-              <img [src]="currentUser()!.imageUrl"
-                   class="w-7 h-7 rounded-lg object-cover shrink-0"
-                   alt="avatar">
-            } @else {
-              <span class="w-7 h-7 rounded-lg bg-primary/20 border border-primary/30
-                           flex items-center justify-center shrink-0
-                           text-primary text-[11px] font-black">
-                {{ (currentUser()?.firstname || currentUser()?.name || currentUser()?.email || '?')[0].toUpperCase() }}
-              </span>
-            }
-            <span class="hidden sm:block text-[13px] font-semibold text-forest dark:text-white
-                         group-hover:text-primary dark:group-hover:text-primary transition-colors">
-              Studio
-            </span>
-            <svg class="text-forest/30 dark:text-white/30 group-hover:text-primary
-                        group-hover:translate-x-0.5 transition-all duration-200"
-                 width="12" height="12" viewBox="0 0 24 24" fill="none"
-                 stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-              <path d="M5 12h14M12 5l7 7-7 7"/>
-            </svg>
-          </a>
-
+          <a routerLink="/tabs/home" class="btn">Open the studio <span class="arr">→</span></a>
         } @else {
-          <!-- Guest: Sign in + Start Free -->
-          <a routerLink="/auth/login"
-             class="hidden md:block text-[13px] font-medium text-forest/50 dark:text-white/50 hover:text-forest dark:hover:text-white px-3 py-1.5 transition-colors duration-200">
-            Sign in
-          </a>
-          <a href="javascript:void(0)" (click)="goToApp()"
-             class="hidden md:block relative overflow-hidden bg-primary text-white text-[13px] font-bold px-4 py-2 rounded-xl transition-all duration-200 shadow-[0_0_16px_rgba(232,152,58,0.35)] hover:shadow-[0_0_28px_rgba(232,152,58,0.6)] hover:scale-[1.03] hover:bg-primary-shade">
-            Start Free
-          </a>
+          <a routerLink="/auth/login" class="btn btn--ghost">Sign in</a>
+          <button type="button" class="btn" (click)="goToApp()">Start free <span class="arr">→</span></button>
+        }
+      </div>
+    </nav>
+
+    <div class="nav-tools">
+      @if (currentUser(); as u) {
+        <a routerLink="/tabs/home" class="pill">
+          @if (u.imageUrl) { <img [src]="u.imageUrl" alt="" class="pill-avatar" /> }
+          Studio <b>→</b>
+        </a>
+      } @else {
+        <a routerLink="/auth/login" class="pill pill--quiet">Sign in</a>
+        <button type="button" class="pill" (click)="goToApp()">Start free <b>→</b></button>
+      }
+      <button type="button" class="navbtn" [attr.aria-expanded]="menuOpen()" aria-label="Menu" (click)="menuOpen.set(!menuOpen())"><span></span></button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <!-- ═════ HERO ═════ -->
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-grid">
+        <div class="rv">
+          <div class="idx">AI INTERIOR DESIGN</div>
+          <h1>Design any room <span class="em">in&nbsp;seconds.</span></h1>
+          <p class="lede">Upload a photo of your room, choose a style, and get a photorealistic redesign. No design skills, no software to learn.</p>
+          <div class="hero-cta">
+            <button type="button" class="btn" (click)="goToApp()">Start designing free <span class="arr">→</span></button>
+            <a href="#process" class="btn btn--ghost" (click)="go('process', $event)">See how it works</a>
+          </div>
+          <dl class="hero-meta">
+            <div class="row"><dt class="k">Rooms redesigned</dt><dd class="v num">50,000+</dd></div>
+            <div class="row"><dt class="k">Styles</dt><dd class="v">20+ curated looks, or your own words</dd></div>
+            <div class="row"><dt class="k">New</dt><dd class="v">3D Home Tour: your floor plan, walked through in 3D</dd></div>
+          </dl>
+        </div>
+
+        <figure class="fig rv">
+          <div class="h3-bar">
+            <div class="seg" role="group" aria-label="Drawing view">
+              <button type="button" [class.on]="houseView() === 'exterior'" [attr.aria-pressed]="houseView() === 'exterior'" (click)="setHouseView('exterior')">Exterior</button>
+              <button type="button" [class.on]="houseView() === 'interior'" [attr.aria-pressed]="houseView() === 'interior'" (click)="setHouseView('interior')">Interior</button>
+            </div>
+            <div class="h3-styles" [class.show]="houseView() === 'interior'" role="group" aria-label="Interior style">
+              @for (s of houseStyles; track s.id) {
+                <button type="button" class="chip" [class.on]="houseStyle() === s.id" [attr.aria-pressed]="houseStyle() === s.id" (click)="setHouseStyle(s.id)">{{ s.label }}</button>
+              }
+            </div>
+          </div>
+          <div class="card tick h3-sheet">
+            <svg #houseSvg viewBox="-300 -238 600 456" class="h3" tabindex="0" role="img"
+                 [attr.aria-label]="houseView() === 'interior' ? 'A 3D cutaway of a furnished house in ' + houseStyle() + ' style. Drag or use the arrow keys to rotate.' : 'A 3D line drawing of a house. Drag or use the arrow keys to rotate.'"
+                 (pointerdown)="onHouseDown($event)" (pointermove)="onHouseMove($event)" (pointerup)="onHouseUp()" (pointercancel)="onHouseUp()" (keydown)="onHouseKey($event)">
+              <defs>
+                <radialGradient id="h3-fade"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
+                <mask id="h3-mask"><rect x="-300" y="-238" width="600" height="456" fill="url(#h3-fade)"/></mask>
+              </defs>
+              <path class="h3-grid" mask="url(#h3-mask)" d=""/>
+              <g class="h3-scene"></g>
+              <g class="h3-labels"></g>
+              <g class="h3-north" transform="translate(-262 176)">
+                <circle r="15"/>
+                <g class="h3-needle"><path d="M0 -11 L5 6 L0 2 L-5 6 Z"/></g>
+                <text y="-21">N</text>
+              </g>
+              <g class="h3-scalebar" transform="translate(140 186)">
+                <path d="M0 0 H132 M0 -4 V4 M33 -3 V3 M66 -4 V4 M132 -4 V4"/>
+                <rect x="0" y="-2" width="33" height="4"/><rect x="66" y="-2" width="33" height="4"/>
+                <text x="0" y="16">0</text><text x="66" y="16">2</text><text x="132" y="16">4 M</text>
+              </g>
+            </svg>
+            <ol class="h3-key">
+              @if (houseView() === 'interior') {
+                <li><b>1</b> Living <em>{{ houseStyle() }} · 38 m²</em></li>
+                <li><b>2</b> Bedroom <em>14 m²</em></li>
+                <li><b>3</b> Bath <em>9 m²</em></li>
+                <li><b>4</b> Studio <em>22 m²</em></li>
+              } @else {
+                <li><b>A</b> Gable roof <em>32° pitch</em></li>
+                <li><b>B</b> Studio annex <em>4.60 × 4.80 m</em></li>
+                <li><b>C</b> Entry <em>10.40 × 7.20 m</em></li>
+              }
+            </ol>
+          </div>
+          <figcaption class="titleblock">
+            <span class="lab">Fig. 01 — {{ houseView() === 'interior' ? 'Cutaway, furnished' : 'House, axonometric' }}</span>
+            <span class="lab">{{ houseView() === 'interior' ? houseStyle() + ' interior' : 'Scale 1:100' }}</span>
+            <span class="lab">Drag to rotate</span>
+          </figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════ RECORD STRIP ═════ -->
+  <section class="on-navy record" aria-label="In numbers">
+    <div class="wrap">
+      <div class="record-grid">
+        @for (r of record; track r.k) {
+          <div class="rec rv">
+            <div class="rec-v num">{{ r.v }}</div>
+            <div class="lab">{{ r.k }}</div>
+          </div>
         }
       </div>
     </div>
-  </div>
-</nav>
+    <div class="ticker" aria-hidden="true">
+      <div class="ticker-track">
+        @for (s of ticker; track $index) { <span>{{ s }}</span><i>◆</i> }
+      </div>
+    </div>
+  </section>
 
-<!-- MOBILE SIDEBAR -->
-@if (menuOpen()) {
-  <div class="fixed inset-0 z-[60] md:hidden" (click)="closeMenu()">
-    <div class="sidebar-backdrop absolute inset-0 bg-black/40 backdrop-blur-sm"></div>
-    <div class="sidebar-drawer absolute right-0 top-0 bottom-0 w-full sm:w-[300px] bg-white dark:bg-[#0F1117] shadow-2xl flex flex-col"
-         (click)="$event.stopPropagation()">
-
-      <!-- Header -->
-      <div class="flex items-center justify-between px-5 h-[64px] border-b border-cream-dark dark:border-white/8">
-        <a routerLink="/" (click)="closeMenu()" class="flex items-center gap-2.5">
-          <span class="w-7 h-7 rounded-lg bg-white flex items-center justify-center shadow-[0_0_12px_rgba(232,152,58,0.5)]">
-            <img src="assets/icon/icon.png" class="w-full h-full bg-cover rounded-lg" alt="logo">
-          </span>
-          <span class="text-[15px] font-extrabold tracking-tight text-forest dark:text-white">
-            HomeSketch  <span class="text-primary">AI</span>
-          </span>
-        </a>
-        <button (click)="closeMenu()"
-                class="w-9 h-9 rounded-xl flex items-center justify-center bg-forest/6 dark:bg-white/6 border border-forest/10 dark:border-white/10 text-forest/60 dark:text-white/60 cursor-pointer">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
+  <!-- ═════ 01 STUDIO ═════ -->
+  <section class="sec" id="studio">
+    <div class="wrap">
+      <div class="sec-head rv">
+        <div class="lab"><span class="idx">01</span> The studio</div>
+        <div class="h-row">
+          <h2>Every tool,<br />one room.</h2>
+          <p class="muted">Six AI tools that work on the photo you already have. Start with one, finish with all of them.</p>
+        </div>
       </div>
 
-      <!-- Nav links -->
-      <div class="flex-1 overflow-y-auto px-3 py-5 flex flex-col gap-0.5">
-        <a href="#features" (click)="closeMenu()"
-           class="flex items-center gap-3 px-4 py-3 rounded-xl text-[15px] font-medium text-forest/70 dark:text-white/60 hover:bg-forest/5 dark:hover:bg-white/5 hover:text-forest dark:hover:text-white transition-all">
-          Features
-        </a>
-        <a href="#styles" (click)="closeMenu()"
-           class="flex items-center gap-3 px-4 py-3 rounded-xl text-[15px] font-medium text-forest/70 dark:text-white/60 hover:bg-forest/5 dark:hover:bg-white/5 hover:text-forest dark:hover:text-white transition-all">
-          Styles
-        </a>
-        <a href="#how-it-works" (click)="closeMenu()"
-           class="flex items-center gap-3 px-4 py-3 rounded-xl text-[15px] font-medium text-forest/70 dark:text-white/60 hover:bg-forest/5 dark:hover:bg-white/5 hover:text-forest dark:hover:text-white transition-all">
-          How It Works
-        </a>
-        <a href="#transform" (click)="closeMenu()"
-           class="flex items-center gap-3 px-4 py-3 rounded-xl text-[15px] font-medium text-forest/70 dark:text-white/60 hover:bg-forest/5 dark:hover:bg-white/5 hover:text-forest dark:hover:text-white transition-all">
-          Gallery
-        </a>
-        <a routerLink="/tabs/subscription" (click)="closeMenu()"
-           class="flex items-center gap-3 px-4 py-3 rounded-xl text-[15px] font-semibold text-forest dark:text-white hover:bg-forest/5 dark:hover:bg-white/5 transition-all">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-          Pricing
-        </a>
-        <a href="#apps" (click)="closeMenu()"
-           class="flex items-center gap-3 px-4 py-3 rounded-xl text-[15px] font-medium text-forest/70 dark:text-white/60 hover:bg-forest/5 dark:hover:bg-white/5 hover:text-forest dark:hover:text-white transition-all">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-          Apps
-        </a>
-
-        <!-- Theme toggle row -->
-        <button (click)="toggleTheme()"
-                class="flex items-center gap-3 px-4 py-3 rounded-xl text-[14px] font-medium text-forest/60 dark:text-white/50 hover:bg-forest/5 dark:hover:bg-white/5 transition-all w-full text-left cursor-pointer mt-2">
-          @if (isDark()) {
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-            Light Mode
-          } @else {
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-            Dark Mode
-          }
-        </button>
-      </div>
-
-      <!-- Footer actions -->
-      <div class="px-4 pb-8 pt-5 border-t border-cream-dark dark:border-white/8 flex flex-col gap-3">
-        @if (currentUser()) {
-          <a routerLink="/tabs/home" (click)="closeMenu()"
-             class="flex items-center gap-3 bg-forest/6 dark:bg-white/6 border border-forest/10 dark:border-white/10 rounded-xl px-4 py-3 transition-all hover:border-primary/40">
-            @if (currentUser()?.imageUrl) {
-              <img [src]="currentUser()!.imageUrl" class="w-8 h-8 rounded-lg object-cover shrink-0" alt="avatar">
-            } @else {
-              <span class="w-8 h-8 rounded-lg bg-primary/20 border border-primary/30 flex items-center justify-center text-primary text-[12px] font-black shrink-0">
-                {{ (currentUser()?.firstname || currentUser()?.name || currentUser()?.email || '?')[0].toUpperCase() }}
-              </span>
-            }
-            <span class="text-[14px] font-semibold text-forest dark:text-white">Open Studio</span>
-            <svg class="ml-auto text-forest/30 dark:text-white/30" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-          </a>
-        } @else {
-          <a routerLink="/auth/login" (click)="closeMenu()"
-             class="w-full text-center py-3 rounded-xl border border-forest/15 dark:border-white/15 text-[14px] font-medium text-forest/70 dark:text-white/60 hover:bg-forest/5 dark:hover:bg-white/5 transition-all">
-            Sign in
-          </a>
-          <a href="javascript:void(0)" (click)="goToApp(); closeMenu()"
-             class="w-full text-center py-3 rounded-xl bg-primary text-white text-[14px] font-bold shadow-[0_0_16px_rgba(232,152,58,0.35)] hover:bg-primary-shade transition-all">
-            Start Free
-          </a>
+      <div class="tools">
+        @for (t of tools; track t.code; let i = $index) {
+          <button type="button" class="card tick tool rv" [style.transition-delay.ms]="(i % 3) * 70" (click)="goToApp()">
+            <div class="tool-img"><img [src]="t.img" [alt]="t.title" loading="lazy" /></div>
+            <div class="tool-body">
+              <div class="tool-top"><span class="idx">{{ t.code }}</span><span class="tool-go lab">Open →</span></div>
+              <h3>{{ t.title }}</h3>
+              <p class="muted">{{ t.desc }}</p>
+            </div>
+          </button>
         }
       </div>
     </div>
-  </div>
-}
+  </section>
 
-
-<!-- HERO -->
-<section class="relative bg-cream dark:bg-[#07080E] overflow-hidden flex flex-col pt-20 min-h-screen transition-colors duration-300">
-
-  <!-- Gradient orbs -->
-  <div class="orb-1 absolute top-[-120px] left-[18%] w-[680px] h-[680px] rounded-full bg-primary/8 dark:bg-primary/10 blur-[140px] pointer-events-none"></div>
-  <div class="orb-2 absolute bottom-[5%]  right-[8%]  w-[480px] h-[480px] rounded-full bg-sage/20    dark:bg-violet-600/8  blur-[120px] pointer-events-none"></div>
-  <div class="orb-3 absolute top-[50%]    right-[25%] w-[280px] h-[280px] rounded-full bg-primary/6  dark:bg-primary/6    blur-[80px]  pointer-events-none"></div>
-
-  <!-- Grid -->
-  <div class="hero-grid absolute inset-0 pointer-events-none opacity-100"></div>
-
-  <!-- Text block -->
-  <div class="relative z-10 flex-1 flex flex-col items-center justify-center text-center px-6 pt-8 pb-4 max-w-[920px] mx-auto w-full">
-
-    <!-- Headline -->
-    <h1 class="hero-item d1 font-black leading-[0.92] tracking-tight mb-6 w-full">
-      <span class="block text-[52px] sm:text-[68px] lg:text-[84px] xl:text-[96px] text-forest dark:text-white">Design Any</span>
-      <span class="block text-[52px] sm:text-[68px] lg:text-[84px] xl:text-[96px] gradient-text">Dream Room</span>
-      <span class="block text-[42px] sm:text-[56px] lg:text-[70px] xl:text-[80px] text-forest/28 dark:text-white/28 font-light mt-2">in Seconds</span>
-    </h1>
-
-    <!-- Sub -->
-    <p class="hero-item d2 text-[16px] sm:text-[18px] text-forest/55 dark:text-white/45 leading-[1.7] max-w-[520px] mx-auto mb-10">
-      Upload a room photo. Choose a style. Get a photorealistic AI redesign — no design skills needed.
-    </p>
-
-    <!-- CTAs -->
-    <div class="hero-item d3 flex flex-wrap items-center justify-center gap-3 mb-12">
-      <a href="javascript:void(0)" (click)="goToApp()"
-         class="group relative inline-flex items-center gap-2 bg-primary text-white font-bold text-[15px] px-8 py-4 rounded-2xl overflow-hidden btn-glow transition-all duration-300 hover:scale-[1.04] hover:bg-primary-shade">
-        <span class="btn-shimmer"></span>
-        <span class="relative z-10">Start Designing Free</span>
-        <svg class="relative z-10 transition-transform duration-200 group-hover:translate-x-1" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-      </a>
-      <a href="#how-it-works"
-         class="inline-flex items-center gap-2
-                bg-forest/6 hover:bg-forest/10 dark:bg-white/8 dark:hover:bg-white/12
-                border border-forest/10 dark:border-white/10
-                text-forest dark:text-white
-                font-semibold text-[15px] px-8 py-4 rounded-2xl transition-all duration-200">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5v14l11-7z"/></svg>
-        See How It Works
-      </a>
-    </div>
-
-    <!-- Stats -->
-    <div class="hero-item d4 flex items-center justify-center gap-10 sm:gap-16">
-      @for (s of [
-        { val: '50k+', label: 'Rooms Redesigned' },
-        { val: '3s',   label: 'Average Time'     },
-        { val: '20+',  label: 'Design Styles'    }
-      ]; track s.label) {
-        <div class="text-center">
-          <div class="text-[28px] sm:text-[32px] font-black text-forest dark:text-white">{{ s.val }}</div>
-          <div class="text-[12px] text-forest/38 dark:text-white/30 font-medium mt-0.5">{{ s.label }}</div>
-        </div>
-      }
-    </div>
-  </div>
-
-  <!-- Floating image stack -->
-  <div class="hero-item d5 relative z-10 w-full max-w-[1000px] mx-auto px-4 sm:px-6 mt-10">
-    <div class="flex items-end justify-center gap-3 sm:gap-5">
-
-      <!-- Left: Before -->
-      <div class="card-left relative shrink-0 w-[170px] sm:w-[240px] lg:w-[280px] hidden sm:block">
-        <div class="rounded-[20px] overflow-hidden
-                    border border-cream-dark dark:border-white/8
-                    shadow-[0_16px_40px_rgba(27,50,32,0.12)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.6)]">
-          <img src="assets/rooms/empty-room1.jpg" alt="Before" class="w-full aspect-[3/4] object-cover block" />
-        </div>
-        <div class="absolute top-3 left-3 bg-black/60 backdrop-blur-sm text-white text-[10px] font-bold px-3 py-1.5 rounded-full uppercase tracking-widest border border-white/10">Before</div>
-      </div>
-
-      <!-- Center: After (hero) -->
-      <div class="card-center relative shrink-0 w-[280px] sm:w-[340px] lg:w-[380px] z-10" style="margin-bottom:-2rem">
-        <div class="rounded-[24px] overflow-hidden border border-primary/20 shadow-[0_40px_100px_rgba(232,152,58,0.18),_0_0_0_1px_rgba(232,152,58,0.12)]">
-          <img src="assets/rooms/living-modern.webp" alt="AI Redesign" class="w-full aspect-[3/4] object-cover block" />
-        </div>
-        <div class="absolute -top-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-primary text-white text-[10px] font-extrabold px-4 py-1.5 rounded-full shadow-[0_4px_20px_rgba(232,152,58,0.5)] whitespace-nowrap">
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17 5.8 21.3l2.4-7.4L2 9.4h7.6L12 2z"/></svg>
-          AI Generated
-        </div>
-        <div class="absolute bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/70 backdrop-blur-md text-white text-[11px] font-semibold px-4 py-2 rounded-xl border border-white/10 whitespace-nowrap">
-          <span class="w-2 h-2 rounded-full bg-primary"></span>
-          Modern Luxury · 3s
+  <!-- ═════ 02 3D HOME TOUR ═════ -->
+  <section class="sec" id="tour">
+    <div class="wrap">
+      <div class="sec-head rv">
+        <div class="lab"><span class="idx">02</span> 3D Home Tour · <b>new</b></div>
+        <div class="h-row">
+          <h2>Floor plan in.<br />Home out.</h2>
+          <p class="muted">For hosts and owners: turn a listing floor plan and a few photos into the whole home in 3D. Walk through it, restyle it in one tap, compare looks side by side.</p>
         </div>
       </div>
 
-      <!-- Right: Style picker -->
-      <div class="card-right relative shrink-0 w-[150px] sm:w-[200px] lg:w-[240px] hidden lg:block">
-        <div class="rounded-[20px]
-                    bg-white dark:bg-[#0F1117]
-                    border border-cream-dark dark:border-white/8
-                    p-4
-                    shadow-[0_16px_40px_rgba(27,50,32,0.08)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.5)]">
-          <div class="text-forest/40 dark:text-white/35 text-[10px] font-semibold uppercase tracking-widest mb-3">Choose Style</div>
-          @for (style of ['Modern', 'Japandi', 'Luxury', 'Boho']; track style; let i = $index) {
-            <div class="flex items-center gap-2.5 py-2 px-2.5 rounded-xl transition-colors mb-1"
-                 [class]="i === 0 ? 'bg-primary/15 border border-primary/25' : 'hover:bg-forest/5 dark:hover:bg-white/5'">
-              <span class="w-2 h-2 rounded-full shrink-0"
-                    [style.background]="['#E8983A','#8B7355','#C9A84C','#C4956A'][i]"></span>
-              <span class="text-[12px] font-medium"
-                    [class]="i === 0 ? 'text-forest dark:text-white/90' : 'text-forest/50 dark:text-white/45'">{{ style }}</span>
-              @if (i === 0) {
-                <span class="ml-auto w-4 h-4 rounded-full bg-primary flex items-center justify-center">
-                  <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                </span>
-              }
-            </div>
-          }
-        </div>
-      </div>
-
-    </div>
-  </div>
-
-  <!-- Bottom fade -->
-  <div class="absolute bottom-0 left-0 right-0 h-48 bg-gradient-to-t from-cream dark:from-[#07080E] to-transparent pointer-events-none"></div>
-</section>
-
-
-<!-- MARQUEE -->
-<div class="bg-cream-dark dark:bg-[#07080E] border-t border-b border-cream-dark dark:border-white/5 py-5 overflow-hidden transition-colors duration-300">
-  <div class="marquee-track flex items-center gap-10 whitespace-nowrap">
-    @for (s of marqueeItems; track $index) {
-      <span class="flex items-center gap-3 text-forest/28 dark:text-white/22 text-[13px] font-semibold shrink-0">
-        <span class="w-1 h-1 rounded-full bg-primary/50"></span>
-        {{ s }}
-      </span>
-    }
-  </div>
-</div>
-
-
-<!-- FEATURES BENTO -->
-<section id="features" class="bg-cream dark:bg-[#07080E] py-20 lg:py-28 px-4 sm:px-6 transition-colors duration-300">
-  <div class="max-w-[1220px] mx-auto">
-
-    <div class="text-center mb-12" data-reveal>
-      <p class="text-primary font-bold text-[11px] tracking-widest uppercase mb-4">Features</p>
-      <h2 class="text-[36px] sm:text-[48px] lg:text-[56px] font-black text-forest dark:text-white leading-[1.05] tracking-tight">
-        Everything to design<br>
-        <span class="text-forest/35 dark:text-white/30 font-light">smarter</span>
-      </h2>
-    </div>
-
-    <div class="bento-grid">
-
-      <!-- A: Interior image -->
-      <div class="bento-a relative rounded-[28px] overflow-hidden
-                  bg-cream-dark dark:bg-[#0F1117]
-                  border border-cream-dark dark:border-white/6
-                  group cursor-pointer" data-reveal>
-        <div class="absolute inset-0">
-          <img src="assets/features/interior.webp" alt="Interior Design"
-               class="w-full h-full object-cover opacity-70 dark:opacity-55 group-hover:opacity-85 dark:group-hover:opacity-70 group-hover:scale-[1.04] transition-all duration-700" />
-          <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent"></div>
-        </div>
-        <div class="relative z-10 p-8 h-full flex flex-col justify-end">
-          <p class="text-primary font-bold text-[11px] tracking-widest uppercase mb-2">Interior Design AI</p>
-          <h3 class="text-white font-extrabold text-[28px] sm:text-[32px] leading-tight mb-2">Design any room,<br>any style</h3>
-          <p class="text-white/60 text-[14px] leading-relaxed max-w-[340px]">20+ curated styles or describe your vision in plain language.</p>
-        </div>
-      </div>
-
-      <!-- B: Speed stat -->
-      <div class="bento-b relative rounded-[28px]
-                  bg-white dark:bg-[#0F1117]
-                  border border-cream-dark dark:border-white/6
-                  p-7 flex flex-col justify-between overflow-hidden" data-reveal data-delay="1">
-        <div class="absolute top-0 right-0 w-48 h-48 bg-primary/8 rounded-full blur-3xl pointer-events-none"></div>
-        <div>
-          <div class="w-11 h-11 rounded-2xl bg-primary/15 border border-primary/20 flex items-center justify-center mb-6">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E8983A" stroke-width="2" stroke-linecap="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-          </div>
-          <h3 class="text-forest dark:text-white font-extrabold text-[22px] leading-tight mb-3">Lightning Fast</h3>
-          <p class="text-forest/45 dark:text-white/40 text-[14px] leading-relaxed">Photorealistic results in seconds. Iterate endlessly.</p>
-        </div>
-        <div>
-          <div class="text-[72px] font-black gradient-text leading-none tracking-tight">3s</div>
-          <div class="text-forest/30 dark:text-white/25 text-[12px] font-medium mt-1">average per redesign</div>
-        </div>
-      </div>
-
-      <!-- C: Style pills -->
-      <div class="bento-c relative rounded-[28px]
-                  bg-white dark:bg-[#0F1117]
-                  border border-cream-dark dark:border-white/6
-                  p-7 overflow-hidden" data-reveal data-delay="2">
-        <div class="flex items-start justify-between mb-5">
-          <div>
-            <p class="text-primary font-bold text-[11px] tracking-widest uppercase mb-1">Style Library</p>
-            <h3 class="text-forest dark:text-white font-extrabold text-[20px]">20+ Design Styles</h3>
-          </div>
-          <a href="javascript:void(0)" (click)="goToApp()" class="text-forest/30 dark:text-white/25 hover:text-primary text-[12px] font-semibold flex items-center gap-1 transition-colors shrink-0 mt-1">
-            All styles
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-          </a>
-        </div>
-        <div class="flex flex-wrap gap-2">
-          @for (style of ['Modern','Minimalist','Japandi','Luxury','Boho','Scandinavian','Industrial','Coastal','Mediterranean','Farmhouse']; track style; let i = $index) {
-            <span class="text-[12px] font-semibold px-3 py-1.5 rounded-full border transition-all duration-200 cursor-pointer"
-                  [class]="i < 2
-                    ? 'bg-primary/15 border-primary/30 text-primary'
-                    : 'bg-forest/5 dark:bg-white/4 border-forest/10 dark:border-white/8 text-forest/50 dark:text-white/45 hover:bg-forest/10 dark:hover:bg-white/8 hover:text-forest dark:hover:text-white/70'">
-              {{ style }}
-            </span>
-          }
-        </div>
-      </div>
-
-      <!-- D: Social proof -->
-      <div class="bento-d relative rounded-[28px]
-                  bg-white dark:bg-[#0F1117]
-                  border border-cream-dark dark:border-white/6
-                  p-7 flex flex-col justify-between overflow-hidden" data-reveal data-delay="3">
-        <div class="absolute bottom-0 left-0 w-36 h-36 bg-sage/30 dark:bg-violet-600/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="flex gap-0.5 mb-3">
-          @for (i of [1,2,3,4,5]; track i) {
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="#E8983A"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17 5.8 21.3l2.4-7.4L2 9.4h7.6L12 2z"/></svg>
-          }
-        </div>
-        <div>
-          <div class="text-[48px] font-black text-forest dark:text-white leading-none">50k<span class="text-primary">+</span></div>
-          <div class="text-forest/38 dark:text-white/35 text-[13px] font-medium mt-1">rooms redesigned</div>
-        </div>
-      </div>
-
-      <!-- E: Furniture preview -->
-      <div class="bento-e relative rounded-[28px] overflow-hidden
-                  bg-cream-dark dark:bg-[#0F1117]
-                  border border-cream-dark dark:border-white/6
-                  group cursor-pointer" data-reveal data-delay="4">
-        <div class="absolute inset-0">
-          <img src="assets/features/preview.webp" alt="Furniture Preview"
-               class="w-full h-full object-cover opacity-70 dark:opacity-55 group-hover:opacity-85 dark:group-hover:opacity-70 group-hover:scale-[1.04] transition-all duration-700" />
-          <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent"></div>
-        </div>
-        <div class="relative z-10 p-6 h-full flex flex-col justify-end">
-          <p class="text-primary font-bold text-[10px] tracking-widest uppercase mb-2">Furniture Preview</p>
-          <h3 class="text-white font-extrabold text-[18px] leading-snug">See how furniture looks before buying</h3>
-        </div>
-      </div>
-
-    </div>
-  </div>
-</section>
-
-
-<!-- HOW IT WORKS — always dark forest section (brand highlight) -->
-<section id="how-it-works" class="bg-forest dark:bg-[#0A0B12] py-20 lg:py-28 px-4 sm:px-6 border-t border-forest/20 dark:border-white/5 transition-colors duration-300">
-  <div class="max-w-[1220px] mx-auto">
-
-    <div class="text-center mb-16" data-reveal>
-      <p class="text-sage font-bold text-[11px] tracking-widest uppercase mb-4">Simple Process</p>
-      <h2 class="text-[36px] sm:text-[48px] lg:text-[56px] font-black text-white leading-[1.05] tracking-tight">
-        3 steps to your<br>
-        <span class="gradient-text">perfect room</span>
-      </h2>
-    </div>
-
-    <div class="grid md:grid-cols-3 gap-4 lg:gap-5">
-      @for (step of steps; track step.n; let i = $index) {
-        <div class="relative rounded-[24px]
-                    bg-forest-light dark:bg-[#0F1117]
-                    border border-white/8 dark:border-white/6
-                    overflow-hidden group"
-             [attr.data-reveal]="''"
-             [attr.data-delay]="i + 1">
-          <div class="relative overflow-hidden" style="aspect-ratio:4/3">
-            <img [src]="step.img" [alt]="step.title"
-                 class="w-full h-full object-cover opacity-65 group-hover:opacity-82 group-hover:scale-[1.05] transition-all duration-700" />
-            <div class="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent"></div>
-            <div class="absolute top-4 left-5 font-black text-[56px] leading-none text-white/6 select-none">{{ step.n }}</div>
-          </div>
-          <div class="p-6">
-            <div class="w-8 h-[3px] rounded-full mb-4" [style.background]="step.color"></div>
-            <h3 class="text-white font-extrabold text-[18px] mb-2">{{ step.title }}</h3>
-            <p class="text-white/45 text-[14px] leading-relaxed">{{ step.desc }}</p>
-          </div>
-        </div>
-      }
-    </div>
-
-    <div class="text-center mt-12" data-reveal>
-      <a href="javascript:void(0)" (click)="goToApp()"
-         class="group inline-flex items-center gap-2 bg-primary hover:bg-primary-shade text-white font-bold text-[15px] px-8 py-4 rounded-2xl btn-glow transition-all duration-300 hover:scale-[1.03]">
-        Try It Now — It's Free
-        <svg class="group-hover:translate-x-1 transition-transform" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-      </a>
-    </div>
-  </div>
-</section>
-
-
-<!-- STYLES — horizontal drag-scroll carousel -->
-<section id="styles" class="bg-cream dark:bg-[#07080E] py-20 lg:py-28 border-t border-cream-dark dark:border-white/5 transition-colors duration-300">
-  <div class="max-w-[1220px] mx-auto px-4 sm:px-6 mb-10">
-    <div class="flex items-end justify-between gap-6" data-reveal>
-      <div>
-        <p class="text-primary font-bold text-[11px] tracking-widest uppercase mb-3">Style Library</p>
-        <h2 class="text-[34px] sm:text-[44px] font-black text-forest dark:text-white leading-[1.05] tracking-tight">
-          Explore<br>
-          <span class="text-forest/32 dark:text-white/30 font-light">design styles</span>
-        </h2>
-      </div>
-      <a href="javascript:void(0)" (click)="goToApp()"
-         class="shrink-0 inline-flex items-center gap-2
-                bg-forest/6 hover:bg-forest/10 dark:bg-white/8 dark:hover:bg-white/12
-                border border-forest/10 dark:border-white/10
-                text-forest dark:text-white
-                font-semibold text-[13px] px-5 py-2.5 rounded-xl transition-all duration-200">
-        All Styles
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-      </a>
-    </div>
-  </div>
-
-  <div class="styles-scroll overflow-x-auto no-scrollbar pl-4 sm:pl-6 pr-4" style="cursor:grab">
-    <div class="flex gap-4 pb-2" style="width:max-content">
-      @for (card of allCards; track card.name) {
-        <div class="relative rounded-[22px] overflow-hidden shrink-0 group cursor-pointer
-                    border border-cream-dark hover:border-primary/40 dark:border-white/6 dark:hover:border-primary/30
-                    transition-all duration-300"
-             style="width:270px">
-          <div style="aspect-ratio:3/4;overflow:hidden;position:relative">
-            <img [src]="card.img" [alt]="card.name"
-                 class="w-full h-full object-cover group-hover:scale-[1.07] transition-transform duration-700" />
-            <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent"></div>
-          </div>
-          <div class="absolute bottom-0 left-0 right-0 p-5 flex items-end justify-between">
-            <div>
-              <div class="text-white/40 text-[10px] font-bold uppercase tracking-widest mb-1">{{ card.cat }}</div>
-              <div class="text-white font-extrabold text-[16px]">{{ card.name }}</div>
-            </div>
-            <a href="javascript:void(0)" (click)="goToApp()"
-               class="w-9 h-9 rounded-full bg-white/10 backdrop-blur-sm flex items-center justify-center group-hover:bg-primary transition-all duration-200 shrink-0">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-            </a>
-          </div>
-          <div class="absolute top-4 left-4 bg-black/50 backdrop-blur-sm text-white/80 text-[10px] font-bold px-2.5 py-1.5 rounded-full">{{ card.tag }}</div>
-        </div>
-      }
-    </div>
-  </div>
-</section>
-
-
-<!-- BEFORE / AFTER slider -->
-<section id="transform" class="bg-cream-dark dark:bg-[#0A0B12] py-20 lg:py-28 px-4 sm:px-6 border-t border-cream-dark dark:border-white/5 transition-colors duration-300">
-  <div class="max-w-[1220px] mx-auto">
-
-    <div class="text-center mb-12" data-reveal>
-      <p class="text-primary font-bold text-[11px] tracking-widest uppercase mb-4">Real Results</p>
-      <h2 class="text-[36px] sm:text-[48px] lg:text-[56px] font-black text-forest dark:text-white leading-[1.05] tracking-tight mb-4">
-        See the<br>
-        <span class="gradient-text">transformation</span>
-      </h2>
-      <p class="text-[15px] text-forest/50 dark:text-white/38 max-w-[400px] mx-auto leading-relaxed">
-        Drag the slider to reveal the before and after. One photo, one click.
-      </p>
-    </div>
-
-    <div class="max-w-[860px] mx-auto" data-reveal data-delay="1">
-      <div
-        id="ba-wrap"
-        class="relative rounded-[24px] overflow-hidden select-none cursor-ew-resize
-               shadow-[0_24px_60px_rgba(27,50,32,0.12)] dark:shadow-[0_40px_100px_rgba(0,0,0,0.6),_0_0_0_1px_rgba(255,255,255,0.06)]"
-        style="aspect-ratio:16/9"
-        (pointerdown)="onPointerDown($event)"
-        (pointermove)="onPointerMove($event)"
-        (pointerup)="onPointerUp()"
-        (pointercancel)="onPointerUp()">
-
-        <img src="assets/rooms/living-modern.webp" alt="AI redesigned" class="absolute inset-0 w-full h-full object-cover" draggable="false" />
-
-        <div class="absolute inset-0" [style.clip-path]="'inset(0 ' + (100 - sliderPos()) + '% 0 0)'">
-          <img src="assets/rooms/empty-room1.jpg" alt="Original" class="absolute inset-0 w-full h-full object-cover brightness-75" draggable="false" />
-        </div>
-
-        <div class="absolute top-0 bottom-0 w-[2px] bg-white/80 pointer-events-none" [style.left.%]="sliderPos()">
-          <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-12 h-12 rounded-full bg-white shadow-[0_4px_32px_rgba(0,0,0,0.4)] flex items-center justify-center">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" class="text-forest">
-              <path d="M9 4L5 8l4 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M15 4l4 4-4 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <div class="tour-grid">
+        <figure class="fig rv">
+          <div class="card tick plan-sheet">
+            <svg viewBox="0 0 560 362" class="plan" role="img" aria-label="A floor plan drawn as a technical sheet">
+              <!-- dimension lines -->
+              <g class="pl-dim">
+                <line x1="60" y1="26" x2="500" y2="26" /><line x1="60" y1="18" x2="60" y2="34" /><line x1="500" y1="18" x2="500" y2="34" />
+                <line x1="530" y1="60" x2="530" y2="340" /><line x1="522" y1="60" x2="538" y2="60" /><line x1="522" y1="340" x2="538" y2="340" />
+              </g>
+              <text x="280" y="20" class="pl-dimtx">11.40 m</text>
+              <text x="548" y="204" class="pl-dimtx" transform="rotate(90 548 204)">7.25 m</text>
+              <!-- walls -->
+              <g class="pl-wall">
+                <rect x="60" y="60" width="440" height="280" />
+                <line x1="250" y1="60" x2="250" y2="200" />
+                <line x1="250" y1="250" x2="250" y2="340" />
+                <line x1="60" y1="200" x2="200" y2="200" />
+                <line x1="380" y1="60" x2="380" y2="160" />
+                <line x1="380" y1="210" x2="380" y2="250" />
+                <line x1="380" y1="250" x2="500" y2="250" />
+              </g>
+              <!-- door swings -->
+              <g class="pl-door">
+                <path d="M200 200 A50 50 0 0 0 250 250" /><line x1="250" y1="200" x2="250" y2="250" />
+                <path d="M380 160 A50 50 0 0 1 430 210" /><line x1="380" y1="160" x2="380" y2="210" />
+              </g>
+              <!-- windows -->
+              <g class="pl-win"><line x1="110" y1="60" x2="190" y2="60" /><line x1="290" y1="340" x2="370" y2="340" /><line x1="500" y1="90" x2="500" y2="150" /></g>
+              <!-- furniture -->
+              <g class="pl-furn">
+                <rect x="285" y="270" width="80" height="34" rx="4" /><rect x="300" y="215" width="50" height="30" rx="3" />
+                <rect x="78" y="78" width="62" height="84" rx="4" /><rect x="400" y="80" width="78" height="40" rx="3" />
+                <circle cx="468" cy="312" r="16" />
+              </g>
+              <!-- labels -->
+              <g class="pl-lab">
+                <text x="196" y="135">BEDROOM</text><text x="196" y="150" class="pl-sub">3.80 × 2.85</text>
+                <text x="315" y="120">LIVING</text><text x="315" y="135" class="pl-sub">4.20 × 5.60</text>
+                <text x="458" y="172">BATH</text>
+                <text x="150" y="275">KITCHEN</text><text x="150" y="290" class="pl-sub">3.80 × 2.70</text>
+                <text x="430" y="278">DINING</text>
+              </g>
+              <!-- reading marks -->
+              <g class="pl-mark">
+                <circle cx="60" cy="60" r="5" /><circle cx="500" cy="60" r="5" /><circle cx="500" cy="340" r="5" /><circle cx="60" cy="340" r="5" />
+              </g>
             </svg>
           </div>
-        </div>
+          <figcaption class="titleblock">
+            <span class="lab">Fig. 02 — plan reading</span>
+            <span class="lab">Walls · doors · windows · rooms</span>
+            <span class="lab">Scale from printed sizes</span>
+          </figcaption>
+        </figure>
 
-        <div class="absolute top-4 left-4 bg-black/60 backdrop-blur-sm text-white text-[10px] font-bold px-3 py-1.5 rounded-full uppercase tracking-widest border border-white/10">Before</div>
-        <div class="absolute top-4 right-4 bg-primary text-white text-[10px] font-bold px-3 py-1.5 rounded-full uppercase tracking-widest shadow-[0_4px_20px_rgba(232,152,58,0.5)]">After AI</div>
-      </div>
-      <p class="text-center text-[12px] text-forest/22 dark:text-white/18 mt-4">← drag to compare →</p>
-    </div>
-  </div>
-</section>
-
-
-<!-- TOOLS STRIP -->
-<section class="bg-cream dark:bg-[#07080E] py-20 lg:py-24 px-4 sm:px-6 border-t border-cream-dark dark:border-white/5 transition-colors duration-300">
-  <div class="max-w-[1220px] mx-auto">
-    <div class="text-center mb-12" data-reveal>
-      <p class="text-primary font-bold text-[11px] tracking-widest uppercase mb-3">All Tools</p>
-      <h2 class="text-[30px] lg:text-[40px] font-black text-forest dark:text-white tracking-tight">Every tool you need</h2>
-    </div>
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 lg:gap-4">
-      @for (f of tools; track f.title; let i = $index) {
-        <div class="group relative rounded-[20px] overflow-hidden
-                    border border-cream-dark hover:border-primary/30 dark:border-white/6 dark:hover:border-primary/20
-                    transition-all duration-300"
-             [attr.data-reveal]="''"
-             [attr.data-delay]="i + 1">
-          <div class="overflow-hidden" style="aspect-ratio:4/3">
-            <img [src]="f.img" [alt]="f.title"
-                 class="w-full h-full object-cover opacity-75 dark:opacity-55 group-hover:opacity-90 dark:group-hover:opacity-75 group-hover:scale-[1.07] transition-all duration-500" />
-            <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent"></div>
+        <div class="tour-side rv">
+          <table class="spec">
+            <caption class="vh">3D Home Tour at a glance</caption>
+            <tbody>
+              @for (s of tourSpecs; track s.k) {
+                <tr><th scope="row" class="lab">{{ s.k }}</th><td>{{ s.v }}</td></tr>
+              }
+            </tbody>
+          </table>
+          <p class="muted tour-note">Ten looks made for short stays — Scandi calm, Boho retreat, Coastal escape, Japandi, Moroccan riad and more — repaint walls, floors and fabrics without moving your furniture.</p>
+          <div class="hero-cta">
+            <button type="button" class="btn" (click)="openTour()">Build my 3D tour <span class="arr">→</span></button>
           </div>
-          <div class="absolute bottom-0 left-0 right-0 p-4">
-            <h3 class="font-bold text-[13px] text-white">{{ f.title }}</h3>
-            <p class="text-[11px] text-white/50 mt-0.5">{{ f.desc }}</p>
-          </div>
-        </div>
-      }
-    </div>
-  </div>
-</section>
-
-
-<!-- CTA — forest/dark full bleed -->
-<section class="bg-cream dark:bg-[#07080E] pb-20 lg:pb-28 px-4 sm:px-6 transition-colors duration-300">
-  <div class="max-w-[1220px] mx-auto">
-    <div class="relative rounded-[32px] overflow-hidden min-h-[420px] lg:min-h-[500px] flex items-center bg-forest dark:bg-transparent" data-reveal>
-      <img src="assets/features/interior.webp" alt="" class="absolute inset-0 w-full h-full object-cover opacity-20 dark:opacity-25" />
-      <div class="absolute inset-0 bg-gradient-to-r from-forest dark:from-[#07080E] via-forest/85 dark:via-[#07080E]/85 to-transparent"></div>
-      <div class="absolute inset-0 bg-gradient-to-t from-forest/50 dark:from-[#07080E]/50 to-transparent"></div>
-      <div class="absolute top-1/2 right-1/4 -translate-y-1/2 w-[400px] h-[400px] bg-primary/12 rounded-full blur-[90px] pointer-events-none"></div>
-
-      <div class="relative z-10 px-10 lg:px-16 py-16 max-w-[580px]">
-        <p class="text-sage font-bold text-[11px] tracking-widest uppercase mb-5">Get Started Today</p>
-        <h2 class="text-[40px] lg:text-[56px] font-black text-white leading-[1.0] tracking-tight mb-6">
-          Transform your space<br>
-          <span class="gradient-text">starting today</span>
-        </h2>
-        <p class="text-white/45 text-[15px] leading-relaxed mb-10 max-w-[420px]">
-          Join 50,000+ homeowners using AI to design their perfect space. Start free, no credit card required.
-        </p>
-        <div class="flex flex-wrap gap-3">
-          <a href="javascript:void(0)" (click)="goToApp()"
-             class="group relative inline-flex items-center gap-2 bg-primary hover:bg-primary-shade text-white font-bold text-[15px] px-8 py-4 rounded-2xl overflow-hidden btn-glow transition-all duration-300 hover:scale-[1.04]">
-            <span class="btn-shimmer"></span>
-            <span class="relative z-10">Start Designing Free</span>
-            <svg class="relative z-10 group-hover:translate-x-1 transition-transform" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-          </a>
-          <a href="#styles"
-             class="inline-flex items-center gap-2 bg-white/10 hover:bg-white/18 border border-white/15 text-white font-semibold text-[15px] px-8 py-4 rounded-2xl transition-all duration-200">
-            Explore Styles
-          </a>
         </div>
       </div>
     </div>
-  </div>
-</section>
+  </section>
 
+  <!-- ═════ 03 PROCESS ═════ -->
+  <section class="sec on-navy" id="process">
+    <div class="wrap">
+      <div class="sec-head rv">
+        <div class="lab"><span class="idx">03</span> The process</div>
+        <div class="h-row">
+          <h2>Three steps.<br />No brief needed.</h2>
+          <p class="muted">From a phone photo to a room you'd want to live in.</p>
+        </div>
+      </div>
+      <ol class="steps">
+        @for (s of steps; track s.n; let i = $index) {
+          <li class="step rv" [style.transition-delay.ms]="i * 90">
+            <div class="step-head"><span class="idx">Step {{ s.n }}</span><i></i></div>
+            <div class="card step-img"><img [src]="s.img" [alt]="s.title" loading="lazy" /></div>
+            <h3>{{ s.title }}</h3>
+            <p class="muted">{{ s.desc }}</p>
+          </li>
+        }
+      </ol>
+      <div class="hero-cta center">
+        <button type="button" class="btn" (click)="goToApp()">Try it now, free <span class="arr">→</span></button>
+      </div>
+    </div>
+  </section>
 
-<!-- APPS — Android only -->
-<section id="apps" class="py-24 px-4 sm:px-6 bg-forest dark:bg-[#0A0B12] transition-colors duration-300 overflow-hidden border-t border-white/8 dark:border-white/5">
-  <div class="max-w-[1220px] mx-auto">
-
-    <div class="relative rounded-[32px] overflow-hidden
-                bg-forest-light dark:bg-[#0F1117]
-                border border-white/8 dark:border-white/6">
-
-      <!-- Background glow orbs -->
-      <div class="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/10 rounded-full blur-[120px] pointer-events-none -translate-y-1/3 translate-x-1/4"></div>
-      <div class="absolute bottom-0 left-0 w-[300px] h-[300px] bg-[#01875f]/15 rounded-full blur-[80px] pointer-events-none"></div>
-
-      <div class="relative z-10 grid lg:grid-cols-2 gap-0">
-
-        <!-- LEFT: Copy + CTA -->
-        <div class="flex flex-col justify-center px-8 sm:px-12 lg:px-14 py-14 lg:py-16">
-
-
-          <h2 class="text-[36px] sm:text-[44px] lg:text-[52px] font-black text-white leading-[1.05] tracking-tight mb-5"
-              data-reveal data-delay="1">
-            Design rooms<br>
-            <span class="gradient-text">on the go</span>
-          </h2>
-
-          <p class="text-white/45 text-[15px] leading-relaxed mb-8 max-w-[380px]"
-             data-reveal data-delay="2">
-            Take HomeSketch AI everywhere. Redesign any room from your Android phone in seconds — no laptop needed.
-          </p>
-
-          <!-- Feature pills -->
-          <div class="flex flex-wrap gap-2 mb-10" data-reveal data-delay="3">
-            @for (feat of [
-              { icon: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z', label: 'Lightning Fast' },
-              { icon: 'M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z', label: 'Any Room' },
-              { icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z', label: 'Secure & Private' },
-              { icon: 'M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z', label: '20+ Styles' }
-            ]; track feat.label) {
-              <span class="inline-flex items-center gap-1.5 bg-white/8 border border-white/10 text-white/65 text-[12px] font-semibold px-3 py-1.5 rounded-full">
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path [attr.d]="feat.icon"/></svg>
-                {{ feat.label }}
-              </span>
+  <!-- ═════ 04 STYLES ═════ -->
+  <section class="sec" id="styles">
+    <div class="wrap">
+      <div class="sec-head rv">
+        <div class="lab"><span class="idx">04</span> The style library</div>
+        <div class="h-row">
+          <h2>Twenty looks,<br />one tap each.</h2>
+          <div class="seg" role="tablist" aria-label="Room type">
+            @for (c of categories; track c) {
+              <button type="button" role="tab" [attr.aria-selected]="category() === c" [class.on]="category() === c" (click)="category.set(c)">{{ c }}</button>
             }
           </div>
-
-          <!-- Download button -->
-          <div class="flex flex-col sm:flex-row items-start gap-4" data-reveal data-delay="4">
-            <a href="https://play.google.com/store/apps/details?id=homesketchai.app"
-               target="_blank" rel="noopener"
-               class="group relative inline-flex items-center gap-3
-                      bg-[#01875f] hover:bg-[#017a57]
-                      text-white font-bold text-[15px]
-                      px-6 py-4 rounded-2xl
-                      shadow-[0_0_28px_rgba(1,135,95,0.4)]
-                      hover:shadow-[0_0_44px_rgba(1,135,95,0.6)]
-                      transition-all duration-300 hover:scale-[1.03] overflow-hidden cursor-pointer">
-              <span class="absolute inset-0 btn-shimmer"></span>
-              <img src="assets/playstore-svgrepo-com.svg" alt="" class="relative z-10 shrink-0 w-6 h-6 object-contain brightness-[100] invert">
-              <div class="relative z-10 text-left">
-                <div class="text-[10px] font-medium opacity-75 leading-none mb-0.5">Get it on</div>
-                <div class="text-[16px] font-black leading-none">Google Play</div>
-              </div>
-              <svg class="relative z-10 ml-1 group-hover:translate-x-1 transition-transform duration-200 shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-            </a>
-          </div>
-
-          <!-- Social proof -->
-          <div class="flex items-center gap-4 mt-8" data-reveal data-delay="5">
-            <div class="flex gap-0.5">
-              @for (i of [1,2,3,4,5]; track i) {
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="#E8983A"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17 5.8 21.3l2.4-7.4L2 9.4h7.6L12 2z"/></svg>
-              }
-            </div>
-            <span class="text-white/35 text-[12px] font-medium">4.8 · 50k+ downloads</span>
-          </div>
         </div>
-
-        <!-- RIGHT: QR + phone visual -->
-        <div class="flex flex-col items-center justify-center px-8 py-12 lg:py-16 border-t lg:border-t-0 lg:border-l border-white/8">
-
-          <!-- QR card -->
-          <div class="relative" data-reveal data-delay="2">
-            <!-- Glow behind QR -->
-            <div class="absolute inset-0 bg-primary/20 rounded-3xl blur-2xl scale-110 pointer-events-none"></div>
-
-            <div class="relative bg-white/95 dark:bg-white rounded-[24px] p-6 shadow-[0_24px_60px_rgba(0,0,0,0.4)] w-[220px]">
-              <!-- QR image -->
-              <div class="w-full aspect-square rounded-xl overflow-hidden mb-4 bg-white flex items-center justify-center">
-                <img src="assets/qr-code-playstore.png" alt="Scan to download on Google Play"
-                     class="w-full h-full object-contain"
-                     onerror="this.replaceWith(document.getElementById('qr-play-redesign').content.cloneNode(true))">
-              </div>
-              <template id="qr-play-redesign">
-                <svg width="172" height="172" viewBox="0 0 80 80" fill="#1B3220">
-                  <rect x="4" y="4" width="26" height="26" rx="2"/>
-                  <rect x="10" y="10" width="14" height="14" rx="1" fill="white"/>
-                  <rect x="14" y="14" width="6" height="6" rx="0.5"/>
-                  <rect x="50" y="4" width="26" height="26" rx="2"/>
-                  <rect x="56" y="10" width="14" height="14" rx="1" fill="white"/>
-                  <rect x="60" y="14" width="6" height="6" rx="0.5"/>
-                  <rect x="4" y="50" width="26" height="26" rx="2"/>
-                  <rect x="10" y="56" width="14" height="14" rx="1" fill="white"/>
-                  <rect x="14" y="60" width="6" height="6" rx="0.5"/>
-                  <rect x="38" y="4" width="6" height="6" rx="0.5"/>
-                  <rect x="46" y="12" width="6" height="6" rx="0.5"/>
-                  <rect x="38" y="20" width="6" height="6" rx="0.5"/>
-                  <rect x="46" y="4" width="6" height="6" rx="0.5"/>
-                  <rect x="38" y="38" width="6" height="6" rx="0.5"/>
-                  <rect x="62" y="38" width="6" height="6" rx="0.5"/>
-                  <rect x="50" y="46" width="6" height="6" rx="0.5"/>
-                  <rect x="38" y="54" width="6" height="6" rx="0.5"/>
-                  <rect x="62" y="54" width="6" height="6" rx="0.5"/>
-                  <rect x="50" y="62" width="6" height="6" rx="0.5"/>
-                  <rect x="38" y="62" width="6" height="6" rx="0.5"/>
-                  <rect x="62" y="46" width="6" height="6" rx="0.5"/>
-                </svg>
-              </template>
-
-              <!-- Label -->
-              <div class="flex items-center justify-center gap-1.5">
-                <img src="assets/playstore-svgrepo-com.svg" alt="" class="w-3 h-3 object-contain" style="filter: invert(37%) sepia(89%) saturate(429%) hue-rotate(121deg) brightness(88%) contrast(95%)">
-                <span class="text-[11px] font-bold text-forest/70">Scan to download</span>
-              </div>
-            </div>
-
-            <!-- Floating badge -->
-            <div class="absolute -top-3 -right-3 bg-primary text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow-[0_4px_20px_rgba(232,152,58,0.5)] whitespace-nowrap">
-              Free
-            </div>
-          </div>
-
-          <!-- Instructions -->
-          <p class="text-white/30 text-[12px] text-center mt-6 max-w-[180px] leading-relaxed">
-            Point your Android camera at the QR code to download instantly
-          </p>
-        </div>
-
+      </div>
+      <div class="gallery">
+        @for (c of shown(); track c.name) {
+          <button type="button" class="card tick shot" (click)="goToApp()">
+            <img [src]="c.img" [alt]="c.name" loading="lazy" />
+            <span class="shot-cap">
+              <span class="lab">{{ c.cat }}</span>
+              <strong>{{ c.name }}</strong>
+            </span>
+            <span class="shot-tag lab">{{ c.tag }}</span>
+          </button>
+        }
       </div>
     </div>
-  </div>
-</section>
+  </section>
 
-
-<!-- FOOTER — always forest dark -->
-<footer class="bg-forest dark:bg-[#07080E] border-t border-white/8 dark:border-white/5 py-16 px-4 sm:px-6 transition-colors duration-300">
-  <div class="max-w-[1220px] mx-auto">
-    <div class="grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr_1fr] gap-10 mb-14">
-
-      <div class="col-span-2 md:col-span-1">
-        <div class="flex items-center gap-2.5 mb-5">
-          <span class="w-7 h-7 rounded-lg bg-white flex items-center justify-center shadow-[0_0_12px_rgba(232,152,58,0.4)]">
-            <img src="assets/icon/icon.png" class="w-full h-full bg-cover rounded-lg " alt="HomeSketch AI logo">
-          </span>
-          <span class="text-[15px] font-extrabold text-white tracking-tight">HomeSketch  <span class="text-primary">AI</span></span>
-        </div>
-        <p class="text-white/30 text-[13px] leading-relaxed max-w-[200px]">AI-powered interior design for everyone. Beautiful homes, in seconds.</p>
-        <div class="flex gap-2.5 mt-6">
-          @for (s of socialPaths; track $index) {
-            <a href="#" class="w-8 h-8 rounded-full bg-white/6 border border-white/10 flex items-center justify-center hover:bg-primary hover:border-primary transition-all duration-200">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path [attr.d]="s"/>
-              </svg>
-            </a>
-          }
+  <!-- ═════ 05 PRICING ═════ -->
+  <section class="sec" id="pricing">
+    <div class="wrap">
+      <div class="sec-head rv">
+        <div class="lab"><span class="idx">05</span> Pricing</div>
+        <div class="h-row">
+          <h2>Start free.<br />Upgrade when it pays.</h2>
+          <p class="muted">Every paid plan unlocks every tool. Prices in US dollars.</p>
         </div>
       </div>
-
-      <div>
-        <h4 class="text-white/40 font-bold text-[10px] tracking-widest uppercase mb-5">Product</h4>
-        <ul class="space-y-3">
-          @for (l of [
-            { label: 'Features',     href: '#features' },
-            { label: 'Styles',       href: '#styles' },
-            { label: 'How It Works', href: '#how-it-works' },
-            { label: 'Gallery',      href: '#transform' },
-            { label: 'Apps',         href: '#apps' },
-            { label: 'Open App',     route: '/tabs/home' }
-          ]; track l.label) {
-            <li>
-              @if (l.route) {
-                <a [routerLink]="l.route" class="text-white/30 hover:text-white text-[13px] transition-colors duration-200">{{ l.label }}</a>
-              } @else {
-                <a [href]="l.href" class="text-white/30 hover:text-white text-[13px] transition-colors duration-200">{{ l.label }}</a>
-              }
-            </li>
-          }
-        </ul>
-      </div>
-
-      <div>
-        <h4 class="text-white/40 font-bold text-[10px] tracking-widest uppercase mb-5">Tools</h4>
-        <ul class="space-y-3">
-          @for (t of ['Interior Design','Furniture Preview','Object Removal','Style Transfer','Walls & Flooring','Exterior & Garden']; track t) {
-            <li><a href="javascript:void(0)" (click)="goToApp()" class="text-white/30 hover:text-white text-[13px] transition-colors duration-200">{{ t }}</a></li>
-          }
-        </ul>
-      </div>
-
-      <div>
-        <h4 class="text-white/40 font-bold text-[10px] tracking-widest uppercase mb-5">Company</h4>
-        <ul class="space-y-3">
-          @for (l of [
-            { label: 'Pricing',          route: '/tabs/subscription' },
-            { label: 'Privacy Policy',   route: '/tabs/privacy' },
-            { label: 'Terms of Service', route: '/tabs/terms' },
-            { label: 'History',          route: '/tabs/history' },
-            { label: 'Contact',          href: 'mailto:hello@homesketch.ai' }
-          ]; track l.label) {
-            <li>
-              @if (l.route) {
-                <a [routerLink]="l.route" class="text-white/30 hover:text-white text-[13px] transition-colors duration-200">{{ l.label }}</a>
-              } @else {
-                <a [href]="l.href" class="text-white/30 hover:text-white text-[13px] transition-colors duration-200">{{ l.label }}</a>
-              }
-            </li>
-          }
-        </ul>
-      </div>
-
+      <div class="card tick rv"><div class="table-wrap">
+        <table class="prices">
+          <thead>
+            <tr><th scope="col" class="lab">Plan</th><th scope="col" class="lab">Price</th><th scope="col" class="lab">Billing</th><th scope="col" class="lab">AI redesigns</th><th scope="col" class="lab">3D tours</th><th></th></tr>
+          </thead>
+          <tbody>
+            @for (p of plans; track p.name) {
+              <tr [class.hot]="p.note">
+                <th scope="row">{{ p.name }} @if (p.note) { <span class="badge lab">{{ p.note }}</span> }</th>
+                <td class="num price">{{ p.price }}</td>
+                <td class="muted">{{ p.billing }}</td>
+                <td>{{ p.redesigns }}</td>
+                <td>{{ p.tours }}</td>
+                <td class="go"><a routerLink="/tabs/subscription" class="lab link">Choose →</a></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div></div>
     </div>
-    <div class="pt-8 border-t border-white/8 flex flex-col sm:flex-row items-center justify-between gap-4">
-      <p class="text-white/20 text-[12px]">© 2025 HomeSketch  AI. All rights reserved.</p>
-      <p class="text-white/20 text-[12px]">Available in English · Français · العربية</p>
+  </section>
+
+  <!-- ═════ 06 APP ═════ -->
+  <section class="sec on-navy" id="app">
+    <div class="wrap app-grid">
+      <div class="rv">
+        <div class="sec-head">
+          <div class="lab"><span class="idx">06</span> On your phone</div>
+          <h2>Design rooms<br />where they are.</h2>
+        </div>
+        <p class="lede">Take HomeSketch AI into the room itself. Redesign it from your Android phone, no laptop needed.</p>
+        <ul class="ticks">
+          <li>Every tool from the web studio</li>
+          <li>Photos straight from your camera</li>
+          <li>Your designs synced with your account</li>
+        </ul>
+        <div class="hero-cta">
+          <a class="btn" href="https://play.google.com/store/apps/details?id=homesketchai.app" target="_blank" rel="noopener">Get it on Google Play <span class="arr">↗</span></a>
+        </div>
+        <p class="lab app-rating"><b>★ 4.8</b> · 50k+ downloads</p>
+      </div>
+      <figure class="qr rv">
+        <div class="card tick qr-card">
+          <img src="assets/qr-code-playstore.png" alt="QR code: download HomeSketch AI on Google Play" />
+        </div>
+        <figcaption class="lab">Scan with your Android camera</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ═════ 07 QUESTIONS ═════ -->
+  <section class="sec" id="questions">
+    <div class="wrap faq-grid">
+      <div class="sec-head rv">
+        <div class="lab"><span class="idx">07</span> Questions</div>
+        <h2>Asked,<br />answered.</h2>
+        <p class="muted">Something else? Write to <a href="mailto:hello@homesketch.ai" class="link">hello&#64;homesketch.ai</a>.</p>
+      </div>
+      <div class="faq rv">
+        @for (f of faqs; track f.q; let i = $index) {
+          <div class="qa" [class.open]="open() === i">
+            <button type="button" class="qa-q" [attr.aria-expanded]="open() === i" (click)="toggleFaq(i)">
+              <span class="idx">Q{{ i + 1 < 10 ? '0' : '' }}{{ i + 1 }}</span>
+              <span class="qa-t">{{ f.q }}</span>
+              <span class="qa-pm" aria-hidden="true"></span>
+            </button>
+            <div class="qa-a"><div><p class="muted">{{ f.a }}</p></div></div>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════ CTA ═════ -->
+  <section class="sec on-navy cta">
+    <div class="wrap">
+      <div class="lab">End of sheet · <b>your turn</b></div>
+      <h2 class="cta-h">Your next room<br />starts with a photo.</h2>
+      <div class="hero-cta">
+        <button type="button" class="btn" (click)="goToApp()">Start designing free <span class="arr">→</span></button>
+        <a href="#styles" class="btn btn--ghost" (click)="go('styles', $event)">Browse styles</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ═════ FOOTER ═════ -->
+<footer class="foot on-navy">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <div class="mark mark--rev">
+          <img src="assets/icon/icon.png" alt="" class="mark-img" />
+          <span><span class="nm">HomeSketch AI</span><span class="sub">AI interior design studio</span></span>
+        </div>
+        <p class="muted">AI-powered interior design for everyone. Beautiful homes, in seconds.</p>
+      </div>
+      <div>
+        <div class="lab foot-h">Product</div>
+        <ul>
+          @for (l of navLinks.slice(0, 4); track l.id) { <li><a [href]="'#' + l.id" (click)="go(l.id, $event)">{{ l.label }}</a></li> }
+          <li><a routerLink="/tabs/home">Open the app</a></li>
+        </ul>
+      </div>
+      <div>
+        <div class="lab foot-h">Tools</div>
+        <ul>
+          @for (t of tools; track t.code) { <li><button type="button" (click)="goToApp()">{{ t.title }}</button></li> }
+        </ul>
+      </div>
+      <div>
+        <div class="lab foot-h">Company</div>
+        <ul>
+          <li><a routerLink="/tabs/subscription">Pricing</a></li>
+          <li><a routerLink="/tabs/privacy">Privacy policy</a></li>
+          <li><a routerLink="/tabs/terms">Terms of service</a></li>
+          <li><a href="mailto:hello@homesketch.ai">Contact</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="foot-legal lab">
+      <span>© {{ year }} HomeSketch AI. All rights reserved.</span>
+      <span>English · Français · العربية</span>
     </div>
   </div>
 </footer>

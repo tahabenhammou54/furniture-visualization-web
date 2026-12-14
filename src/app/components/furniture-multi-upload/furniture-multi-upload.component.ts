@@ -13,47 +13,52 @@ import {
   closeCircle,
   sparklesOutline,
   imagesOutline,
+  checkmark,
+  cloudUploadOutline,
 } from 'ionicons/icons';
 import { SelectedFurnitureItem, PresetFurniture, PRESET_FURNITURE } from '../../models/build-room.model';
 import { PhotoPickerComponent } from '../photo-picker/photo-picker.component';
+import { TranslatePipe } from '../../pipes/translate.pipe';
 
 type FurnitureMode = 'upload' | 'gallery';
 
 @Component({
   selector: 'app-furniture-multi-upload',
   standalone: true,
-  imports: [CommonModule, IonIcon, PhotoPickerComponent],
+  imports: [CommonModule, IonIcon, PhotoPickerComponent, TranslatePipe],
   templateUrl: './furniture-multi-upload.component.html',
   styleUrls: ['./furniture-multi-upload.component.scss'],
 })
 export class FurnitureMultiUploadComponent {
   @Input() autoComplete = true;
+  /** Items the parent already holds, so the list survives going back a step. */
+  @Input() set selected(list: SelectedFurnitureItem[] | null | undefined) {
+    if (list && list !== this.items()) this.items.set(list);
+  }
+  @Input() maxItems = 5;
   @Output() itemsChanged = new EventEmitter<SelectedFurnitureItem[]>();
   @Output() autoCompleteChanged = new EventEmitter<boolean>();
 
-  mode = signal<FurnitureMode>('upload');
+  mode = signal<FurnitureMode>('gallery'); // catalogue first: most users browse before uploading
   items = signal<SelectedFurnitureItem[]>([]);
   galleryFilter = signal<string>('all');
 
   readonly presetFurniture = PRESET_FURNITURE;
-  readonly MAX_ITEMS = 5;
+  get MAX_ITEMS(): number { return this.maxItems; }
 
-  readonly galleryFilters = [
-    { id: 'all', label: 'All' },
-    { id: 'seating', label: 'Seating' },
-    { id: 'tables', label: 'Tables' },
-    { id: 'storage', label: 'Storage' },
-    { id: 'beds', label: 'Beds' },
-    { id: 'lighting', label: 'Lighting' },
-    { id: 'decor', label: 'Decor' },
-  ];
+  readonly galleryFilters = ['all', 'seating', 'tables', 'beds', 'storage', 'lighting', 'decor'];
+  loadingId = signal<string | null>(null);
 
   constructor() {
-    addIcons({ addCircleOutline, closeCircle, sparklesOutline, imagesOutline });
+    addIcons({ addCircleOutline, closeCircle, sparklesOutline, imagesOutline, checkmark, cloudUploadOutline });
   }
 
   setMode(m: FurnitureMode): void {
     this.mode.set(m);
+  }
+
+  countFor(id: string): number {
+    return id === 'all' ? this.presetFurniture.length : this.presetFurniture.filter((p) => p.category === id).length;
   }
 
   get filteredPresets(): PresetFurniture[] {
@@ -81,9 +86,10 @@ export class FurnitureMultiUploadComponent {
 
     if (existing >= 0) {
       this.items.set(current.filter((_, idx) => idx !== existing));
-    } else if (current.length < this.MAX_ITEMS) {
+    } else if (current.length < this.MAX_ITEMS && !this.loadingId()) {
+      this.loadingId.set(preset.id);
       try {
-        const res = await fetch(preset.thumbnailUrl);
+        const res = await fetch(preset.fullUrl ?? preset.thumbnailUrl);
         const blob = await res.blob();
         const file = new File([blob], `${preset.id}.webp`, { type: blob.type });
         const item: SelectedFurnitureItem = {
@@ -93,9 +99,11 @@ export class FurnitureMultiUploadComponent {
           previewUrl: preset.thumbnailUrl,
           isPreset: true,
         };
-        this.items.set([...current, item]);
+        this.items.set([...this.items(), item]);
       } catch {
         // If preset image fails to load, skip silently
+      } finally {
+        this.loadingId.set(null);
       }
     }
     this.itemsChanged.emit(this.items());

@@ -1,121 +1,167 @@
-// Furniture Visualization — Design System
-// Inspired by warm earthy furniture aesthetic
-// Primary: Amber/Orange #E8983A  |  Accent: Forest Green #1B3220  |  BG: Cream #F5EFE0
+// HomeSketch AI — design system: a drafting sheet.
+// Chalk ground with a hairline grid, navy ink, one orange signal colour,
+// mono uppercase labels, square corner-ticked panels. Shared with the landing page.
 
 :root {
-  // ── Primary — Warm Amber/Orange ────────────────────────────────────────────
-  --ion-color-primary: #E8983A;
-  --ion-color-primary-rgb: 232, 152, 58;
+  // ── Raw tokens ──────────────────────────────────────────────────────────────
+  --hs-cloth: #f2f1ec;
+  --hs-cloth-2: #e9e7e0;
+  --hs-panel: #fbfaf7;
+  --hs-navy: #0b1f33;
+  --hs-navy-2: #12293f;
+  --hs-ink-1: #0b1f33;
+  --hs-ink-2: #3d5266;
+  --hs-ink-3: #57697a;
+  --hs-flare: #e8480c;
+  --hs-flare-ink: #b83605;
+  --hs-flare-rev: #ff6a2b;
+  --hs-line: rgba(11, 31, 51, 0.15);
+  --hs-line-2: rgba(11, 31, 51, 0.32);
+  --hs-gmin: rgba(11, 31, 51, 0.04);
+  --hs-gmaj: rgba(11, 31, 51, 0.075);
+  --hs-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --hs-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --hs-r: 2px;
+  --hs-ease: cubic-bezier(0.22, 0.86, 0.32, 1);
+  --hs-grid:
+    repeating-linear-gradient(to right, var(--hs-gmin) 0 1px, transparent 1px 12px),
+    repeating-linear-gradient(to bottom, var(--hs-gmin) 0 1px, transparent 1px 12px),
+    repeating-linear-gradient(to right, var(--hs-gmaj) 0 1px, transparent 1px 72px),
+    repeating-linear-gradient(to bottom, var(--hs-gmaj) 0 1px, transparent 1px 72px);
+
+  // ── Primary — signal orange ─────────────────────────────────────────────────
+  --ion-color-primary: #e8480c;
+  --ion-color-primary-rgb: 232, 72, 12;
   --ion-color-primary-contrast: #ffffff;
   --ion-color-primary-contrast-rgb: 255, 255, 255;
-  --ion-color-primary-shade: #D4872C;
-  --ion-color-primary-tint: #F0A84E;
+  --ion-color-primary-shade: #b83605;
+  --ion-color-primary-tint: #ff6a2b;
 
-  // ── Secondary — Sage Green ──────────────────────────────────────────────────
-  --ion-color-secondary: #C8DDB8;
-  --ion-color-secondary-rgb: 200, 221, 184;
-  --ion-color-secondary-contrast: #1B3220;
-  --ion-color-secondary-shade: #A8C490;
-  --ion-color-secondary-tint: #D8ECC8;
+  // ── Secondary — paper blue ──────────────────────────────────────────────────
+  --ion-color-secondary: #dfe6ec;
+  --ion-color-secondary-rgb: 223, 230, 236;
+  --ion-color-secondary-contrast: #0b1f33;
+  --ion-color-secondary-contrast-rgb: 11, 31, 51;
+  --ion-color-secondary-shade: #c4cbd0;
+  --ion-color-secondary-tint: #e2e9ee;
 
-  // ── Tertiary ────────────────────────────────────────────────────────────────
-  --ion-color-tertiary: #8b5cf6;
-  --ion-color-tertiary-rgb: 139, 92, 246;
+  // ── Tertiary — navy ─────────────────────────────────────────────────────────
+  --ion-color-tertiary: #12293f;
+  --ion-color-tertiary-rgb: 18, 41, 63;
   --ion-color-tertiary-contrast: #ffffff;
-  --ion-color-tertiary-shade: #7a51d8;
-  --ion-color-tertiary-tint: #9770f7;
+  --ion-color-tertiary-contrast-rgb: 255, 255, 255;
+  --ion-color-tertiary-shade: #0b1f33;
+  --ion-color-tertiary-tint: #2a3e52;
 
   // ── Success / Warning / Danger ──────────────────────────────────────────────
-  --ion-color-success: #22c55e;
-  --ion-color-success-rgb: 34, 197, 94;
+  --ion-color-success: #2f7d55;
+  --ion-color-success-rgb: 47, 125, 85;
   --ion-color-success-contrast: #ffffff;
-  --ion-color-success-shade: #1eae53;
-  --ion-color-success-tint: #38cb6e;
+  --ion-color-success-contrast-rgb: 255, 255, 255;
+  --ion-color-success-shade: #296e4b;
+  --ion-color-success-tint: #448a66;
 
-  --ion-color-warning: #f59e0b;
-  --ion-color-warning-rgb: 245, 158, 11;
-  --ion-color-warning-contrast: #000000;
-  --ion-color-warning-shade: #d88b0a;
-  --ion-color-warning-tint: #f6a823;
+  --ion-color-warning: #d99a0b;
+  --ion-color-warning-rgb: 217, 154, 11;
+  --ion-color-warning-contrast: #0b1f33;
+  --ion-color-warning-contrast-rgb: 11, 31, 51;
+  --ion-color-warning-shade: #bf880a;
+  --ion-color-warning-tint: #dda423;
 
-  --ion-color-danger: #ef4444;
-  --ion-color-danger-rgb: 239, 68, 68;
+  --ion-color-danger: #c8321f;
+  --ion-color-danger-rgb: 200, 50, 31;
   --ion-color-danger-contrast: #ffffff;
-  --ion-color-danger-shade: #d23c3c;
-  --ion-color-danger-tint: #f15757;
+  --ion-color-danger-contrast-rgb: 255, 255, 255;
+  --ion-color-danger-shade: #b02c1b;
+  --ion-color-danger-tint: #ce4735;
 
   // ── Dark / Medium / Light ───────────────────────────────────────────────────
-  --ion-color-dark: #1A1A1A;
-  --ion-color-dark-rgb: 26, 26, 26;
+  --ion-color-dark: #0b1f33;
+  --ion-color-dark-rgb: 11, 31, 51;
   --ion-color-dark-contrast: #ffffff;
-  --ion-color-dark-shade: #111111;
-  --ion-color-dark-tint: #333333;
+  --ion-color-dark-contrast-rgb: 255, 255, 255;
+  --ion-color-dark-shade: #0a1b2d;
+  --ion-color-dark-tint: #233547;
 
-  --ion-color-medium: #8A8A8A;
-  --ion-color-medium-rgb: 138, 138, 138;
+  --ion-color-medium: #57697a;
+  --ion-color-medium-rgb: 87, 105, 122;
   --ion-color-medium-contrast: #ffffff;
-  --ion-color-medium-shade: #707070;
-  --ion-color-medium-tint: #A0A0A0;
+  --ion-color-medium-contrast-rgb: 255, 255, 255;
+  --ion-color-medium-shade: #4d5c6b;
+  --ion-color-medium-tint: #687887;
 
-  --ion-color-light: #F5EFE0;
-  --ion-color-light-rgb: 245, 239, 224;
-  --ion-color-light-contrast: #1A1A1A;
-  --ion-color-light-shade: #EDE4D0;
-  --ion-color-light-tint: #FAF6EE;
+  --ion-color-light: #f2f1ec;
+  --ion-color-light-rgb: 242, 241, 236;
+  --ion-color-light-contrast: #0b1f33;
+  --ion-color-light-contrast-rgb: 11, 31, 51;
+  --ion-color-light-shade: #e9e7e0;
+  --ion-color-light-tint: #fbfaf7;
 
   // ── Typography ──────────────────────────────────────────────────────────────
-  --ion-font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --ion-font-family: var(--hs-sans);
 
   // ── Backgrounds ─────────────────────────────────────────────────────────────
-  --ion-background-color: #F5EFE0;
-  --ion-background-color-rgb: 245, 239, 224;
+  --ion-background-color: #f2f1ec;
+  --ion-background-color-rgb: 242, 241, 236;
 
   // ── Text ────────────────────────────────────────────────────────────────────
-  --ion-text-color: #1A1A1A;
-  --ion-text-color-rgb: 26, 26, 26;
+  --ion-text-color: #0b1f33;
+  --ion-text-color-rgb: 11, 31, 51;
 
   // ── Toolbar ─────────────────────────────────────────────────────────────────
-  --ion-toolbar-background: #F5EFE0;
-  --ion-toolbar-color: #1A1A1A;
-  --ion-toolbar-border-color: rgba(0, 0, 0, 0.06);
+  --ion-toolbar-background: #f2f1ec;
+  --ion-toolbar-color: #0b1f33;
+  --ion-toolbar-border-color: rgba(11, 31, 51, 0.15);
 
-  // ── Tab bar (overridden heavily in tabs.page.scss) ──────────────────────────
-  --ion-tab-bar-background: #1B3220;
+  // ── Tab bar (styled further in tabs.page.scss) ──────────────────────────────
+  --ion-tab-bar-background: #0b1f33;
   --ion-tab-bar-border-color: transparent;
-  --ion-tab-bar-color: rgba(255, 255, 255, 0.5);
-  --ion-tab-bar-color-selected: #E8983A;
+  --ion-tab-bar-color: rgba(238, 242, 246, 0.55);
+  --ion-tab-bar-color-selected: #ff6a2b;
 
-  // ── Items / Cards ────────────────────────────────────────────────────────────
-  --ion-item-background: #FFFFFF;
-  --ion-item-border-color: rgba(0, 0, 0, 0.06);
-  --ion-card-background: #FFFFFF;
+  // ── Items / Cards ───────────────────────────────────────────────────────────
+  --ion-item-background: #fbfaf7;
+  --ion-item-border-color: rgba(11, 31, 51, 0.15);
+  --ion-card-background: #fbfaf7;
 
-  --ion-border-radius: 16px;
+  --ion-border-radius: 4px;
 }
 
-// ── Dark Mode ──────────────────────────────────────────────────────────────────
+// ── Dark Mode: the same sheet, printed in reverse on navy ─────────────────────
 .ion-palette-dark,
 :root.dark {
-  --ion-color-primary: #F0A84E;
-  --ion-color-primary-shade: #E8983A;
-  --ion-color-primary-tint: #F8B86A;
+  --hs-cloth: #0b1f33;
+  --hs-cloth-2: #12293f;
+  --hs-panel: #12293f;
+  --hs-ink-1: #eef2f6;
+  --hs-ink-2: #a9bccd;
+  --hs-ink-3: #7d94a8;
+  --hs-line: rgba(238, 242, 246, 0.16);
+  --hs-line-2: rgba(238, 242, 246, 0.32);
+  --hs-gmin: rgba(238, 242, 246, 0.04);
+  --hs-gmaj: rgba(238, 242, 246, 0.08);
 
-  --ion-background-color: #0F1A12;
-  --ion-background-color-rgb: 15, 26, 18;
+  --ion-color-primary: #ff6a2b;
+  --ion-color-primary-rgb: 255, 106, 43;
+  --ion-color-primary-shade: #e8480c;
+  --ion-color-primary-tint: #ff7d47;
 
-  --ion-text-color: #F5EFE0;
-  --ion-text-color-rgb: 245, 239, 224;
+  --ion-background-color: #0b1f33;
+  --ion-background-color-rgb: 11, 31, 51;
 
-  --ion-toolbar-background: #162318;
-  --ion-toolbar-color: #F5EFE0;
-  --ion-toolbar-border-color: rgba(255, 255, 255, 0.06);
+  --ion-text-color: #eef2f6;
+  --ion-text-color-rgb: 238, 242, 246;
 
-  --ion-tab-bar-background: #0F1A12;
+  --ion-toolbar-background: #0b1f33;
+  --ion-toolbar-color: #eef2f6;
+  --ion-toolbar-border-color: rgba(238, 242, 246, 0.16);
+
+  --ion-tab-bar-background: #071624;
   --ion-tab-bar-border-color: transparent;
-  --ion-tab-bar-color: rgba(245, 239, 224, 0.4);
-  --ion-tab-bar-color-selected: #F0A84E;
+  --ion-tab-bar-color: rgba(238, 242, 246, 0.45);
+  --ion-tab-bar-color-selected: #ff6a2b;
 
-  --ion-item-background: #162318;
-  --ion-item-border-color: rgba(255, 255, 255, 0.06);
-  --ion-card-background: #162318;
+  --ion-item-background: #12293f;
+  --ion-item-border-color: rgba(238, 242, 246, 0.12);
+  --ion-card-background: #12293f;
 }

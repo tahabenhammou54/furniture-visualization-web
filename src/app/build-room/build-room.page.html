@@ -1,12 +1,10 @@
 <ion-content [fullscreen]="true" class="ion-no-padding">
-  <div class="min-h-full bg-cream dark:bg-[#0F1A12] pb-16">
+  <div class="min-h-full pb-16">
 
     <!-- ── Sticky Header ── -->
-    <div class="sticky top-0 z-20 bg-cream/97 dark:bg-[#0F1A12]/97 backdrop-blur-2xl border-b border-black/[0.06] dark:border-white/[0.05]">
-
-      <!-- Title Row -->
+    <div class="wz-head">
       <div class="max-w-6xl mx-auto flex items-center gap-3 px-5 md:px-10 pt-4 pb-2.5 title-p">
-        <button type="button" class="back-btn" (click)="goToStudio()">
+        <button type="button" class="back-btn" (click)="goToStudio()" aria-label="Back to studio">
           <ion-icon name="arrow-back-outline"></ion-icon>
         </button>
         <div class="flex-1 min-w-0">
@@ -15,14 +13,14 @@
         </div>
         @if (auth.currentUser) {
           @if (auth.isPro()) {
-            <div class="credits-chip" style="background: rgba(139,92,246,0.08); border-color: rgba(139,92,246,0.2);">
-              <ion-icon name="star-outline" class="text-violet-500 dark:text-violet-400 text-xs shrink-0"></ion-icon>
-              <span class="text-xs font-bold text-violet-600 dark:text-violet-400 leading-none">PRO</span>
+            <div class="credits-chip credits-chip--pro">
+              <ion-icon name="star-outline" class="text-xs shrink-0"></ion-icon>
+              <span class="leading-none">PRO</span>
             </div>
           } @else {
             <div class="credits-chip">
-              <ion-icon name="flash-outline" class="text-amber-500 dark:text-amber-400 text-xs shrink-0"></ion-icon>
-              <span class="text-xs font-semibold text-amber-600 dark:text-amber-400 leading-none">{{ auth.dailyRemaining() }}/{{ auth.dailyLimit() }}</span>
+              <ion-icon name="flash-outline" class="text-xs shrink-0"></ion-icon>
+              <span class="leading-none hs-num">{{ auth.dailyRemaining() }}/{{ auth.dailyLimit() }}</span>
             </div>
           }
         }
@@ -33,12 +31,13 @@
         <div class="step-bar">
           @for (step of steps; track step.id; let i = $index) {
             <button type="button" class="step-node"
-                    [disabled]="i >= currentStep()"
-                    (click)="i < currentStep() && goToStep(i)">
+                    [disabled]="!canJumpTo(i)"
+                    [attr.aria-current]="i === currentStep() ? 'step' : null"
+                    (click)="goToStep(i)">
               <div class="step-circle"
-                   [class.step-circle--done]="i < currentStep()"
+                   [class.step-circle--done]="i < currentStep() || (i <= maxReached() && i !== currentStep() && canPass(i) && hasValue(i))"
                    [class.step-circle--active]="i === currentStep()">
-                @if (i < currentStep()) {
+                @if (i !== currentStep() && i <= maxReached() && canPass(i) && hasValue(i) && i < steps.length - 1) {
                   <ion-icon name="checkmark-outline" class="text-xs"></ion-icon>
                 } @else {
                   {{ i + 1 }}
@@ -61,261 +60,119 @@
     <div class="max-w-6xl mx-auto px-5 md:px-10 pt-8">
       <div class="wizard-body">
 
-        <!-- STEP 0: Room Space -->
+        <!-- STEP 1: Room Space -->
         @if (currentStep() === 0) {
           <div class="step-panel" [attr.data-dir]="stepDirection()">
             <div class="step-section-header">
               <h2 class="step-section-title">{{ 'build.room_space' | t }}</h2>
               <span class="optional-tag">{{ 'optional' | t }}</span>
+              <div class="mode-toggle ml-auto" role="tablist">
+                <button type="button" role="tab" class="mode-btn" [class.mode-btn--active]="roomInputMode() === 'upload'" (click)="setRoomMode('upload')">
+                  {{ 'upload' | t }}
+                  @if (uploadFile()) { <span class="mode-dot"></span> }
+                </button>
+                <button type="button" role="tab" class="mode-btn" [class.mode-btn--active]="roomInputMode() === 'gallery'" (click)="setRoomMode('gallery')">
+                  {{ 'presets' | t }}
+                  @if (presetFile()) { <span class="mode-dot"></span> }
+                </button>
+                <button type="button" role="tab" class="mode-btn" [class.mode-btn--active]="roomInputMode() === 'sketch'" (click)="setRoomMode('sketch')">
+                  {{ 'build.sketch_mode' | t }}
+                  @if (sketch().bg || sketchPieces()) { <span class="mode-dot"></span> }
+                </button>
+              </div>
             </div>
 
-            <!-- Mode toggle: Presets | Upload | Sketch -->
-<div class="flex justify-end mt-2 mb-3">
-  <div class="mode-toggle">
-    <button type="button" class="mode-btn" [class.mode-btn--active]="roomInputMode() === 'gallery'" (click)="setRoomMode('gallery')">
-      {{ 'presets' | t }}
-    </button>
-    
-    <button type="button" class="mode-btn" [class.mode-btn--active]="roomInputMode() === 'upload'" (click)="setRoomMode('upload')">
-      {{ 'upload' | t }}
-    </button>
-    
-    <button type="button" class="mode-btn" [class.mode-btn--active]="roomInputMode() === 'sketch'" (click)="setRoomMode('sketch')">
-      {{ 'build.sketch_mode' | t }} 
-      <span class="text-[10px] opacity-70 ml-1 font-normal tracking-wide">NEW</span>
-    </button>
-  </div>
-</div>
-
             @if (roomInputMode() === 'upload') {
-              <app-photo-picker [label]="'build.upload_room' | t"
+              <p class="hint-text mt-2 mb-4">{{ 'build.upload_hint' | t }}</p>
+              <app-photo-picker [label]="'build.upload_room' | t" [file]="uploadFile()"
                 (imageSelected)="onRoomSelected($event)" (imageRemoved)="onRoomRemoved()" />
-              <p class="hint-text mt-3">{{ 'build.preset_hint' | t }}</p>
             } @else if (roomInputMode() === 'gallery') {
+              <p class="hint-text mt-2 mb-4">{{ 'build.preset_hint' | t }}</p>
               <app-room-gallery [selectedRoomId]="selectedRoomId()" (roomSelected)="onPresetRoomSelected($event)" />
-              <p class="hint-text mt-3">{{ 'build.preset_hint' | t }}</p>
             } @else {
+              <p class="hint-text mt-2 mb-4">{{ 'sketch.intro' | t }}</p>
+              <app-sketch-composer [state]="sketch()" (stateChange)="onSketchChange($event)" (urlsCreated)="trackUrls($event)" />
+            }
 
-              <!-- ── Sketch Mode ── -->
-              <div class="sketch-panel">
-
-                <!-- Header row: hint + info tooltip -->
-                <div class="sketch-header-row w-fit">
-                  <p class="hint-text flex-1">{{ 'build.sketch_hint' | t }}</p>
-                  <div class="sketch-info-wrap"
-                       (mouseenter)="showSketchTooltip.set(true)"
-                       (mouseleave)="showSketchTooltip.set(false)"
-                       (click)="toggleSketchTooltip()">
-                    <ion-icon name="information-circle-outline" class="sketch-info-icon"></ion-icon>
-                    @if (showSketchTooltip()) {
-                      <div class="sketch-tooltip">{{ 'build.sketch_tip' | t }}</div>
-                    }
-                  </div>
-                </div>
-
-                <!-- Furniture library strip -->
-                <div class="sketch-strip">
-                  <button type="button" class="sketch-add-btn" (click)="triggerSketchFurnitureInput()">
-                    <ion-icon name="add-circle-outline"></ion-icon>
-                    <span>{{ 'build.add_furniture' | t }}</span>
-                  </button>
-                  @for (lib of furnitureLibrary(); track lib.id) {
-                    <div class="sketch-thumb" (click)="addToCanvas(lib)" title="Click to add to canvas">
-                      <img [src]="lib.url" draggable="false" />
-                      <button type="button" class="sketch-thumb-remove"
-                              (click)="$event.stopPropagation(); removeFurnitureFromLibrary(lib.id)">
-                        <ion-icon name="close-circle" style="font-size:16px;color:#fff;"></ion-icon>
-                      </button>
-                      <div class="sketch-thumb-add-badge">+</div>
-                    </div>
-                  }
-                </div>
-                <!-- Off-screen picker — triggered programmatically via triggerSketchFurnitureInput() -->
-                <div class="sketch-picker-host">
-                  <app-photo-picker #sketchFurniturePicker [multiple]="true"
-                    (imageSelected)="onFurnitureFromPicker($event)"></app-photo-picker>
-                </div>
-
-                <!-- Canvas area -->
-                <div class="sketch-canvas-wrap">
-                  <!-- Zoom controls -->
-                  <div class="sketch-zoom-bar">
-                    <button type="button" class="sketch-zoom-btn" (click)="zoomOut()">−</button>
-                    <span class="sketch-zoom-label">{{ sketchZoom() * 100 | number:'1.0-0' }}%</span>
-                    <button type="button" class="sketch-zoom-btn" (click)="zoomIn()">+</button>
-                  </div>
-
-                  <!-- Viewport clips the scaled canvas -->
-                  <div class="sketch-viewport">
-                    <div #sketchContainer class="sketch-canvas"
-                         [style.transform]="'scale(' + sketchZoom() + ')'"
-                         [style.transform-origin]="'top left'"
-                         (mousedown)="activeSketchItemId.set(null)">
-
-                      <!-- Room background -->
-                      @if (sketchBgUrl()) {
-                        <img class="sketch-bg" [src]="sketchBgUrl()" draggable="false" />
-                        <button type="button" class="sketch-change-bg-btn" (click)="triggerSketchBgInput()">
-                          {{ 'build.change_bg' | t }}
-                        </button>
-                      } @else {
-                        <div class="sketch-bg-empty">
-                          <button type="button" class="sketch-bg-upload-btn" (click)="triggerSketchBgInput()">
-                            <ion-icon name="image-outline" class="text-2xl mb-1"></ion-icon>
-                            <span>{{ 'build.add_room_bg' | t }}</span>
-                          </button>
-                        </div>
-                      }
-
-                      <!-- Draggable furniture items -->
-                      @for (item of sketchItems(); track item.id) {
-                        <div class="sketch-item"
-                             [class.sketch-item--active]="activeSketchItemId() === item.id"
-                             [class.sketch-item--dragging]="isDraggingItem() && activeSketchItemId() === item.id"
-                             [style.left.%]="item.x"
-                             [style.top.%]="item.y"
-                             [style.width.%]="item.w"
-                             [style.height.%]="item.h"
-                             [style.transform]="itemTransform(item)"
-                             [style.transform-origin]="'center center'"
-                             (mousedown)="startFurnitureDrag($event, item.id)"
-                             (touchstart)="startFurnitureDrag($event, item.id)">
-
-                          <!-- Clipped image area -->
-                          <div class="sketch-item-inner">
-                            <img [src]="item.url" draggable="false"
-                                 [style.left]="imgLeft(item)"
-                                 [style.top]="imgTop(item)"
-                                 [style.width]="imgWidth(item)"
-                                 [style.height]="imgHeight(item)" />
-                          </div>
-
-                          <!-- Resize handle (always visible, bottom-right) -->
-                          <div class="sketch-resize-handle"
-                               (mousedown)="startFurnitureResize($event, item.id)"
-                               (touchstart)="startFurnitureResize($event, item.id)"></div>
-
-                          <!-- Controls (only when active) -->
-                          @if (activeSketchItemId() === item.id) {
-                            <!-- 2D Rotate handle (top center) -->
-                            <div class="sketch-rotate-handle"
-                                 (mousedown)="startFurnitureRotate($event, item.id)"
-                                 (touchstart)="startFurnitureRotate($event, item.id)">↻</div>
-
-                            <!-- Crop handles (4 edge centers) -->
-                            <div class="sketch-crop-handle sketch-crop-handle--top"
-                                 (mousedown)="startCropHandle($event, item.id, 'top')"
-                                 (touchstart)="startCropHandle($event, item.id, 'top')"></div>
-                            <div class="sketch-crop-handle sketch-crop-handle--bottom"
-                                 (mousedown)="startCropHandle($event, item.id, 'bottom')"
-                                 (touchstart)="startCropHandle($event, item.id, 'bottom')"></div>
-                            <div class="sketch-crop-handle sketch-crop-handle--left"
-                                 (mousedown)="startCropHandle($event, item.id, 'left')"
-                                 (touchstart)="startCropHandle($event, item.id, 'left')"></div>
-                            <div class="sketch-crop-handle sketch-crop-handle--right"
-                                 (mousedown)="startCropHandle($event, item.id, 'right')"
-                                 (touchstart)="startCropHandle($event, item.id, 'right')"></div>
-
-                            <!-- 3D Y-Rotation handle (below item) -->
-                            <div class="sketch-roty-handle"
-                                 (mousedown)="startRotateY($event, item.id)"
-                                 (touchstart)="startRotateY($event, item.id)">⟺ 3D</div>
-
-                            <!-- Delete button (top right) -->
-                            <div class="sketch-item-actions">
-                              <button type="button" class="sketch-item-btn sketch-item-btn--del"
-                                      title="Remove from canvas"
-                                      (mousedown)="$event.stopPropagation()"
-                                      (click)="removeSketchFurniture(item.id)">✕</button>
-                            </div>
-                          }
-                        </div>
-                      }
-
-                      <!-- @if (sketchItems().length === 0) {
-                        <div class="sketch-empty-hint">
-                          @if (furnitureLibrary().length === 0) {
-                            <p>{{ 'build.sketch_drop_hint' | t }}</p>
-                          } @else {
-                            <p>Click a furniture item above to place it on the canvas</p>
-                          }
-                        </div>
-                      } -->
-                    </div>
-                  </div>
-                </div>
-                <!-- Off-screen picker for room background -->
-                <div class="sketch-picker-host">
-                  <app-photo-picker #sketchBgPicker
-                    (imageSelected)="onSketchBgFromPicker($event)"></app-photo-picker>
-                </div>
-
-                <!-- Capture / status row -->
-                <div class="sketch-actions-row">
-                  @if (roomFile()) {
-                    <div class="sketch-captured-badge">
-                      <ion-icon name="checkmark-circle-outline"></ion-icon>
-                      <span>{{ 'build.sketch_captured' | t }}</span>
-                    </div>
-                    <button type="button" class="sketch-redo-btn"
-                            [disabled]="sketchItems().length === 0 || isCapturing()"
-                            (click)="captureSketch()">
-                      {{ 'build.redo_sketch' | t }}
-                    </button>
-                  } @else {
-                    <button type="button" class="sketch-capture-btn"
-                            [disabled]="sketchItems().length === 0 || isCapturing()"
-                            (click)="captureSketch()">
-                      <ion-icon name="checkmark-circle-outline"></ion-icon>
-                      {{ isCapturing() ? ('build.capturing' | t) : ('build.use_sketch' | t) }}
-                    </button>
-                  }
-                </div>
-
+            @if (roomFile() && roomInputMode() !== 'sketch') {
+              <div class="read-strip">
+                <ion-icon name="scan-outline"></ion-icon>
+                @if (isAnalyzing()) {
+                  <span>{{ 'build.reading_photo' | t }}</span><span class="read-strip__dots"></span>
+                } @else if (analysis(); as a) {
+                  <span class="read-strip__text">{{ a.summary || ('build.photo_read' | t) }}</span>
+                } @else {
+                  <span>{{ 'build.photo_ready' | t }}</span>
+                }
               </div>
-              <!-- end sketch mode -->
             }
           </div>
         }
 
-        <!-- STEP 1: Room Type -->
+        <!-- STEP 2: Room Type -->
         @if (currentStep() === 1) {
           <div class="step-panel" [attr.data-dir]="stepDirection()">
             <div class="step-section-header">
               <h2 class="step-section-title">{{ 'build.room_type' | t }}</h2>
               <span class="required-tag">{{ 'required' | t }}</span>
             </div>
-            <div class="flex flex-wrap gap-2 mt-4">
+            @if (analysis()?.roomType && roomFile()) {
+              <p class="hint-text mt-2">{{ 'build.detected_hint' | t }}</p>
+            }
+            <div class="type-grid mt-4">
               @for (opt of roomTypeOptions; track opt.id) {
                 <button type="button" class="type-chip"
                         [class.type-chip--active]="selectedRoomType() === opt.id"
+                        [attr.aria-pressed]="selectedRoomType() === opt.id"
                         (click)="selectRoomType(opt.id)">
-                  <span class="text-lg leading-none">{{ opt.icon }}</span>
+                  <ion-icon [name]="opt.icon" class="type-chip__icon"></ion-icon>
                   <span>{{ opt.label }}</span>
+                  @if (isDetected(opt.id)) { <span class="type-chip__tag">{{ 'build.detected' | t }}</span> }
                 </button>
               }
             </div>
-            @if (!selectedRoomType()) {
-              <p class="hint-text mt-4">{{ 'wizard.required_hint' | t }}</p>
-            }
           </div>
         }
 
-        <!-- STEP 2: Furniture -->
+        <!-- STEP 3: Furniture -->
         @if (currentStep() === 2) {
           <div class="step-panel" [attr.data-dir]="stepDirection()">
             <div class="step-section-header">
               <h2 class="step-section-title">{{ 'build.furniture_items' | t }}</h2>
               <span class="optional-tag">{{ 'optional' | t }}</span>
             </div>
-            <p class="hint-text mt-2 mb-4">{{ 'build.autocomplete_hint' | t }}</p>
-            <app-furniture-multi-upload [autoComplete]="autoComplete()"
-              (itemsChanged)="onFurnitureItemsChanged($event)"
-              (autoCompleteChanged)="onAutoCompleteChanged($event)" />
+
+            @if (usesSketch()) {
+              <p class="hint-text mt-2 mb-4">{{ 'build.sketch_pieces_hint' | t }}</p>
+              <ol class="sketch-summary">
+                @for (it of sketch().items; track it.id; let i = $index) {
+                  <li>
+                    <img [src]="sketchThumb(it.assetId)" alt="" />
+                    <span class="sketch-summary__no">{{ i + 1 }}</span>
+                    <span class="sketch-summary__name">{{ it.name }}</span>
+                  </li>
+                }
+              </ol>
+              <button type="button" class="link-btn mt-3" (click)="goToStep(0)">
+                <ion-icon name="create-outline"></ion-icon>{{ 'build.edit_sketch' | t }}
+              </button>
+            } @else {
+              <p class="hint-text mt-2 mb-4">{{ 'build.furniture_hint' | t }}</p>
+              <app-furniture-multi-upload [selected]="furnitureItems()" [maxItems]="maxFurniture" [autoComplete]="autoComplete()"
+                (itemsChanged)="onFurnitureItemsChanged($event)" />
+            }
+
+            <label class="switch-row mt-5">
+              <span class="switch-row__text">
+                <strong>{{ 'build.fill_room' | t }}</strong>
+                <span>{{ 'build.fill_room_desc' | t }}</span>
+              </span>
+              <input type="checkbox" class="switch" [checked]="autoComplete()" (change)="autoComplete.set($any($event.target).checked)" />
+            </label>
           </div>
         }
 
-        <!-- STEP 3: Interior Style -->
+        <!-- STEP 4: Interior Style -->
         @if (currentStep() === 3) {
           <div class="step-panel" [attr.data-dir]="stepDirection()">
             <div class="step-section-header">
@@ -323,64 +180,59 @@
               <span class="required-tag">{{ 'required' | t }}</span>
             </div>
             <p class="hint-text mt-2 mb-4">{{ 'build.style_hint' | t }}</p>
-            <app-style-selector [selectedStyleId]="selectedStyle()?.id ?? null"
-              (styleSelected)="onStyleSelected($event)" />
-            @if (!selectedStyle()) {
-              <p class="hint-text mt-3">{{ 'wizard.required_hint' | t }}</p>
-            }
+            <app-style-selector [selectedStyleId]="selectedStyle()?.id ?? null" (styleSelected)="onStyleSelected($event)" />
           </div>
         }
 
-        <!-- STEP 4: Color Palette -->
+        <!-- STEP 5: Palette + render controls -->
         @if (currentStep() === 4) {
           <div class="step-panel" [attr.data-dir]="stepDirection()">
             <div class="step-section-header">
               <h2 class="step-section-title">{{ 'palette.title' | t }}</h2>
               <span class="optional-tag">{{ 'optional' | t }}</span>
             </div>
-            <p class="hint-text mt-2 mb-5">{{ 'palette.hint' | t }}</p>
-            <div class="palette-grid">
-              <!-- Keep my colors -->
-              <button type="button" class="palette-card"
-                      [class.palette-card--selected]="selectedColorPalette() === 'keep'"
-                      (click)="selectedColorPalette.set(selectedColorPalette() === 'keep' ? null : 'keep')">
-                @if (selectedColorPalette() === 'keep') {
-                  <div class="palette-check"><ion-icon name="checkmark-outline" class="text-xs"></ion-icon></div>
-                }
-                <div class="palette-special-icon">🎨</div>
-                <span class="palette-name">{{ 'palette.keep' | t }}</span>
-              </button>
-              <!-- Surprise me -->
-              <button type="button" class="palette-card"
-                      [class.palette-card--selected]="selectedColorPalette() === 'surprise'"
-                      (click)="selectedColorPalette.set(selectedColorPalette() === 'surprise' ? null : 'surprise')">
-                @if (selectedColorPalette() === 'surprise') {
-                  <div class="palette-check"><ion-icon name="checkmark-outline" class="text-xs"></ion-icon></div>
-                }
-                <div class="palette-special-icon">✨</div>
-                <span class="palette-name">{{ 'palette.surprise' | t }}</span>
-              </button>
-              <!-- Color palettes -->
-              @for (palette of colorPalettes; track palette.id) {
-                <button type="button" class="palette-card"
-                        [class.palette-card--selected]="selectedColorPalette() === palette.id"
-                        (click)="selectedColorPalette.set(selectedColorPalette() === palette.id ? null : palette.id)">
-                  @if (selectedColorPalette() === palette.id) {
-                    <div class="palette-check"><ion-icon name="checkmark-outline" class="text-xs"></ion-icon></div>
+            <p class="hint-text mt-2 mb-4">{{ 'palette.hint' | t }}</p>
+            <app-palette-picker [value]="palette()" (valueChange)="onPaletteChange($event)" />
+
+            <div class="adv hs-tick">
+              <div class="adv__head">
+                <ion-icon name="options-outline"></ion-icon>
+                <span class="hs-lab">{{ 'build.render_controls' | t }}</span>
+              </div>
+
+              <div class="adv__row">
+                <span class="adv__label">{{ 'build.lighting' | t }}</span>
+                <div class="seg">
+                  @for (l of lightingOptions; track l.id) {
+                    <button type="button" class="seg__btn" [class.is-on]="lighting() === l.id" (click)="lighting.set(l.id)">
+                      <ion-icon [name]="l.icon"></ion-icon>{{ ('build.light_' + l.id) | t }}
+                    </button>
                   }
-                  <div class="palette-dots">
-                    @for (color of palette.colors; track color) {
-                      <div class="palette-dot" [style.background]="color"></div>
+                </div>
+              </div>
+
+              @if (pieceCount() > 0) {
+                <div class="adv__row">
+                  <span class="adv__label">{{ (usesSketch() ? 'build.placement' : 'build.piece_fidelity') | t }}</span>
+                  <div class="seg">
+                    @for (f of fidelityOptions; track f) {
+                      <button type="button" class="seg__btn" [class.is-on]="fidelity() === f" (click)="fidelity.set(f)">{{ ('build.fid_' + f) | t }}</button>
                     }
                   </div>
-                  <span class="palette-name">{{ palette.name }}</span>
-                </button>
+                  <p class="adv__desc">{{ ('build.fid_' + fidelity() + '_desc') | t }}</p>
+                </div>
               }
+
+              <label class="adv__row">
+                <span class="adv__label">{{ 'build.notes' | t }}</span>
+                <textarea class="wizard-textarea" rows="2" maxlength="500" [placeholder]="'build.notes_placeholder' | t"
+                          [ngModel]="notes()" (ngModelChange)="notes.set($event)"></textarea>
+              </label>
             </div>
           </div>
         }
 
-        <!-- STEP 5: Result -->
+        <!-- STEP 6: Result -->
         @if (isResultStep()) {
           <div class="step-panel" [attr.data-dir]="stepDirection()">
             @if (isGenerating()) {
@@ -388,24 +240,21 @@
             } @else if (generationResult()) {
               <div class="result-reveal">
                 <div class="flex items-center justify-between mb-3">
-                  <h2 class="text-sm font-semibold text-[#1A1A1A] dark:text-cream">{{ 'build.your_room' | t }}</h2>
-                  <button type="button" class="text-xs text-primary font-semibold" (click)="goToHistory()">{{ 'view_history' | t }}</button>
+                  <h2 class="step-section-title">{{ 'build.your_room' | t }}</h2>
+                  <button type="button" class="link-btn" (click)="goToHistory()">{{ 'view_history' | t }}</button>
                 </div>
-                <div class="result-gallery rounded-2xl shadow-xl overflow-hidden" #galleryRef
-                     (mousedown)="startSliderDrag($event, galleryRef)" (touchstart)="startSliderDrag($event, galleryRef)">
+                <div class="result-gallery" #galleryRef (pointerdown)="startSliderDrag($event, galleryRef)">
                   <img class="gallery-img" [src]="generationResult()!.imageUrl" alt="AI design" draggable="false" />
                   @if (roomPreviewUrl()) {
                     <img class="gallery-img" [src]="roomPreviewUrl()" alt="Before" draggable="false"
                          [style.clip-path]="'inset(0 ' + (100 - sliderPos()) + '% 0 0)'" />
-                  }
-                  <div class="gallery-divider" [style.left]="sliderPos() + '%'">
-                    <div class="gallery-handle">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="15 18 21 12 15 6"></polyline><polyline points="9 6 3 12 9 18"></polyline>
-                      </svg>
+                    <div class="gallery-divider" [style.left]="sliderPos() + '%'">
+                      <div class="gallery-handle">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="15 18 21 12 15 6"></polyline><polyline points="9 6 3 12 9 18"></polyline>
+                        </svg>
+                      </div>
                     </div>
-                  </div>
-                  @if (roomPreviewUrl()) {
                     <span class="gallery-label gallery-label-before">{{ 'before' | t }}</span>
                     <span class="gallery-label gallery-label-after">{{ 'after' | t }}</span>
                   }
@@ -417,8 +266,8 @@
               </div>
             } @else {
               <div class="result-placeholder">
-                <div class="placeholder-icon" style="background: rgba(232,93,93,0.1);">
-                  <ion-icon name="sparkles-outline" class="text-3xl" style="color: #E85D5D;"></ion-icon>
+                <div class="placeholder-icon placeholder-icon--error">
+                  <ion-icon name="alert-circle-outline" class="text-3xl"></ion-icon>
                 </div>
                 <h3 class="placeholder-title">{{ 'gen.failed_title' | t }}</h3>
                 <p class="placeholder-desc">{{ 'gen.failed_desc' | t }}</p>
@@ -426,11 +275,13 @@
             }
           </div>
         }
-
       </div>
 
       <!-- Navigation -->
       @if (!isResultStep()) {
+        @if (blockReason(); as reason) {
+          <p class="block-hint"><ion-icon name="information-circle-outline"></ion-icon>{{ reason | t }}</p>
+        }
         <div class="step-nav" [class.step-nav--first]="currentStep() === 0">
           @if (currentStep() > 0) {
             <button type="button" class="nav-back-btn" (click)="goBack()">
@@ -439,12 +290,8 @@
             </button>
           }
           @if (!isLastWizardStep()) {
-            <button type="button" class="nav-next-btn" [disabled]="steps[currentStep()].required && !canGoNext()" (click)="goNext()">
-              @if (steps[currentStep()].required) {
-                {{ 'wizard.continue' | t }}
-              } @else {
-                {{ canGoNext() ? ('wizard.continue' | t) : ('wizard.skip' | t) }}
-              }
+            <button type="button" class="nav-next-btn" [disabled]="!canGoNext()" (click)="goNext()">
+              {{ (steps[currentStep()].required || hasValue(currentStep()) ? 'wizard.continue' : 'wizard.skip') | t }}
               <ion-icon name="chevron-forward-outline"></ion-icon>
             </button>
           } @else {

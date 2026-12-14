@@ -1,4 +1,4 @@
-import { Component, computed, signal, ViewChild } from '@angular/core';
+import { Component, computed, effect, OnDestroy, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -18,7 +18,8 @@ import { AuthService } from '../services/auth.service';
 import { AuthModalService } from '../services/auth-modal.service';
 import { ToastService } from '../services/toast.service';
 import { GenerateResponse } from '../models/generation.model';
-import { WALL_STYLES, COLOR_PALETTES, ColorPalette, RoomStyle } from '../models/build-room.model';
+import { WALL_STYLES, RoomStyle, PaletteChoice, NO_PALETTE, buildPalettePrompt } from '../models/build-room.model';
+import { PalettePickerComponent } from '../components/palette-picker/palette-picker.component';
 import { PhotoPickerComponent } from '../components/photo-picker/photo-picker.component';
 import { StyleSelectorComponent } from '../components/style-selector/style-selector.component';
 import { ResultActionsComponent } from '../components/result-actions/result-actions.component';
@@ -34,16 +35,15 @@ export interface WizardStep { id: string; labelKey: string; required: boolean; }
   imports: [
     CommonModule, FormsModule, IonContent, IonIcon,
     PhotoPickerComponent, StyleSelectorComponent,
-    ResultActionsComponent, AiLoaderComponent, TranslatePipe,
+    ResultActionsComponent, AiLoaderComponent, TranslatePipe, PalettePickerComponent,
   ],
   templateUrl: './walls.page.html',
   styleUrls: ['./walls.page.scss'],
 })
-export class WallsPage {
+export class WallsPage implements OnDestroy {
   @ViewChild(IonContent, { static: false }) private content!: IonContent;
 
   readonly wallStyles = WALL_STYLES;
-  readonly palettes = COLOR_PALETTES;
 
   readonly steps: WizardStep[] = [
     { id: 'room',    labelKey: 'home.room_space',    required: true  },
@@ -58,7 +58,7 @@ export class WallsPage {
   roomFile          = signal<File | null>(null);
   selectedStyle     = signal<RoomStyle | null>(null);
   customStyle       = signal<string>('');
-  selectedPalette   = signal<ColorPalette | null>(null);
+  palette           = signal<PaletteChoice>(NO_PALETTE);
 
   isGenerating     = signal<boolean>(false);
   generationResult = signal<GenerateResponse | null>(null);
@@ -83,10 +83,8 @@ export class WallsPage {
     !this.isGenerating()
   );
 
-  roomPreviewUrl = computed(() => {
-    const file = this.roomFile();
-    return file ? URL.createObjectURL(file) : '';
-  });
+  /** Object URL for the room photo; revoked whenever the photo changes. */
+  roomPreviewUrl = signal<string>('');
 
   constructor(
     private generation: GenerationService,
@@ -96,6 +94,13 @@ export class WallsPage {
     private authModal: AuthModalService,
   ) {
     addIcons({ sparklesOutline, arrowBackOutline, flashOutline, constructOutline, chevronForwardOutline, chevronBackOutline, checkmarkOutline });
+    effect((onCleanup) => {
+      const file = this.roomFile();
+      if (!file) { this.roomPreviewUrl.set(''); return; }
+      const url = URL.createObjectURL(file);
+      this.roomPreviewUrl.set(url);
+      onCleanup(() => URL.revokeObjectURL(url));
+    });
   }
 
   goNext(): void {
@@ -124,6 +129,10 @@ export class WallsPage {
 
   onNewDesign(): void {
     this.generationResult.set(null);
+    this.roomFile.set(null);
+    this.selectedStyle.set(null);
+    this.customStyle.set('');
+    this.palette.set(NO_PALETTE);
     this.stepDirection.set('back');
     this.currentStep.set(0);
     this.content?.scrollToTop(300);
@@ -143,9 +152,7 @@ export class WallsPage {
 
   onStyleSelected(style: RoomStyle): void { this.selectedStyle.set(style); }
 
-  togglePalette(palette: ColorPalette): void {
-    this.selectedPalette.set(this.selectedPalette()?.id === palette.id ? null : palette);
-  }
+  ngOnDestroy(): void { this.roomPreviewUrl.set(''); }
 
   async onGenerate(): Promise<void> {
     const room = this.roomFile();
@@ -166,7 +173,7 @@ export class WallsPage {
         styleName: style?.name || 'Custom',
         stylePrompt: style?.prompt || '',
         customStyle: this.customStyle() || undefined,
-        palettePrompt: this.selectedPalette()?.prompt || undefined,
+        palettePrompt: buildPalettePrompt(this.palette()) || undefined,
         userId: this.auth.currentUser?._id || 'anonymous',
       }).subscribe({
         next: (res) => {

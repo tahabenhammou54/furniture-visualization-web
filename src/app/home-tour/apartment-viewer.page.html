@@ -107,7 +107,7 @@
                   @for (c of wallPaints; track c) {
                     <button type="button" class="sw" [class.on]="finish()?.wallColor === c" [style.background]="c" (click)="paint(c)" [attr.aria-label]="c"></button>
                   }
-                  <label class="sw sw--custom" title="Custom colour"><input type="color" [value]="finish()?.wallColor || '#f4f1ea'" (change)="paint($any($event.target).value)" /></label>
+                  <label class="sw sw--custom" title="Custom colour"><input type="color" [value]="finish()?.wallColor || '#f2f1ec'" (change)="paint($any($event.target).value)" /></label>
                 </div>
                 <div class="label">Floor</div>
                 <div class="floors">

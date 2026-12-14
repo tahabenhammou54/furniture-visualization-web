@@ -1,7 +1,7 @@
 <ion-content [fullscreen]="true" class="ion-no-padding">
 
   <!-- Header -->
-  <div class="sticky top-0 z-20 bg-cream/97 dark:bg-[#0F1A12]/97 backdrop-blur-2xl border-b border-black/[0.06] dark:border-white/[0.05]">
+  <div class="sticky top-0 z-20 bg-cream/97 dark:bg-[#0b1f33]/97 backdrop-blur-2xl border-b border-black/[0.06] dark:border-white/[0.05]">
     <div class="max-w-6xl mx-auto px-5 pt-4 pb-3 flex items-center gap-3">
       <button
         type="button"
@@ -11,8 +11,8 @@
         <ion-icon name="arrow-back-outline"></ion-icon>
       </button>
       <div class="flex-1 min-w-0 title-p">
-        <h1 class="text-[18px] font-semibold tracking-[-0.5px] text-[#1A1A1A] dark:text-cream leading-none">{{ 'result.title' | t }}</h1>
-        <p class="text-[11.5px] text-[#9A9A9A] dark:text-cream/35 mt-1">{{ 'result.subtitle' | t }}</p>
+        <h1 class="text-[18px] font-semibold tracking-[-0.5px] text-[#0b1f33] dark:text-cream leading-none">{{ 'result.title' | t }}</h1>
+        <p class="text-[11.5px] text-[#7d94a8] dark:text-cream/35 mt-1">{{ 'result.subtitle' | t }}</p>
       </div>
     </div>
   </div>
@@ -23,7 +23,7 @@
     </div>
   } @else if (error()) {
     <div class="flex flex-col items-center justify-center h-64 px-8 text-center">
-      <p class="text-sm text-[#8A8A8A]">{{ error() }}</p>
+      <p class="text-sm text-[#57697a]">{{ error() }}</p>
     </div>
   } @else if (item()) {
 
@@ -40,7 +40,7 @@
       </div>
 
       <!-- Details panel -->
-      <div class="bg-cream dark:bg-[#0F1A12] md:w-[380px] md:overflow-y-auto rounded-t-3xl md:rounded-none -mt-4 md:mt-0 z-10 relative px-5 pt-6 pb-24 md:pt-8 md:pb-8 flex flex-col gap-5">
+      <div class="bg-cream dark:bg-[#0b1f33] md:w-[380px] md:overflow-y-auto rounded-t-3xl md:rounded-none -mt-4 md:mt-0 z-10 relative px-5 pt-6 pb-24 md:pt-8 md:pb-8 flex flex-col gap-5">
 
         <!-- Handle (mobile only) -->
         <div class="w-10 h-1 rounded-full bg-cream-dark dark:bg-forest-light/40 mx-auto md:hidden"></div>
@@ -67,8 +67,8 @@
             <ion-icon name="calendar-outline" class="text-primary text-base"></ion-icon>
           </div>
           <div>
-            <p class="text-xs text-[#8A8A8A] dark:text-cream/50 font-semibold uppercase tracking-wider">{{ 'result.date' | t }}</p>
-            <p class="text-sm text-[#1A1A1A] dark:text-cream mt-0.5">{{ formatDate(item()!.created_at) }}</p>
+            <p class="text-xs text-[#57697a] dark:text-cream/50 font-semibold uppercase tracking-wider">{{ 'result.date' | t }}</p>
+            <p class="text-sm text-[#0b1f33] dark:text-cream mt-0.5">{{ formatDate(item()!.created_at) }}</p>
           </div>
         </div>
 
@@ -79,8 +79,8 @@
               <ion-icon name="chatbubble-outline" class="text-primary text-base"></ion-icon>
             </div>
             <div>
-              <p class="text-xs text-[#8A8A8A] dark:text-cream/50 font-semibold uppercase tracking-wider">{{ 'result.prompt' | t }}</p>
-              <p class="text-sm text-[#1A1A1A] dark:text-cream mt-0.5 leading-relaxed">{{ item()!.prompt }}</p>
+              <p class="text-xs text-[#57697a] dark:text-cream/50 font-semibold uppercase tracking-wider">{{ 'result.prompt' | t }}</p>
+              <p class="text-sm text-[#0b1f33] dark:text-cream mt-0.5 leading-relaxed">{{ item()!.prompt }}</p>
             </div>
           </div>
         }

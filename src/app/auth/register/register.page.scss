@@ -1,5 +1,5 @@
 :host {
   ion-content {
-    --background: #F5EFE0;
+    --background: var(--hs-grid), var(--hs-cloth);
   }
 }

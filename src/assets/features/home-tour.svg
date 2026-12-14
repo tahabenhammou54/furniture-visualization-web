@@ -1,42 +1,42 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f1e9"/><stop offset="1" stop-color="#e3ece4"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2f1ec"/><stop offset="1" stop-color="#e9e7e0"/></linearGradient>
     <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e9e5dc"/></linearGradient>
   </defs>
   <rect width="800" height="600" fill="url(#bg)"/>
   <!-- flat plan, left -->
-  <g transform="translate(70 150)" fill="none" stroke="#2f3a33" stroke-width="7" stroke-linejoin="round">
+  <g transform="translate(70 150)" fill="none" stroke="#0b1f33" stroke-width="7" stroke-linejoin="round">
     <rect x="0" y="0" width="230" height="300" fill="#fff"/>
     <path d="M0 140 H120 M150 140 H230 M120 140 V300"/>
     <path d="M150 140 v0" stroke-width="0"/>
   </g>
-  <g transform="translate(70 150)" font-family="Arial, sans-serif" font-size="15" fill="#5d665f">
+  <g transform="translate(70 150)" font-family="ui-monospace, Menlo, Consolas, monospace" letter-spacing="1.5" font-size="15" fill="#57697a">
     <text x="20" y="40">BEDROOM</text><text x="20" y="62" font-size="12">3.6 × 4.0 m</text>
     <text x="20" y="190">LIVING</text><text x="140" y="190">KITCHEN</text>
   </g>
-  <path d="M325 300 h60" stroke="#174d3c" stroke-width="8" stroke-linecap="round"/>
-  <path d="M375 285 l18 15 l-18 15" fill="none" stroke="#174d3c" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M325 300 h60" stroke="#e8480c" stroke-width="8" stroke-linecap="round"/>
+  <path d="M375 285 l18 15 l-18 15" fill="none" stroke="#e8480c" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
   <!-- isometric dollhouse, right -->
   <g transform="translate(560 300)">
-    <polygon points="0,-120 170,-30 0,60 -170,-30" fill="#d8b98f"/>
+    <polygon points="0,-120 170,-30 0,60 -170,-30" fill="#d6c09d"/>
     <polygon points="0,-120 0,-10 -40,10" fill="none"/>
-    <polygon points="-170,-30 0,-120 0,-200 -170,-110" fill="url(#wall)" stroke="#c9c3b6" stroke-width="2"/>
-    <polygon points="0,-120 170,-30 170,-110 0,-200" fill="#f7f5ef" stroke="#c9c3b6" stroke-width="2"/>
-    <polygon points="-170,-110 0,-200 0,-192 -170,-102" fill="#4b4944"/>
-    <polygon points="0,-200 170,-110 170,-102 0,-192" fill="#4b4944"/>
-    <polygon points="-60,-90 40,-38 40,-118 -60,-170" fill="#efece6" stroke="#c9c3b6" stroke-width="2"/>
-    <polygon points="-60,-170 40,-118 40,-112 -60,-164" fill="#4b4944"/>
-    <polygon points="70,-80 125,-51 125,-96 70,-125" fill="#cfe3ea" stroke="#3a3b3c" stroke-width="3"/>
+    <polygon points="-170,-30 0,-120 0,-200 -170,-110" fill="url(#wall)" stroke="#a9bccd" stroke-width="2"/>
+    <polygon points="0,-120 170,-30 170,-110 0,-200" fill="#f7f5ef" stroke="#a9bccd" stroke-width="2"/>
+    <polygon points="-170,-110 0,-200 0,-192 -170,-102" fill="#0b1f33"/>
+    <polygon points="0,-200 170,-110 170,-102 0,-192" fill="#0b1f33"/>
+    <polygon points="-60,-90 40,-38 40,-118 -60,-170" fill="#efece6" stroke="#a9bccd" stroke-width="2"/>
+    <polygon points="-60,-170 40,-118 40,-112 -60,-164" fill="#0b1f33"/>
+    <polygon points="70,-80 125,-51 125,-96 70,-125" fill="#dfe6ec" stroke="#0b1f33" stroke-width="3"/>
     <!-- bed -->
     <polygon points="-120,-40 -70,-66 -20,-40 -70,-14" fill="#ece7dc" stroke="#cbc4b4" stroke-width="2"/>
     <polygon points="-120,-40 -70,-14 -70,-4 -120,-30" fill="#d6cfbf"/>
     <!-- sofa -->
-    <polygon points="40,0 100,-31 120,-21 60,10" fill="#7d8a7a"/>
-    <polygon points="60,10 120,-21 120,-9 60,22" fill="#66725f"/>
+    <polygon points="40,0 100,-31 120,-21 60,10" fill="#1d3a57"/>
+    <polygon points="60,10 120,-21 120,-9 60,22" fill="#12293f"/>
     <!-- table -->
     <ellipse cx="-10" cy="10" rx="30" ry="15" fill="#a77b52"/>
     <circle cx="120" cy="-60" r="0"/>
     <!-- plant -->
-    <circle cx="140" cy="-25" r="14" fill="#4f7a4a"/>
+    <circle cx="140" cy="-25" r="14" fill="#5f7f5b"/>
   </g>
 </svg>

@@ -108,7 +108,7 @@ export class HomePage {
       highlights: ['studio.replace.h1', 'studio.replace.h2', 'studio.replace.h3'],
       tagKey: 'studio.tag.item',
       icon: 'swap-horizontal-outline',
-      gradientFrom: '#E8983A',
+      gradientFrom: '#e8480c',
       gradientTo: '#B8680A',
       image: 'assets/features/preview.gif',
       route: '/tabs/replace',

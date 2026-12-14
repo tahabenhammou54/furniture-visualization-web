@@ -1,38 +1,88 @@
+// Subscription: the pricing sheet, drafted like the landing page.
+
+.sub-close {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  font-family: var(--hs-mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--hs-ink-3);
+  transition: color 0.2s var(--hs-ease);
+  ion-icon { font-size: 18px; }
+  &:hover { color: var(--hs-ink-1); }
+}
+
+.sub-idx { color: var(--hs-flare-ink); font-weight: 600; margin-right: 6px; }
+
+.sub-hero { max-width: 760px; }
+.sub-title {
+  margin: 0 0 16px; color: var(--hs-ink-1);
+  font-size: clamp(42px, 7vw, 84px); font-weight: 700; line-height: 1; letter-spacing: -0.05em;
+}
+.sub-accent { color: var(--hs-flare); }
+.sub-lede { font-size: clamp(16px, 1.8vw, 19px); line-height: 1.55; color: var(--hs-ink-2); max-width: 56ch; margin: 0; }
+
+.sub-chip {
+  display: inline-flex; align-items: center; gap: 7px; padding: 7px 11px; border-radius: 2px;
+  font-family: var(--hs-mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--hs-flare-ink); background: color-mix(in srgb, var(--hs-flare) 7%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hs-flare) 45%, transparent);
+  ion-icon { font-size: 13px; }
+
+  &--navy { color: var(--hs-cloth); background: var(--hs-ink-1); box-shadow: none; }
+}
+
+// ── plan cards ──
 .plan-card {
-  @apply relative rounded-2xl px-3.5 py-4 border-2 transition-all duration-200;
-  @apply border-black/10 dark:border-white/10 bg-white/80 dark:bg-white/[0.04];
-  @apply backdrop-blur-sm;
+  position: relative; padding: 18px 16px 16px; border-radius: 2px;
+  background: var(--hs-panel); border: 1px solid var(--hs-line);
+  transition: transform 0.3s var(--hs-ease), box-shadow 0.3s var(--hs-ease), border-color 0.2s;
+
+  &:hover { transform: translateY(-3px); box-shadow: 0 14px 28px rgba(11, 31, 51, 0.1); }
 
   &--selected {
-    border-color: var(--plan-color, #F97316);
-    box-shadow:
-      0 6px 28px rgba(0, 0, 0, 0.10),
-      0 0 0 1px color-mix(in srgb, var(--plan-color, #F97316) 18%, transparent);
-    @apply dark:bg-white/[0.07];
-  }
-
-  &--popular {
-    // extra top space for the popular badge on desktop
-    @apply pt-8;
+    border-color: var(--hs-ink-1);
+    box-shadow: inset 0 0 0 1px var(--hs-ink-1), 0 14px 28px rgba(11, 31, 51, 0.12);
+    &::before, &::after { content: ''; position: absolute; width: 10px; height: 10px; border: 0 solid var(--hs-flare); pointer-events: none; }
+    &::before { top: -2px; left: -2px; border-top-width: 2px; border-left-width: 2px; }
+    &::after { bottom: -2px; right: -2px; border-bottom-width: 2px; border-right-width: 2px; }
   }
 }
 
-// Vertical card layout (used in redesigned grid)
-.plan-card-v {
-  @apply flex flex-col items-start;
-  min-height: 140px;
+.plan-card-v { display: flex; flex-direction: column; align-items: flex-start; min-height: 150px; }
+
+.plan-radio {
+  position: absolute; top: 12px; right: 12px; width: 18px; height: 18px; border-radius: 2px;
+  display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--hs-line-2);
+  transition: background-color 0.2s;
+  ion-icon { color: #fff; font-size: 12px; }
+  &--on { background: var(--hs-flare); box-shadow: none; }
+}
+
+.plan-icon {
+  width: 34px; height: 34px; border-radius: 2px; display: grid; place-items: center; margin-bottom: 14px;
+  ion-icon { color: #fff; font-size: 16px; }
+}
+
+.plan-name { font-family: var(--hs-mono); font-size: 10.5px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--hs-ink-3); margin-bottom: 6px; }
+.plan-price { font-size: 30px; font-weight: 600; line-height: 1; letter-spacing: -0.04em; }
+.plan-sub { font-size: 11.5px; color: var(--hs-ink-3); margin: 6px 0 0; line-height: 1.4; &--2 { margin-top: 2px; font-size: 11px; } }
+.plan-save {
+  display: inline-block; padding: 4px 7px; border-radius: 2px; color: #fff;
+  font-family: var(--hs-mono); font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase;
 }
 
 .plan-popular-badge {
-  @apply absolute -top-3.5 left-1/2 -translate-x-1/2;
-  @apply px-3.5 py-1 rounded-full text-[10px] font-extrabold text-white whitespace-nowrap;
-  background: linear-gradient(135deg, #F97316, #C2410C);
-  box-shadow: 0 3px 12px rgba(249, 115, 22, 0.45);
-  letter-spacing: 0.04em;
+  position: absolute; top: -11px; left: 16px;
+  padding: 4px 8px; border-radius: 2px; white-space: nowrap;
+  font-family: var(--hs-mono); font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase;
+  color: #fff; background: var(--hs-flare-ink);
+}
+
+// ── panels ──
+.sub-panel { padding: 22px 22px 20px; }
+.sub-tick { flex-shrink: 0; width: 12px; height: 1px; background: var(--hs-flare); }
+.sub-lock {
+  width: 36px; height: 36px; flex-shrink: 0; display: grid; place-items: center; border-radius: 2px;
+  color: var(--hs-flare-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hs-flare) 45%, transparent);
 }
 
 .paypal-container {
-  :deep(iframe) {
-    border-radius: 1rem !important;
-  }
+  :deep(iframe) { border-radius: 2px !important; }
 }

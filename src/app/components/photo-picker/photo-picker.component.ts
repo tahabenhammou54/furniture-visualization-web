@@ -35,6 +35,20 @@ export class PhotoPickerComponent {
   @Input() required = false;
   /** When true, the trigger always shows (no preview replaces it) */
   @Input() multiple = false;
+  /**
+   * The file the parent already holds. Lets the picker show its preview again
+   * after the wizard step is re-created (e.g. the user went back a step).
+   */
+  @Input() set file(f: File | null | undefined) {
+    if (this.multiple) return;
+    if (!f) { if (this.shownFile) { this.preview.set(null); this.shownFile = null; } return; }
+    if (f === this.shownFile) return;
+    this.shownFile = f;
+    const reader = new FileReader();
+    reader.onload = (e) => { if (this.shownFile === f) this.preview.set(e.target?.result as string); };
+    reader.readAsDataURL(f);
+  }
+  private shownFile: File | null = null;
 
   @Output() imageSelected = new EventEmitter<File>();
   @Output() imageRemoved = new EventEmitter<void>();
@@ -99,12 +113,14 @@ export class PhotoPickerComponent {
   removeImage(event: Event): void {
     event.stopPropagation();
     this.preview.set(null);
+    this.shownFile = null;
     this.imageRemoved.emit();
   }
 
   // ── Private ────────────────────────────────────────────────────────────────
 
   private processFile(file: File): void {
+    if (!this.multiple) this.shownFile = file;
     const reader = new FileReader();
     reader.onload = (e) => {
       const dataUrl = e.target?.result as string;

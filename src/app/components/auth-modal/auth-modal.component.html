@@ -8,17 +8,17 @@
 
     <!-- Sheet -->
     <div
-      class="relative w-full max-w-lg bg-white dark:bg-[#0F1A12] rounded-t-3xl animate-slide-up"
+      class="relative w-full max-w-lg bg-white dark:bg-[#0b1f33] rounded-t-3xl animate-slide-up"
       (click)="$event.stopPropagation()"
     >
       <!-- Handle -->
-      <div class="w-10 h-1 rounded-full bg-[#D0D0D0] dark:bg-white/20 mx-auto mt-4"></div>
+      <div class="w-10 h-1 rounded-full bg-[#cfccc2] dark:bg-white/20 mx-auto mt-4"></div>
         <button
           type="button"
           (click)="authModal.close()"
           class="w-8 h-8 rounded-full bg-cream-dark dark:bg-forest flex items-center justify-center absolute top-4 right-4 transition-colors hover:bg-cream/80 active:bg-cream/60"
         >
-          <ion-icon name="close-outline" class="text-[#8A8A8A] dark:text-cream/50 text-lg"></ion-icon>
+          <ion-icon name="close-outline" class="text-[#57697a] dark:text-cream/50 text-lg"></ion-icon>
         </button>
       <!-- Header -->
       <div class="flex items-center justify-between px-5 pt-4 pb-2">
@@ -28,8 +28,8 @@
           <a href="/" class="w-16 h-16 rounded-2xl bg-white flex items-center justify-center mx-auto mb-4 shadow-lg shadow-primary/30">
             <img src="assets/icon/icon.png" class="w-full h-full bg-cover rounded-lg" alt="HomeSketch AI logo">
           </a>
-          <h1 class="text-2xl font-bold text-[#1A1A1A] dark:text-cream tracking-tight">HomeSketch AI</h1>
-          <p class="text-[#8A8A8A] dark:text-cream/50 text-sm mt-1">{{ 'auth.signin_title' | t }}</p>
+          <h1 class="text-2xl font-bold text-[#0b1f33] dark:text-cream tracking-tight">HomeSketch AI</h1>
+          <p class="text-[#57697a] dark:text-cream/50 text-sm mt-1">{{ 'auth.signin_title' | t }}</p>
         </div>
         </div>
 
@@ -42,16 +42,16 @@
           (click)="switchTab('login')"
           class="flex-1 py-2 rounded-lg text-xs font-semibold transition-all"
           [class]="activeTab() === 'login'
-            ? 'bg-white dark:bg-forest-light/30 text-[#1A1A1A] dark:text-cream shadow-sm'
-            : 'text-[#8A8A8A] dark:text-cream/40'"
+            ? 'bg-white dark:bg-forest-light/30 text-[#0b1f33] dark:text-cream shadow-sm'
+            : 'text-[#57697a] dark:text-cream/40'"
         >{{ 'auth.signin' | t }}</button>
         <button
           type="button"
           (click)="switchTab('register')"
           class="flex-1 py-2 rounded-lg text-xs font-semibold transition-all"
           [class]="activeTab() === 'register'
-            ? 'bg-white dark:bg-forest-light/30 text-[#1A1A1A] dark:text-cream shadow-sm'
-            : 'text-[#8A8A8A] dark:text-cream/40'"
+            ? 'bg-white dark:bg-forest-light/30 text-[#0b1f33] dark:text-cream shadow-sm'
+            : 'text-[#57697a] dark:text-cream/40'"
         >{{ 'auth.signup' | t }}</button>
       </div>
 
@@ -62,13 +62,13 @@
           <form [formGroup]="loginForm" (ngSubmit)="onLogin()" class="flex flex-col gap-3">
             <div>
               <div class="relative">
-                <ion-icon name="mail-outline" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8A8A8A] dark:text-cream/40 text-base pointer-events-none"></ion-icon>
+                <ion-icon name="mail-outline" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#57697a] dark:text-cream/40 text-base pointer-events-none"></ion-icon>
                 <input
                   formControlName="email"
                   type="email"
                   [placeholder]="'auth.email' | t"
                   autocomplete="email"
-                  class="w-full bg-cream-dark dark:bg-forest rounded-xl pl-10 pr-4 py-3 text-sm text-[#1A1A1A] dark:text-cream placeholder-[#8A8A8A] dark:placeholder-cream/30 outline-none focus:ring-2 focus:ring-primary/30 transition-all"
+                  class="w-full bg-cream-dark dark:bg-forest rounded-xl pl-10 pr-4 py-3 text-sm text-[#0b1f33] dark:text-cream placeholder-[#57697a] dark:placeholder-cream/30 outline-none focus:ring-2 focus:ring-primary/30 transition-all"
                 />
               </div>
               @if (fieldError(loginForm, 'email')) {
@@ -78,15 +78,15 @@
 
             <div>
               <div class="relative">
-                <ion-icon name="lock-closed-outline" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8A8A8A] dark:text-cream/40 text-base pointer-events-none"></ion-icon>
+                <ion-icon name="lock-closed-outline" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#57697a] dark:text-cream/40 text-base pointer-events-none"></ion-icon>
                 <input
                   formControlName="password"
                   [type]="showPassword() ? 'text' : 'password'"
                   [placeholder]="'auth.password' | t"
                   autocomplete="current-password"
-                  class="w-full bg-cream-dark dark:bg-forest rounded-xl pl-10 pr-10 py-3 text-sm text-[#1A1A1A] dark:text-cream placeholder-[#8A8A8A] dark:placeholder-cream/30 outline-none focus:ring-2 focus:ring-primary/30 transition-all"
+                  class="w-full bg-cream-dark dark:bg-forest rounded-xl pl-10 pr-10 py-3 text-sm text-[#0b1f33] dark:text-cream placeholder-[#57697a] dark:placeholder-cream/30 outline-none focus:ring-2 focus:ring-primary/30 transition-all"
                 />
-                <button type="button" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#8A8A8A] dark:text-cream/40" (click)="showPassword.set(!showPassword())">
+                <button type="button" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#57697a] dark:text-cream/40" (click)="showPassword.set(!showPassword())">
                   <ion-icon [name]="showPassword() ? 'eye-off-outline' : 'eye-outline'" class="text-base"></ion-icon>
                 </button>
               </div>
@@ -118,13 +118,13 @@
           <form [formGroup]="registerForm" (ngSubmit)="onRegister()" class="flex flex-col gap-3">
             <div>
               <div class="relative">
-                <ion-icon name="person-outline" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8A8A8A] dark:text-cream/40 text-base pointer-events-none"></ion-icon>
+                <ion-icon name="person-outline" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#57697a] dark:text-cream/40 text-base pointer-events-none"></ion-icon>
                 <input
                   formControlName="name"
                   type="text"
                   [placeholder]="'auth.full_name' | t"
                   autocomplete="name"
-                  class="w-full bg-cream-dark dark:bg-forest rounded-xl pl-10 pr-4 py-3 text-sm text-[#1A1A1A] dark:text-cream placeholder-[#8A8A8A] dark:placeholder-cream/30 outline-none focus:ring-2 focus:ring-primary/30 transition-all"
+                  class="w-full bg-cream-dark dark:bg-forest rounded-xl pl-10 pr-4 py-3 text-sm text-[#0b1f33] dark:text-cream placeholder-[#57697a] dark:placeholder-cream/30 outline-none focus:ring-2 focus:ring-primary/30 transition-all"
                 />
               </div>
               @if (fieldError(registerForm, 'name')) {
@@ -134,13 +134,13 @@
 
             <div>
               <div class="relative">
-                <ion-icon name="mail-outline" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8A8A8A] dark:text-cream/40 text-base pointer-events-none"></ion-icon>
+                <ion-icon name="mail-outline" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#57697a] dark:text-cream/40 text-base pointer-events-none"></ion-icon>
                 <input
                   formControlName="email"
                   type="email"
                   [placeholder]="'auth.email' | t"
                   autocomplete="email"
-                  class="w-full bg-cream-dark dark:bg-forest rounded-xl pl-10 pr-4 py-3 text-sm text-[#1A1A1A] dark:text-cream placeholder-[#8A8A8A] dark:placeholder-cream/30 outline-none focus:ring-2 focus:ring-primary/30 transition-all"
+                  class="w-full bg-cream-dark dark:bg-forest rounded-xl pl-10 pr-4 py-3 text-sm text-[#0b1f33] dark:text-cream placeholder-[#57697a] dark:placeholder-cream/30 outline-none focus:ring-2 focus:ring-primary/30 transition-all"
                 />
               </div>
               @if (fieldError(registerForm, 'email')) {
@@ -150,15 +150,15 @@
 
             <div>
               <div class="relative">
-                <ion-icon name="lock-closed-outline" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8A8A8A] dark:text-cream/40 text-base pointer-events-none"></ion-icon>
+                <ion-icon name="lock-closed-outline" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#57697a] dark:text-cream/40 text-base pointer-events-none"></ion-icon>
                 <input
                   formControlName="password"
                   [type]="showPassword() ? 'text' : 'password'"
                   [placeholder]="'auth.password_hint' | t"
                   autocomplete="new-password"
-                  class="w-full bg-cream-dark dark:bg-forest rounded-xl pl-10 pr-10 py-3 text-sm text-[#1A1A1A] dark:text-cream placeholder-[#8A8A8A] dark:placeholder-cream/30 outline-none focus:ring-2 focus:ring-primary/30 transition-all"
+                  class="w-full bg-cream-dark dark:bg-forest rounded-xl pl-10 pr-10 py-3 text-sm text-[#0b1f33] dark:text-cream placeholder-[#57697a] dark:placeholder-cream/30 outline-none focus:ring-2 focus:ring-primary/30 transition-all"
                 />
-                <button type="button" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#8A8A8A] dark:text-cream/40" (click)="showPassword.set(!showPassword())">
+                <button type="button" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#57697a] dark:text-cream/40" (click)="showPassword.set(!showPassword())">
                   <ion-icon [name]="showPassword() ? 'eye-off-outline' : 'eye-outline'" class="text-base"></ion-icon>
                 </button>
               </div>
@@ -185,7 +185,7 @@
         <!-- Divider -->
         <div class="flex items-center gap-3 mt-4">
           <div class="h-px bg-cream-dark dark:bg-forest-light/20 flex-1"></div>
-          <span class="text-xs text-[#8A8A8A] dark:text-cream/30 font-medium">or</span>
+          <span class="text-xs text-[#57697a] dark:text-cream/30 font-medium">or</span>
           <div class="h-px bg-cream-dark dark:bg-forest-light/20 flex-1"></div>
         </div>
 
@@ -197,7 +197,7 @@
                  bg-white dark:bg-forest/40
                  border border-cream-dark dark:border-forest-light/40
                  rounded-xl py-3 text-sm font-semibold
-                 text-[#1A1A1A] dark:text-cream
+                 text-[#0b1f33] dark:text-cream
                  active:scale-[0.98] transition-all"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">

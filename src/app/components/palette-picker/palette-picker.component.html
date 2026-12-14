@@ -1,0 +1,143 @@
+<!-- Live preview: an elevation painted with the selected colours -->
+<div class="pp-preview">
+  <div class="pp-preview__art" aria-hidden="true">
+    @if (previewColors(); as col) {
+      @if (context === 'interior') {
+        <svg viewBox="0 0 240 132" preserveAspectRatio="xMidYMid slice">
+          <rect x="0" y="0" width="240" height="104" [attr.fill]="col[0]" />
+          <rect x="0" y="104" width="240" height="28" [attr.fill]="shade(col[3], 0.05)" />
+          <rect x="0" y="101" width="240" height="4" [attr.fill]="col[3]" />
+          <!-- framed art -->
+          <rect x="94" y="20" width="52" height="36" [attr.fill]="col[3]" />
+          <rect x="98" y="24" width="44" height="28" [attr.fill]="col[0]" />
+          <circle cx="112" cy="38" r="8" [attr.fill]="col[2]" />
+          <rect x="122" y="32" width="14" height="14" [attr.fill]="col[1]" />
+          <!-- sofa -->
+          <rect x="58" y="66" width="124" height="20" [attr.fill]="shade(col[1])" />
+          <rect x="52" y="74" width="136" height="22" [attr.fill]="col[1]" />
+          <rect x="52" y="70" width="12" height="26" [attr.fill]="shade(col[1], 0.1)" />
+          <rect x="176" y="70" width="12" height="26" [attr.fill]="shade(col[1], 0.1)" />
+          <rect x="70" y="62" width="22" height="16" [attr.fill]="col[2]" transform="rotate(-6 81 70)" />
+          <rect x="150" y="62" width="22" height="16" [attr.fill]="col[0]" stroke-width="1" [attr.stroke]="shade(col[0], 0.15)" transform="rotate(5 161 70)" />
+          <rect x="60" y="96" width="4" height="6" [attr.fill]="col[3]" />
+          <rect x="176" y="96" width="4" height="6" [attr.fill]="col[3]" />
+          <!-- lamp + plant pot -->
+          <rect x="208" y="40" width="2" height="62" [attr.fill]="col[3]" />
+          <path d="M198 40 L220 40 L215 26 L203 26 Z" [attr.fill]="col[2]" />
+          <rect x="22" y="84" width="16" height="18" [attr.fill]="col[2]" />
+          <ellipse cx="30" cy="72" rx="12" ry="14" fill="#5f7a55" opacity="0.85" />
+        </svg>
+      } @else {
+        <svg viewBox="0 0 240 132" preserveAspectRatio="xMidYMid slice">
+          <rect x="0" y="0" width="240" height="132" fill="#dfe6ea" />
+          <rect x="0" y="112" width="240" height="20" fill="#8fa784" />
+          <path d="M40 54 L120 16 L200 54 Z" [attr.fill]="col[1]" />
+          <rect x="50" y="54" width="140" height="58" [attr.fill]="col[0]" />
+          <rect x="50" y="54" width="140" height="4" [attr.fill]="shade(col[0])" />
+          <rect x="108" y="74" width="24" height="38" [attr.fill]="col[2]" />
+          <rect x="64" y="68" width="28" height="22" [attr.fill]="col[3]" />
+          <rect x="67" y="71" width="22" height="16" fill="#cfe1ea" />
+          <rect x="148" y="68" width="28" height="22" [attr.fill]="col[3]" />
+          <rect x="151" y="71" width="22" height="16" fill="#cfe1ea" />
+          <rect x="96" y="100" width="10" height="12" [attr.fill]="col[2]" />
+          <rect x="134" y="100" width="10" height="12" [attr.fill]="col[2]" />
+        </svg>
+      }
+    } @else {
+      <div class="pp-preview__empty">
+        @switch (choice().kind) {
+          @case ('keep') { <ion-icon name="color-fill-outline"></ion-icon> }
+          @case ('surprise') { <ion-icon name="shuffle-outline"></ion-icon> }
+          @default { <ion-icon name="eyedrop-outline"></ion-icon> }
+        }
+      </div>
+    }
+  </div>
+  <div class="pp-preview__meta">
+    <span class="hs-lab">{{ 'palette.preview' | t }}</span>
+    <strong class="pp-preview__name">
+      @switch (choice().kind) {
+        @case ('preset') { {{ previewName() }} }
+        @case ('custom') { {{ 'palette.custom' | t }} }
+        @case ('keep') { {{ 'palette.keep' | t }} }
+        @case ('surprise') { {{ 'palette.surprise' | t }} }
+        @default { {{ 'palette.none' | t }} }
+      }
+    </strong>
+    @if (previewColors(); as col) {
+      <ol class="pp-legend">
+        @for (role of roles; track role; let i = $index) {
+          <li><i [style.background]="col[i]"></i><span>{{ roleKey(role) | t }}</span><code>{{ col[i] }}</code></li>
+        }
+      </ol>
+    } @else {
+      <p class="pp-preview__hint">{{ (choice().kind === 'keep' ? 'palette.keep_desc' : choice().kind === 'surprise' ? 'palette.surprise_desc' : 'palette.none_desc') | t }}</p>
+    }
+  </div>
+</div>
+
+<!-- Special options -->
+<div class="pp-specials">
+  <button type="button" class="pp-special" [class.is-on]="choice().kind === 'keep'" (click)="pickSpecial('keep')">
+    <ion-icon name="color-fill-outline"></ion-icon>
+    <span>{{ 'palette.keep' | t }}</span>
+  </button>
+  <button type="button" class="pp-special" [class.is-on]="choice().kind === 'surprise'" (click)="pickSpecial('surprise')">
+    <ion-icon name="shuffle-outline"></ion-icon>
+    <span>{{ 'palette.surprise' | t }}</span>
+  </button>
+  <button type="button" class="pp-special" [class.is-on]="choice().kind === 'custom'" (click)="openCustom()">
+    <ion-icon name="eyedrop-outline"></ion-icon>
+    <span>{{ 'palette.custom' | t }}</span>
+  </button>
+</div>
+
+<!-- Custom builder -->
+@if (choice().kind === 'custom') {
+  <div class="pp-custom hs-tick">
+    @for (role of roles; track role; let i = $index) {
+      <label class="pp-custom__row">
+        <span class="pp-custom__chip" [style.background]="customColors()[i]">
+          <input type="color" [value]="customColors()[i]" (input)="setCustomColor(i, $any($event.target).value)" [attr.aria-label]="roleKey(role) | t" />
+        </span>
+        <span class="pp-custom__role">{{ roleKey(role) | t }}</span>
+        <input class="pp-custom__hex" type="text" maxlength="7" spellcheck="false"
+               [value]="customColors()[i]" (change)="setCustomColor(i, $any($event.target).value)" />
+      </label>
+    }
+    <button type="button" class="pp-custom__reset" (click)="resetCustom()">
+      <ion-icon name="refresh-outline"></ion-icon> {{ 'palette.reset' | t }}
+    </button>
+  </div>
+}
+
+<!-- Family filter -->
+<div class="hs-filters mt-4">
+  @for (f of families; track f.id) {
+    <button type="button" class="hs-filter" [class.is-on]="family() === f.id" (click)="family.set(f.id)">
+      {{ ('palette.family_' + f.id) | t }} <span class="hs-filter__n">{{ countFor(f.id) }}</span>
+    </button>
+  }
+</div>
+
+<!-- Palettes as paint-chip strips -->
+<div class="pp-grid">
+  @for (p of filtered(); track p.id) {
+    <button type="button" class="pp-card" [class.is-on]="isPreset(p.id)" (click)="pickPreset(p)" [attr.aria-pressed]="isPreset(p.id)">
+      <span class="pp-strip">
+        @for (col of p.colors; track col.hex; let i = $index) {
+          <span class="pp-band" [class]="'pp-band pp-band--' + i" [style.background]="col.hex" [title]="col.name + ' ' + col.hex"></span>
+        }
+      </span>
+      <span class="pp-card__body">
+        <span class="pp-card__name">{{ p.name }}</span>
+        <span class="pp-card__hex">
+          @for (col of p.colors; track col.hex) { <code>{{ col.hex.slice(1) }}</code> }
+        </span>
+      </span>
+      @if (isPreset(p.id)) {
+        <span class="pp-card__check"><ion-icon name="checkmark"></ion-icon></span>
+      }
+    </button>
+  }
+</div>

@@ -9,7 +9,7 @@ import { AuthService } from '../../services/auth.service';
   imports: [IonContent, IonSpinner],
   template: `
     <ion-content [fullscreen]="true" class="ion-no-padding">
-      <div class="min-h-screen flex flex-col items-center justify-center bg-cream dark:bg-[#0F1A12] gap-4">
+      <div class="min-h-screen flex flex-col items-center justify-center bg-cream dark:bg-[#0b1f33] gap-4">
         @if (canClose()) {
           <p class="text-sm text-[#8A8A8A] dark:text-cream/50">Login successful — you can close this tab.</p>
         } @else {

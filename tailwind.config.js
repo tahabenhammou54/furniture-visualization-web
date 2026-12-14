@@ -7,26 +7,38 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Primary — warm amber/orange (buttons, CTAs, active states)
-        primary:       '#E8983A',
-        'primary-shade': '#D4872C',
-        'primary-tint':  '#F0A84E',
+        // Drafting-sheet palette, shared with the landing page.
+        // Legacy token names are kept so every template restyles from here.
+        primary:         '#e8480c',   // signal orange
+        'primary-shade': '#b83605',
+        'primary-tint':  '#ff6a2b',
 
-        // Forest — dark green (tab bar, dark sections)
-        forest:        '#1B3220',
-        'forest-light':  '#2A4A30',
+        forest:          '#0b1f33',   // navy ink (dark surfaces)
+        'forest-light':  '#12293f',
 
-        // Cream — warm off-white (page backgrounds)
-        cream:         '#F5EFE0',
-        'cream-dark':    '#EDE4D0',
+        cream:           '#f2f1ec',   // chalk ground
+        'cream-dark':    '#e9e7e0',
 
-        // Sage — light green accent
-        sage:          '#C8DDB8',
-        'sage-dark':     '#A8C490',
+        sage:            '#dfe6ec',   // paper blue
+        'sage-dark':     '#a9bccd',
+
+        navy:  { DEFAULT: '#0b1f33', 2: '#12293f' },
+        ink:   { 1: '#0b1f33', 2: '#3d5266', 3: '#57697a' },
+        panel: '#fbfaf7',
+
+        // accents used for step / status chips, mapped onto navy and orange
+        violet: { 50: '#eef2f6', 100: '#dfe6ec', 200: '#c9d4de', 300: '#a9bccd', 400: '#7d94a8', 500: '#3d5266', 600: '#12293f', 700: '#0b1f33', 800: '#0b1f33', 900: '#071624' },
+        purple: { 50: '#eef2f6', 100: '#dfe6ec', 200: '#c9d4de', 300: '#a9bccd', 400: '#7d94a8', 500: '#3d5266', 600: '#12293f', 700: '#0b1f33', 800: '#0b1f33', 900: '#071624' },
+        amber:  { 50: '#fdf1ea', 100: '#fbe0d2', 200: '#f6c3a8', 300: '#f79a6c', 400: '#ff6a2b', 500: '#e8480c', 600: '#b83605', 700: '#922a04', 800: '#6e2003', 900: '#4a1602' },
       },
       fontFamily: {
-        sans:    ['"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-        display: ['"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        sans:    ['-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'Helvetica', 'Arial', 'sans-serif'],
+        display: ['-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'Helvetica', 'Arial', 'sans-serif'],
+        mono:    ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', '"Liberation Mono"', 'monospace'],
+      },
+      // squarer corners everywhere: drafting panels, not bubbles
+      borderRadius: {
+        sm: '2px', DEFAULT: '2px', md: '3px', lg: '4px', xl: '4px', '2xl': '6px', '3xl': '8px',
       },
       animation: {
         'fade-in':       'fadeIn 0.3s ease-out both',

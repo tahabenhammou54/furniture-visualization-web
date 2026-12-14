@@ -1,0 +1,282 @@
+<div class="sk" tabindex="0" aria-label="Sketch layout editor">
+
+  <!-- ── Toolbar ─────────────────────────────────────────────── -->
+  <div class="sk-bar" role="toolbar">
+    <div class="sk-group">
+      <button type="button" class="sk-tool" (click)="openBgPicker()">
+        <ion-icon name="image-outline"></ion-icon><span>{{ (bg() ? 'sketch.change_room' : 'sketch.room_photo') | t }}</span>
+      </button>
+      <button type="button" class="sk-tool" [class.is-on]="drawer() === 'rooms'" (click)="drawer.set(drawer() === 'rooms' ? null : 'rooms')">
+        <ion-icon name="images-outline"></ion-icon><span>{{ 'sketch.preset_rooms' | t }}</span>
+      </button>
+    </div>
+    <div class="sk-group">
+      <button type="button" class="sk-tool sk-tool--accent" (click)="openItemPicker()">
+        <ion-icon name="cloud-upload-outline"></ion-icon><span>{{ 'sketch.upload_piece' | t }}</span>
+      </button>
+      <button type="button" class="sk-tool" [class.is-on]="drawer() === 'catalogue'" (click)="drawer.set(drawer() === 'catalogue' ? null : 'catalogue')">
+        <ion-icon name="layers-outline"></ion-icon><span>{{ 'sketch.catalogue' | t }}</span>
+      </button>
+    </div>
+    <div class="sk-group sk-group--end">
+      <button type="button" class="sk-icon" [disabled]="!canUndo()" (click)="undo()" [title]="('sketch.undo' | t) + ' (Ctrl+Z)'">
+        <ion-icon name="arrow-undo-outline"></ion-icon>
+      </button>
+      <button type="button" class="sk-icon" [disabled]="!canRedo()" (click)="redo()" [title]="('sketch.redo' | t) + ' (Ctrl+Y)'">
+        <ion-icon name="arrow-redo-outline"></ion-icon>
+      </button>
+      <span class="sk-sep"></span>
+      <button type="button" class="sk-icon" [class.is-on]="snapOn()" (click)="snapOn.set(!snapOn())" [title]="'sketch.snap' | t" [attr.aria-pressed]="snapOn()">
+        <ion-icon name="magnet-outline"></ion-icon>
+      </button>
+      <button type="button" class="sk-icon" [class.is-on]="gridOn()" (click)="gridOn.set(!gridOn())" [title]="'sketch.grid' | t" [attr.aria-pressed]="gridOn()">
+        <ion-icon name="grid-outline"></ion-icon>
+      </button>
+      <span class="sk-sep"></span>
+      <button type="button" class="sk-icon" (click)="zoomBy(-0.25)" [title]="'sketch.zoom_out' | t"><ion-icon name="remove-outline"></ion-icon></button>
+      <button type="button" class="sk-zoom" (click)="zoomFit()" [title]="'sketch.fit' | t">{{ zoom() * 100 | number:'1.0-0' }}%</button>
+      <button type="button" class="sk-icon" (click)="zoomBy(0.25)" [title]="'sketch.zoom_in' | t"><ion-icon name="add-outline"></ion-icon></button>
+    </div>
+  </div>
+
+  <!-- ── Drawers ─────────────────────────────────────────────── -->
+  @if (drawer() === 'rooms') {
+    <div class="sk-drawer">
+      <div class="sk-drawer__head">
+        <span class="hs-lab">{{ 'sketch.pick_room' | t }}</span>
+        <button type="button" class="sk-icon" (click)="drawer.set(null)"><ion-icon name="close-outline"></ion-icon></button>
+      </div>
+      <app-room-gallery (roomSelected)="onPresetRoom($event)" />
+    </div>
+  }
+  @if (drawer() === 'catalogue') {
+    <div class="sk-drawer">
+      <div class="sk-drawer__head">
+        <span class="hs-lab">{{ 'sketch.pick_piece' | t }}</span>
+        <button type="button" class="sk-icon" (click)="drawer.set(null)"><ion-icon name="close-outline"></ion-icon></button>
+      </div>
+      <div class="hs-filters">
+        @for (f of catalogueFilters; track f) {
+          <button type="button" class="hs-filter" [class.is-on]="catalogueFilter() === f" (click)="catalogueFilter.set(f)">{{ ('furn.cat_' + f) | t }}</button>
+        }
+      </div>
+      <div class="hs-tiles hs-tiles--wide mt-3 sk-drawer__grid">
+        @for (p of filteredCatalogue(); track p.id) {
+          <button type="button" class="hs-tile hs-tile--square" [disabled]="loadingCatalogueId() !== null" (click)="addFromCatalogue(p)">
+            <img class="hs-tile__img" [src]="p.thumbnailUrl" [alt]="p.name" loading="lazy" />
+            @if (loadingCatalogueId() === p.id) { <span class="sk-tile-busy"><span class="sk-spin"></span></span> }
+            <span class="hs-tile__cap"><span>{{ p.name }}</span><ion-icon name="add-outline"></ion-icon></span>
+          </button>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- ── Workspace ───────────────────────────────────────────── -->
+  <div class="sk-work">
+    <div class="sk-stage">
+      <div class="sk-viewport" #viewport>
+        <div class="sk-canvas" #canvas
+             [class.sk-canvas--busy]="activeGesture() !== null"
+             [style.width.px]="canvasWidth()"
+             [style.aspect-ratio]="aspect()"
+             (pointerdown)="select(null)">
+
+          @if (bg(); as b) {
+            <img class="sk-bg" [src]="b.url" alt="" draggable="false" />
+          } @else {
+            <div class="sk-empty">
+              <span class="hs-idx">{{ 'sketch.step1' | t }}</span>
+              <p>{{ 'sketch.empty_title' | t }}</p>
+              <div class="sk-empty__actions">
+                <button type="button" class="hs-btn" (pointerdown)="$event.stopPropagation()" (click)="openBgPicker()">
+                  <ion-icon name="cloud-upload-outline"></ion-icon>{{ 'sketch.room_photo' | t }}
+                </button>
+                <button type="button" class="hs-btn hs-btn--ghost" (pointerdown)="$event.stopPropagation()" (click)="drawer.set('rooms')">
+                  <ion-icon name="images-outline"></ion-icon>{{ 'sketch.preset_rooms' | t }}
+                </button>
+              </div>
+            </div>
+          }
+          @if (pickerBusy()) { <div class="sk-loading"><span class="sk-spin"></span></div> }
+
+          @if (gridOn()) { <div class="sk-grid" aria-hidden="true"></div> }
+
+          @for (it of items(); track it.id; let i = $index) {
+            <div class="sk-item"
+                 [class.is-sel]="selectedId() === it.id"
+                 [class.is-locked]="it.locked"
+                 [class.is-moving]="selectedId() === it.id && activeGesture() === 'move'"
+                 [style.left.%]="it.x" [style.top.%]="it.y" [style.width.%]="it.w" [style.height.%]="it.h"
+                 [style.transform]="'rotate(' + it.rotation + 'deg)'"
+                 [style.z-index]="i + 1"
+                 (pointerdown)="begin($event, it, 'move')">
+              <div class="sk-item__pic" [style.transform]="innerTransform(it)" [style.opacity]="it.opacity">
+                <img [src]="assetUrl(it.assetId)" [ngStyle]="imgStyle(it)" alt="" draggable="false" />
+              </div>
+              <span class="sk-num">{{ i + 1 }}</span>
+              @if (busy() === it.id) { <span class="sk-item__busy"><span class="sk-spin"></span></span> }
+
+              @if (selectedId() === it.id && !it.locked) {
+                @if (!cropMode()) {
+                  <span class="sk-h sk-h--nw" (pointerdown)="begin($event, it, 'scale')"></span>
+                  <span class="sk-h sk-h--ne" (pointerdown)="begin($event, it, 'scale')"></span>
+                  <span class="sk-h sk-h--sw" (pointerdown)="begin($event, it, 'scale')"></span>
+                  <span class="sk-h sk-h--se" (pointerdown)="begin($event, it, 'scale')"></span>
+                  <span class="sk-rot" (pointerdown)="begin($event, it, 'rotate')" [title]="'sketch.rotate' | t"><ion-icon name="refresh-outline"></ion-icon></span>
+                } @else {
+                  <span class="sk-c sk-c--t" (pointerdown)="begin($event, it, 'crop-t')"></span>
+                  <span class="sk-c sk-c--b" (pointerdown)="begin($event, it, 'crop-b')"></span>
+                  <span class="sk-c sk-c--l" (pointerdown)="begin($event, it, 'crop-l')"></span>
+                  <span class="sk-c sk-c--r" (pointerdown)="begin($event, it, 'crop-r')"></span>
+                }
+              }
+            </div>
+          }
+
+          @for (g of guides(); track $index) {
+            <div class="sk-guide" [class.sk-guide--v]="g.axis === 'x'" [class.sk-guide--h]="g.axis === 'y'"
+                 [style.left.%]="g.axis === 'x' ? g.at : null" [style.top.%]="g.axis === 'y' ? g.at : null"></div>
+          }
+        </div>
+      </div>
+      <p class="sk-keys">
+        <span>{{ 'sketch.keys_move' | t }}</span>
+        <span><kbd>Shift</kbd> {{ 'sketch.keys_rotate' | t }}</span>
+        <span><kbd>Alt</kbd> {{ 'sketch.keys_nosnap' | t }}</span>
+        <span><kbd>Ctrl</kbd>+<kbd>D</kbd> {{ 'sketch.duplicate' | t }}</span>
+        <span><kbd>Del</kbd> {{ 'sketch.delete' | t }}</span>
+      </p>
+    </div>
+
+    <!-- ── Side panel ─────────────────────────────────────────── -->
+    <aside class="sk-side">
+      @if (selected(); as it) {
+        <section class="sk-panel hs-tick">
+          <header class="sk-panel__head">
+            <span class="hs-idx">{{ 'sketch.piece' | t }} {{ (selectedIndex() + 1).toString().padStart(2, '0') }}</span>
+            <button type="button" class="sk-icon" (click)="select(null)" [title]="'sketch.deselect' | t"><ion-icon name="close-outline"></ion-icon></button>
+          </header>
+
+          <label class="sk-field">
+            <span class="hs-lab">{{ 'sketch.what_is_it' | t }}</span>
+            <input type="text" class="sk-input" [value]="it.name" maxlength="60"
+                   [placeholder]="'sketch.name_placeholder' | t" (change)="rename($any($event.target).value)" />
+          </label>
+
+          <div class="sk-actions">
+            <button type="button" class="sk-act" [disabled]="isCutout(it.assetId) || busy() !== null" (click)="removeBackground()">
+              <ion-icon name="color-wand-outline"></ion-icon><span>{{ (isCutout(it.assetId) ? 'sketch.bg_removed' : 'sketch.remove_bg') | t }}</span>
+            </button>
+            <button type="button" class="sk-act" [class.is-on]="cropMode()" [disabled]="it.locked" (click)="cropMode.set(!cropMode())">
+              <ion-icon name="crop-outline"></ion-icon><span>{{ 'sketch.crop' | t }}</span>
+            </button>
+            <button type="button" class="sk-act" [disabled]="it.locked" (click)="flip()">
+              <ion-icon name="swap-horizontal-outline"></ion-icon><span>{{ 'sketch.flip' | t }}</span>
+            </button>
+            <button type="button" class="sk-act" [disabled]="items().length >= maxItems" (click)="duplicate()">
+              <ion-icon name="copy-outline"></ion-icon><span>{{ 'sketch.duplicate' | t }}</span>
+            </button>
+            <button type="button" class="sk-act" [class.is-on]="it.locked" (click)="toggleLock()">
+              <ion-icon [name]="it.locked ? 'lock-closed-outline' : 'lock-open-outline'"></ion-icon><span>{{ (it.locked ? 'sketch.locked' : 'sketch.lock') | t }}</span>
+            </button>
+            <button type="button" class="sk-act sk-act--danger" (click)="remove()">
+              <ion-icon name="trash-outline"></ion-icon><span>{{ 'sketch.delete' | t }}</span>
+            </button>
+          </div>
+
+          <div class="sk-sliders" [class.is-disabled]="it.locked">
+            <label class="sk-slider">
+              <span class="hs-lab">{{ 'sketch.size' | t }}</span>
+              <input type="range" min="4" max="100" step="0.5" [value]="it.w" [disabled]="it.locked"
+                     (input)="sliderInput('size', $any($event.target).value)" (change)="sliderDone()" />
+              <span class="hs-num">{{ it.w | number:'1.0-0' }}%</span>
+            </label>
+            <label class="sk-slider">
+              <span class="hs-lab">{{ 'sketch.rotate' | t }}</span>
+              <input type="range" min="-180" max="180" step="1" [value]="it.rotation" [disabled]="it.locked"
+                     (input)="sliderInput('rotation', $any($event.target).value)" (change)="sliderDone()" />
+              <span class="hs-num">{{ it.rotation | number:'1.0-0' }}°</span>
+            </label>
+            <label class="sk-slider">
+              <span class="hs-lab">{{ 'sketch.turn' | t }}</span>
+              <input type="range" min="-75" max="75" step="1" [value]="it.rotY" [disabled]="it.locked"
+                     (input)="sliderInput('rotY', $any($event.target).value)" (change)="sliderDone()" />
+              <span class="hs-num">{{ it.rotY | number:'1.0-0' }}°</span>
+            </label>
+            <label class="sk-slider">
+              <span class="hs-lab">{{ 'sketch.opacity' | t }}</span>
+              <input type="range" min="0.2" max="1" step="0.05" [value]="it.opacity" [disabled]="it.locked"
+                     (input)="sliderInput('opacity', $any($event.target).value)" (change)="sliderDone()" />
+              <span class="hs-num">{{ it.opacity * 100 | number:'1.0-0' }}%</span>
+            </label>
+          </div>
+
+          <div class="sk-arrange">
+            <span class="hs-lab">{{ 'sketch.arrange' | t }}</span>
+            <div class="sk-arrange__btns">
+              <button type="button" class="sk-chip" (click)="arrange('back')">{{ 'sketch.to_back' | t }}</button>
+              <button type="button" class="sk-chip" (click)="arrange(-1)" [title]="('sketch.backward' | t) + ' ['"><ion-icon name="chevron-down-outline"></ion-icon></button>
+              <button type="button" class="sk-chip" (click)="arrange(1)" [title]="('sketch.forward' | t) + ' ]'"><ion-icon name="chevron-up-outline"></ion-icon></button>
+              <button type="button" class="sk-chip" (click)="arrange('front')">{{ 'sketch.to_front' | t }}</button>
+            </div>
+          </div>
+
+          <button type="button" class="sk-reset" [disabled]="it.locked" (click)="resetTransform()">
+            <ion-icon name="refresh-outline"></ion-icon>{{ 'sketch.reset' | t }}
+          </button>
+        </section>
+      }
+
+      <section class="sk-panel">
+        <header class="sk-panel__head">
+          <span class="hs-lab">{{ 'sketch.layers' | t }} · {{ items().length }}/{{ maxItems }}</span>
+        </header>
+        @if (items().length === 0) {
+          <p class="sk-muted">{{ (bg() ? 'sketch.no_pieces' : 'sketch.no_room') | t }}</p>
+        } @else {
+          <ol class="sk-layers">
+            @for (it of items().slice().reverse(); track it.id) {
+              <li>
+                <button type="button" class="sk-layer" [class.is-sel]="selectedId() === it.id" (click)="select(it.id)">
+                  <span class="sk-layer__thumb"><img [src]="assetUrl(it.assetId)" alt="" /></span>
+                  <span class="sk-layer__no">{{ items().indexOf(it) + 1 }}</span>
+                  <span class="sk-layer__name">{{ it.name || ('sketch.unnamed' | t) }}</span>
+                  @if (it.locked) { <ion-icon name="lock-closed-outline"></ion-icon> }
+                  @if (isCutout(it.assetId)) { <ion-icon name="color-wand-outline" class="sk-layer__cut"></ion-icon> }
+                </button>
+              </li>
+            }
+          </ol>
+        }
+      </section>
+
+      @if (assets().length > 0 && (assetUse().size < assets().length)) {
+        <section class="sk-panel">
+          <header class="sk-panel__head"><span class="hs-lab">{{ 'sketch.unplaced' | t }}</span></header>
+          <div class="sk-tray">
+            @for (a of assets(); track a.id) {
+              @if (!assetUse().get(a.id)) {
+                <div class="sk-tray__item">
+                  <button type="button" class="sk-tray__add" (click)="place(a)" [title]="'sketch.place' | t">
+                    <img [src]="a.url" alt="" />
+                    <ion-icon name="add-outline"></ion-icon>
+                  </button>
+                  <button type="button" class="sk-tray__del" (click)="removeAsset(a.id)" [title]="'sketch.delete' | t">
+                    <ion-icon name="close-outline"></ion-icon>
+                  </button>
+                </div>
+              }
+            }
+          </div>
+        </section>
+      }
+    </aside>
+  </div>
+
+  <!-- Hidden pickers, opened from the toolbar -->
+  <div class="sk-pickers">
+    <app-photo-picker #bgPicker [multiple]="true" (imageSelected)="onBgFile($event)" />
+    <app-photo-picker #itemPicker [multiple]="true" (imageSelected)="onItemFile($event)" />
+  </div>
+</div>

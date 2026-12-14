@@ -1,0 +1,150 @@
+// Drafting-sheet skin for the step-by-step tool pages (Replace, Walls, Flooring, Cleanup,
+// Style transfer, Exterior, Build room). Imported at the END of each page stylesheet so it
+// overrides the older per-page rules at equal specificity. Colours come from the --hs-* tokens,
+// which flip for dark mode, so no :host-context branches are needed here.
+
+// ── header ──
+.back-btn {
+  width: 36px; height: 36px; border-radius: 2px; background: var(--hs-panel); box-shadow: inset 0 0 0 1px var(--hs-line-2);
+  transition: background-color 0.2s var(--hs-ease);
+  ion-icon { color: var(--hs-ink-1); }
+  :host-context(.ion-palette-dark) & { background: var(--hs-panel); ion-icon { color: var(--hs-ink-1); } }
+  &:hover { background: var(--hs-ink-1); ion-icon { color: var(--hs-cloth); } }
+}
+.page-title {
+  font-size: 19px; font-weight: 650; letter-spacing: -0.03em; color: var(--hs-ink-1);
+  :host-context(.ion-palette-dark) & { color: var(--hs-ink-1); }
+}
+.page-subtitle {
+  font-family: var(--hs-mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--hs-ink-3); margin-top: 5px;
+  :host-context(.ion-palette-dark) & { color: var(--hs-ink-3); }
+}
+.credits-chip {
+  border-radius: 2px; padding: 6px 9px; font-family: var(--hs-mono);
+  background: color-mix(in srgb, var(--hs-flare) 7%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--hs-flare) 45%, transparent) !important;
+  span { font-family: var(--hs-mono); letter-spacing: 0.1em; }
+  :host-context(.ion-palette-dark) & { background: color-mix(in srgb, var(--hs-flare) 12%, transparent); }
+}
+
+// ── stepper: square numbered stations on a hairline ──
+.step-circle {
+  border-radius: 2px; width: 26px; height: 26px; border: 1px solid var(--hs-line-2); background: var(--hs-panel);
+  font-family: var(--hs-mono); font-size: 10.5px; font-weight: 500; color: var(--hs-ink-3);
+  :host-context(.ion-palette-dark) & { border-color: var(--hs-line-2); background: var(--hs-panel); color: var(--hs-ink-3); }
+  &--active { border-color: var(--hs-flare); background: var(--hs-flare); color: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--hs-flare) 18%, transparent); }
+  &--done { border-color: var(--hs-ink-1); background: var(--hs-ink-1); color: var(--hs-cloth); }
+  :host-context(.ion-palette-dark) &--active { border-color: var(--hs-flare); background: var(--hs-flare); color: #fff; }
+  :host-context(.ion-palette-dark) &--done { border-color: var(--hs-ink-1); background: var(--hs-ink-1); color: #0b1f33; }
+}
+.step-label {
+  font-family: var(--hs-mono); font-size: 9.5px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--hs-ink-3);
+  // Phones keep the short ellipsis; wider screens have room for the full name.
+  @media (min-width: 768px) { max-width: 150px; }
+  :host-context(.ion-palette-dark) & { color: var(--hs-ink-3); }
+  &--active { color: var(--hs-flare-ink); }
+  :host-context(.ion-palette-dark) &--active { color: var(--hs-flare-rev); }
+}
+.step-connector {
+  height: 1px; background: var(--hs-line-2);
+  :host-context(.ion-palette-dark) & { background: var(--hs-line-2); }
+  &--done { background: var(--hs-ink-1); }
+  :host-context(.ion-palette-dark) &--done { background: var(--hs-ink-1); }
+}
+.step-progress-track {
+  height: 1px; border-radius: 0; background: var(--hs-line);
+  :host-context(.ion-palette-dark) & { background: var(--hs-line); }
+}
+.step-progress-fill { border-radius: 0; background: var(--hs-flare); }
+
+// ── section heads and tags ──
+.step-section-title {
+  font-size: 20px; font-weight: 650; letter-spacing: -0.03em; color: var(--hs-ink-1);
+  :host-context(.ion-palette-dark) & { color: var(--hs-ink-1); }
+}
+.required-tag, .optional-tag {
+  border-radius: 2px; padding: 4px 7px; font-family: var(--hs-mono); font-size: 9.5px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase;
+}
+.required-tag { color: var(--hs-flare-ink); background: color-mix(in srgb, var(--hs-flare) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hs-flare) 40%, transparent); border: 0; }
+.optional-tag {
+  color: var(--hs-ink-3); background: transparent; box-shadow: inset 0 0 0 1px var(--hs-line-2); border: 0;
+  :host-context(.ion-palette-dark) & { background: transparent; }
+}
+.hint-text {
+  color: var(--hs-ink-3);
+  :host-context(.ion-palette-dark) & { color: var(--hs-ink-3); }
+}
+
+// ── presets / upload segmented control ──
+.mode-toggle {
+  border-radius: 2px; padding: 1px; gap: 1px; background: var(--hs-line);
+  :host-context(.ion-palette-dark) & { background: var(--hs-line); }
+}
+.mode-btn {
+  border-radius: 0; padding: 8px 13px; background: var(--hs-panel);
+  font-family: var(--hs-mono); font-size: 10.5px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--hs-ink-2);
+  :host-context(.ion-palette-dark) & { color: var(--hs-ink-2); }
+  &--active, :host-context(.ion-palette-dark) &--active { background: var(--hs-ink-1); color: var(--hs-cloth); box-shadow: none; }
+  :host-context(.ion-palette-dark) &--active { background: var(--hs-ink-1); color: #0b1f33; }
+}
+
+// ── inputs and panels ──
+.wizard-textarea {
+  border-radius: 2px; border: 1px solid var(--hs-line-2); background: var(--hs-panel); color: var(--hs-ink-1);
+  :host-context(.ion-palette-dark) & { background: var(--hs-panel); border-color: var(--hs-line-2); color: var(--hs-ink-1); }
+  &:focus { border-color: var(--hs-flare); }
+}
+.req-summary {
+  border-radius: 2px; border: 1px solid var(--hs-line); background: var(--hs-panel);
+  :host-context(.ion-palette-dark) & { background: var(--hs-panel); border-color: var(--hs-line); }
+  &__title { font-family: var(--hs-mono); font-weight: 500; letter-spacing: 0.15em; color: var(--hs-ink-3); }
+}
+.req-dot {
+  border-radius: 1px;
+  &--done { background: var(--hs-flare); }
+}
+
+// ── step navigation ──
+.nav-back-btn, .nav-next-btn, .generate-btn {
+  border-radius: 2px; font-family: var(--hs-mono); font-size: 12px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase;
+}
+.nav-back-btn {
+  border: 0; box-shadow: inset 0 0 0 1px var(--hs-line-2); background: transparent; color: var(--hs-ink-1);
+  :host-context(.ion-palette-dark) & { background: transparent; color: var(--hs-ink-1); }
+  &:hover { background: var(--hs-ink-1); color: var(--hs-cloth); }
+}
+.nav-next-btn {
+  background: var(--hs-ink-1); color: var(--hs-cloth); transition: background-color 0.25s var(--hs-ease), transform 0.25s var(--hs-ease);
+  :host-context(.ion-palette-dark) & { background: var(--hs-ink-1); color: #0b1f33; }
+  &:not(:disabled):hover { background: var(--hs-flare-ink); color: #fff; transform: translateY(-2px); }
+}
+.generate-btn {
+  background: var(--hs-flare); box-shadow: none;
+  &:not(:disabled):hover { background: var(--hs-flare-ink); box-shadow: 0 12px 26px color-mix(in srgb, var(--hs-flare) 32%, transparent); }
+}
+
+// ── result placeholder ──
+.result-placeholder {
+  border-radius: 2px; border: 1px dashed var(--hs-line-2); background: color-mix(in srgb, var(--hs-panel) 70%, transparent);
+  :host-context(.ion-palette-dark) & { border-color: var(--hs-line-2); background: color-mix(in srgb, var(--hs-panel) 50%, transparent); }
+}
+.placeholder-icon { border-radius: 2px; }
+.placeholder-title {
+  letter-spacing: -0.02em; color: var(--hs-ink-1);
+  :host-context(.ion-palette-dark) & { color: var(--hs-ink-1); }
+}
+.placeholder-desc {
+  color: var(--hs-ink-3);
+  :host-context(.ion-palette-dark) & { color: var(--hs-ink-3); }
+}
+
+// ── palette / type choices ──
+.palette-card, .type-card, .style-card { border-radius: 2px; }
+.type-chip {
+  border-radius: 2px; font-family: var(--hs-mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase;
+}
+// Selected chip = solid ink in both themes (the page's dark rule would otherwise win).
+.type-chip--active,
+:host-context(.ion-palette-dark) .type-chip--active {
+  background: var(--hs-ink-1); border-color: var(--hs-ink-1); color: var(--hs-cloth); box-shadow: none;
+}

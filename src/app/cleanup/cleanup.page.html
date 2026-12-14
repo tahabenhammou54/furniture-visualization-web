@@ -1,8 +1,8 @@
 <ion-content [fullscreen]="true" class="ion-no-padding">
-  <div class="min-h-full bg-cream dark:bg-[#0F1A12] pb-16">
+  <div class="min-h-full pb-16">
 
     <!-- ── Sticky Header ── -->
-    <div class="sticky top-0 z-20 bg-cream/97 dark:bg-[#0F1A12]/97 backdrop-blur-2xl border-b border-black/[0.06] dark:border-white/[0.05]">
+    <div class="sticky top-0 z-20 bg-cream/97 dark:bg-[#0b1f33]/97 backdrop-blur-2xl border-b border-black/[0.06] dark:border-white/[0.05]">
 
       <!-- Title Row -->
       <div class="max-w-6xl mx-auto flex items-center gap-3 px-5 md:px-10 pt-4 pb-2.5 title-p">
@@ -79,6 +79,7 @@
                 [label]="'home.upload_room' | t"
                 [hint]="'hint_image' | t"
                 [required]="true"
+                [file]="uploadFile()"
                 (imageSelected)="onRoomSelected($event)"
                 (imageRemoved)="onRoomRemoved()" />
             } @else {
@@ -152,7 +153,7 @@
             } @else if (generationResult()) {
               <div class="result-reveal">
                 <div class="flex items-center justify-between mb-3">
-                  <h2 class="text-sm font-semibold text-[#1A1A1A] dark:text-cream">{{ 'home.your_viz' | t }}</h2>
+                  <h2 class="text-sm font-semibold text-[#0b1f33] dark:text-cream">{{ 'home.your_viz' | t }}</h2>
                   <button type="button" class="text-xs text-primary font-semibold" (click)="goToHistory()">{{ 'view_history' | t }}</button>
                 </div>
                 <div class="result-gallery rounded-2xl shadow-xl overflow-hidden" #galleryRef

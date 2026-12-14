@@ -11,6 +11,7 @@ import {
   BuildRoomApiRequest,
   CleanupRequest,
   StyleTransferRequest,
+  RoomAnalysis,
 } from '../models/generation.model';
 import { SurfaceEditRequest } from '../models/build-room.model';
 
@@ -53,8 +54,26 @@ export class GenerationService {
     if (req.roomImage) fd.append('room', req.roomImage);
     if (req.prompt) fd.append('prompt', req.prompt);
     if (req.fromSketch) fd.append('fromSketch', 'true');
+    if (req.sketchBackground) fd.append('sketchBackground', req.sketchBackground);
+    if (req.sketchLayout) fd.append('sketchLayout', req.sketchLayout);
+    if (req.fidelity) fd.append('fidelity', req.fidelity);
+    if (req.lighting) fd.append('lighting', req.lighting);
     req.furnitureItems.forEach((file) => fd.append('furnitureItems', file));
     return this.http.post<GenerateResponse>(`${this.apiUrl}/visualize/build-room`, fd).pipe(this.refreshCredits());
+  }
+
+  /** Cuts a furniture photo out of its background (PNG with alpha). Needs a signed-in user. */
+  cutout(image: File): Observable<Blob> {
+    const fd = new FormData();
+    fd.append('image', image);
+    return this.http.post(`${this.apiUrl}/visualize/cutout`, fd, { responseType: 'blob' });
+  }
+
+  /** Reads a room photo: detected room type and a short description. Free, no quota. */
+  analyzeRoom(image: File): Observable<RoomAnalysis> {
+    const fd = new FormData();
+    fd.append('room', image);
+    return this.http.post<RoomAnalysis>(`${this.apiUrl}/visualize/analyze-room`, fd);
   }
 
   cleanup(req: CleanupRequest): Observable<GenerateResponse> {

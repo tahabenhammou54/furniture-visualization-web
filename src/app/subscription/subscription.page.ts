@@ -64,8 +64,8 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
       priceSubKey: 'sub.free.billing',
       ctaKey: 'sub.free.cta',
       icon: 'flash-outline',
-      color: '#6B7280',
-      gradient: 'linear-gradient(135deg, #6B7280, #374151)',
+      color: '#0b1f33',
+      gradient: '#0b1f33',
     },
     {
       id: 'weekly',
@@ -74,8 +74,8 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
       priceSubKey: 'sub.weekly.billing',
       ctaKey: 'sub.subscribe_now',
       icon: 'flash-outline',
-      color: '#10B981',
-      gradient: 'linear-gradient(135deg, #10B981, #059669)',
+      color: '#0b1f33',
+      gradient: '#0b1f33',
     },
     {
       id: 'monthly',
@@ -84,8 +84,8 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
       priceSubKey: 'sub.monthly.billing',
       ctaKey: 'sub.subscribe_now',
       icon: 'calendar-outline',
-      color: '#3B82F6',
-      gradient: 'linear-gradient(135deg, #3B82F6, #1D4ED8)',
+      color: '#0b1f33',
+      gradient: '#0b1f33',
     },
     {
       id: 'yearly',
@@ -98,8 +98,8 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
       savings: 'sub.yearly.savings',
       popular: true,
       icon: 'star-outline',
-      color: '#F97316',
-      gradient: 'linear-gradient(135deg, #F97316, #C2410C)',
+      color: '#e8480c',
+      gradient: '#e8480c',
     },
     {
       id: 'lifetime',
@@ -108,8 +108,8 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
       priceSubKey: 'sub.lifetime.billing',
       ctaKey: 'sub.buy_now',
       icon: 'infinite-outline',
-      color: '#8B5CF6',
-      gradient: 'linear-gradient(135deg, #8B5CF6, #6D28D9)',
+      color: '#0b1f33',
+      gradient: '#0b1f33',
     },
   ];
 

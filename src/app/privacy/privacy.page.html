@@ -1,17 +1,17 @@
 <ion-content [fullscreen]="true">
   <!-- Header -->
-  <div class="sticky top-0 z-10 bg-cream/97 dark:bg-[#0F1A12]/97 backdrop-blur-2xl border-b border-black/[0.06] dark:border-white/[0.05]">
+  <div class="sticky top-0 z-10 bg-cream/97 dark:bg-[#0b1f33]/97 backdrop-blur-2xl border-b border-black/[0.06] dark:border-white/[0.05]">
     <div class="max-w-6xl mx-auto px-5 md:px-10 py-4 flex items-center gap-3 title-p">
       <button
         type="button"
         (click)="goBack()"
         class="w-8 h-8 rounded-xl bg-cream-dark dark:bg-forest flex items-center justify-center active:scale-95 transition-transform shrink-0"
       >
-        <ion-icon name="chevron-back-outline" class="text-[#1A1A1A] dark:text-cream text-base"></ion-icon>
+        <ion-icon name="chevron-back-outline" class="text-[#0b1f33] dark:text-cream text-base"></ion-icon>
       </button>
       <div class="flex-1 min-w-0">
-        <h1 class="text-[18px] font-semibold tracking-[-0.5px] text-[#1A1A1A] dark:text-cream leading-none">{{ i18n.t('privacy.title') }}</h1>
-        <p class="text-[11.5px] text-[#9A9A9A] dark:text-cream/35 mt-1">{{ i18n.t('privacy.last_updated') }}</p>
+        <h1 class="text-[18px] font-semibold tracking-[-0.5px] text-[#0b1f33] dark:text-cream leading-none">{{ i18n.t('privacy.title') }}</h1>
+        <p class="text-[11.5px] text-[#7d94a8] dark:text-cream/35 mt-1">{{ i18n.t('privacy.last_updated') }}</p>
       </div>
     </div>
   </div>
@@ -24,7 +24,7 @@
         <div class="w-9 h-9 rounded-xl bg-primary/15 flex items-center justify-center shrink-0 mt-0.5">
           <ion-icon name="shield-checkmark-outline" class="text-primary text-lg"></ion-icon>
         </div>
-        <p class="text-sm text-[#1A1A1A] dark:text-cream leading-relaxed">
+        <p class="text-sm text-[#0b1f33] dark:text-cream leading-relaxed">
           {{ i18n.t('privacy.intro_prefix') }} <strong>{{ i18n.t('brand') }}</strong>, {{ i18n.t('privacy.intro_suffix') }}
         </p>
       </div>
@@ -32,15 +32,15 @@
 
     <!-- Section: Information We Collect -->
     <section>
-      <h2 class="text-[13px] font-semibold text-[#8A8A8A] dark:text-cream/50 uppercase tracking-wider mb-3 ml-1">{{ i18n.t('privacy.collect_title') }}</h2>
+      <h2 class="text-[13px] font-semibold text-[#57697a] dark:text-cream/50 uppercase tracking-wider mb-3 ml-1">{{ i18n.t('privacy.collect_title') }}</h2>
       <div class="bg-white dark:bg-forest/40 rounded-2xl border border-cream-dark dark:border-forest-light/40 shadow-sm overflow-hidden flex flex-col divide-y divide-cream-dark dark:divide-forest-light/40">
         <div class="px-5 py-4 flex items-start gap-4">
           <div class="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
             <ion-icon name="person-outline" class="text-primary text-lg"></ion-icon>
           </div>
           <div>
-            <p class="text-sm font-medium text-[#1A1A1A] dark:text-cream mb-1">{{ i18n.t('privacy.account_info_title') }}</p>
-            <p class="text-xs text-[#8A8A8A] dark:text-cream/40 leading-relaxed">{{ i18n.t('privacy.account_info_desc') }}</p>
+            <p class="text-sm font-medium text-[#0b1f33] dark:text-cream mb-1">{{ i18n.t('privacy.account_info_title') }}</p>
+            <p class="text-xs text-[#57697a] dark:text-cream/40 leading-relaxed">{{ i18n.t('privacy.account_info_desc') }}</p>
           </div>
         </div>
         <div class="px-5 py-4 flex items-start gap-4">
@@ -48,8 +48,8 @@
             <ion-icon name="image-outline" class="text-primary text-lg"></ion-icon>
           </div>
           <div>
-            <p class="text-sm font-medium text-[#1A1A1A] dark:text-cream mb-1">{{ i18n.t('privacy.uploaded_images_title') }}</p>
-            <p class="text-xs text-[#8A8A8A] dark:text-cream/40 leading-relaxed">{{ i18n.t('privacy.uploaded_images_desc') }}</p>
+            <p class="text-sm font-medium text-[#0b1f33] dark:text-cream mb-1">{{ i18n.t('privacy.uploaded_images_title') }}</p>
+            <p class="text-xs text-[#57697a] dark:text-cream/40 leading-relaxed">{{ i18n.t('privacy.uploaded_images_desc') }}</p>
           </div>
         </div>
         <div class="px-5 py-4 flex items-start gap-4">
@@ -57,8 +57,8 @@
             <ion-icon name="bar-chart-outline" class="text-primary text-lg"></ion-icon>
           </div>
           <div>
-            <p class="text-sm font-medium text-[#1A1A1A] dark:text-cream mb-1">{{ i18n.t('privacy.usage_data_title') }}</p>
-            <p class="text-xs text-[#8A8A8A] dark:text-cream/40 leading-relaxed">{{ i18n.t('privacy.usage_data_desc') }}</p>
+            <p class="text-sm font-medium text-[#0b1f33] dark:text-cream mb-1">{{ i18n.t('privacy.usage_data_title') }}</p>
+            <p class="text-xs text-[#57697a] dark:text-cream/40 leading-relaxed">{{ i18n.t('privacy.usage_data_desc') }}</p>
           </div>
         </div>
         <div class="px-5 py-4 flex items-start gap-4">
@@ -66,8 +66,8 @@
             <ion-icon name="phone-portrait-outline" class="text-primary text-lg"></ion-icon>
           </div>
           <div>
-            <p class="text-sm font-medium text-[#1A1A1A] dark:text-cream mb-1">{{ i18n.t('privacy.device_info_title') }}</p>
-            <p class="text-xs text-[#8A8A8A] dark:text-cream/40 leading-relaxed">{{ i18n.t('privacy.device_info_desc') }}</p>
+            <p class="text-sm font-medium text-[#0b1f33] dark:text-cream mb-1">{{ i18n.t('privacy.device_info_title') }}</p>
+            <p class="text-xs text-[#57697a] dark:text-cream/40 leading-relaxed">{{ i18n.t('privacy.device_info_desc') }}</p>
           </div>
         </div>
       </div>
@@ -75,12 +75,12 @@
 
     <!-- Section: How We Use Your Information -->
     <section>
-      <h2 class="text-[13px] font-semibold text-[#8A8A8A] dark:text-cream/50 uppercase tracking-wider mb-3 ml-1">{{ i18n.t('privacy.usage_title') }}</h2>
+      <h2 class="text-[13px] font-semibold text-[#57697a] dark:text-cream/50 uppercase tracking-wider mb-3 ml-1">{{ i18n.t('privacy.usage_title') }}</h2>
       <div class="bg-white dark:bg-forest/40 rounded-2xl border border-cream-dark dark:border-forest-light/40 shadow-sm overflow-hidden flex flex-col divide-y divide-cream-dark dark:divide-forest-light/40">
         @for (item of usageItems(); track item.text) {
           <div class="px-5 py-3.5 flex items-center gap-3">
             <div class="w-1.5 h-1.5 rounded-full bg-primary shrink-0"></div>
-            <p class="text-sm text-[#1A1A1A] dark:text-cream">{{ item.text }}</p>
+            <p class="text-sm text-[#0b1f33] dark:text-cream">{{ item.text }}</p>
           </div>
         }
       </div>
@@ -88,9 +88,9 @@
 
     <!-- Section: Data Storage & Security -->
     <section>
-      <h2 class="text-[13px] font-semibold text-[#8A8A8A] dark:text-cream/50 uppercase tracking-wider mb-3 ml-1">{{ i18n.t('privacy.storage_title') }}</h2>
+      <h2 class="text-[13px] font-semibold text-[#57697a] dark:text-cream/50 uppercase tracking-wider mb-3 ml-1">{{ i18n.t('privacy.storage_title') }}</h2>
       <div class="bg-white dark:bg-forest/40 rounded-2xl border border-cream-dark dark:border-forest-light/40 shadow-sm px-5 py-4">
-        <p class="text-sm text-[#1A1A1A] dark:text-cream leading-relaxed">
+        <p class="text-sm text-[#0b1f33] dark:text-cream leading-relaxed">
           {{ i18n.t('privacy.storage_desc') }}
         </p>
       </div>
@@ -98,15 +98,15 @@
 
     <!-- Section: Third-Party Services -->
     <section>
-      <h2 class="text-[13px] font-semibold text-[#8A8A8A] dark:text-cream/50 uppercase tracking-wider mb-3 ml-1">{{ i18n.t('privacy.third_party_title') }}</h2>
+      <h2 class="text-[13px] font-semibold text-[#57697a] dark:text-cream/50 uppercase tracking-wider mb-3 ml-1">{{ i18n.t('privacy.third_party_title') }}</h2>
       <div class="bg-white dark:bg-forest/40 rounded-2xl border border-cream-dark dark:border-forest-light/40 shadow-sm overflow-hidden flex flex-col divide-y divide-cream-dark dark:divide-forest-light/40">
         <div class="px-5 py-4 flex items-start gap-4">
           <div class="w-9 h-9 rounded-xl bg-blue-500/10 flex items-center justify-center shrink-0 mt-0.5">
             <ion-icon name="cloud-outline" class="text-blue-500 text-lg"></ion-icon>
           </div>
           <div>
-            <p class="text-sm font-medium text-[#1A1A1A] dark:text-cream mb-1">{{ i18n.t('privacy.ai_processing_title') }}</p>
-            <p class="text-xs text-[#8A8A8A] dark:text-cream/40 leading-relaxed">{{ i18n.t('privacy.ai_processing_desc') }}</p>
+            <p class="text-sm font-medium text-[#0b1f33] dark:text-cream mb-1">{{ i18n.t('privacy.ai_processing_title') }}</p>
+            <p class="text-xs text-[#57697a] dark:text-cream/40 leading-relaxed">{{ i18n.t('privacy.ai_processing_desc') }}</p>
           </div>
         </div>
       </div>
@@ -114,7 +114,7 @@
 
     <!-- Section: Your Rights -->
     <section>
-      <h2 class="text-[13px] font-semibold text-[#8A8A8A] dark:text-cream/50 uppercase tracking-wider mb-3 ml-1">{{ i18n.t('privacy.rights_title') }}</h2>
+      <h2 class="text-[13px] font-semibold text-[#57697a] dark:text-cream/50 uppercase tracking-wider mb-3 ml-1">{{ i18n.t('privacy.rights_title') }}</h2>
       <div class="bg-white dark:bg-forest/40 rounded-2xl border border-cream-dark dark:border-forest-light/40 shadow-sm overflow-hidden flex flex-col divide-y divide-cream-dark dark:divide-forest-light/40">
         @for (right of rights(); track right.title) {
           <div class="px-5 py-3.5 flex items-start gap-3">
@@ -122,8 +122,8 @@
               <ion-icon [name]="right.icon" class="text-primary text-base"></ion-icon>
             </div>
             <div>
-              <p class="text-sm font-medium text-[#1A1A1A] dark:text-cream">{{ right.title }}</p>
-              <p class="text-xs text-[#8A8A8A] dark:text-cream/40 mt-0.5 leading-relaxed">{{ right.desc }}</p>
+              <p class="text-sm font-medium text-[#0b1f33] dark:text-cream">{{ right.title }}</p>
+              <p class="text-xs text-[#57697a] dark:text-cream/40 mt-0.5 leading-relaxed">{{ right.desc }}</p>
             </div>
           </div>
         }
@@ -132,9 +132,9 @@
 
     <!-- Section: Contact -->
     <section>
-      <h2 class="text-[13px] font-semibold text-[#8A8A8A] dark:text-cream/50 uppercase tracking-wider mb-3 ml-1">{{ i18n.t('privacy.contact_title') }}</h2>
+      <h2 class="text-[13px] font-semibold text-[#57697a] dark:text-cream/50 uppercase tracking-wider mb-3 ml-1">{{ i18n.t('privacy.contact_title') }}</h2>
       <div class="bg-white dark:bg-forest/40 rounded-2xl border border-cream-dark dark:border-forest-light/40 shadow-sm px-5 py-4">
-        <p class="text-sm text-[#1A1A1A] dark:text-cream leading-relaxed mb-3">
+        <p class="text-sm text-[#0b1f33] dark:text-cream leading-relaxed mb-3">
           {{ i18n.t('privacy.contact_desc') }}
         </p>
         <div class="flex items-center gap-3">

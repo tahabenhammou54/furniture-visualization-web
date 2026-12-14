@@ -1,43 +1,52 @@
 import { Component, EventEmitter, Input, Output, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { PresetRoom } from '../../models/generation.model';
+import { stock } from '../../models/stock-images';
+import { IonIcon } from '@ionic/angular/standalone';
+import { addIcons } from 'ionicons';
+import { checkmark } from 'ionicons/icons';
+
+// Preset exteriors. Every photo was verified (HTTP 200 + matches its category).
+// Strings are Unsplash ids, numbers are Pexels ids — see models/stock-images.ts.
+const x = (id: string, name: string, category: PresetRoom['category'], src: string | number): PresetRoom =>
+  ({ id, name, category, ...stock(src) });
 
 export const PRESET_EXTERIORS: PresetRoom[] = [
-  // --- BUILDINGS (Modern) ---
-  { id: 'building-modern-1', name: 'Modern House', category: 'buildings', thumbnailUrl: 'https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=800&q=80' },
-  { id: 'building-modern-2', name: 'Modern House', category: 'buildings', thumbnailUrl: 'https://images.unsplash.com/photo-1523217582562-09d0def993a6?auto=format&fit=crop&w=800&q=80' },
-  { id: 'building-modern-3', name: 'Modern Villa', category: 'buildings', thumbnailUrl: 'https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=800&q=80' },
-  { id: 'building-modern-4', name: 'Modern Villa', category: 'buildings', thumbnailUrl: 'https://images.unsplash.com/photo-1583608205776-bfd35f0d9f83?auto=format&fit=crop&w=800&q=80' },
-  { id: 'building-modern-5', name: 'Contemporary', category: 'buildings', thumbnailUrl: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=800&q=80' },
-
-  // --- BUILDINGS (Classic) ---
-  { id: 'building-classic-1', name: 'Classic Home', category: 'buildings', thumbnailUrl: 'https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=800&q=80' },
-  { id: 'building-classic-2', name: 'Classic Home', category: 'buildings', thumbnailUrl: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?auto=format&fit=crop&w=800&q=80' },
-  { id: 'building-classic-3', name: 'Townhouse', category: 'buildings', thumbnailUrl: 'https://images.unsplash.com/photo-1577495508326-19a1b3cf65b9?auto=format&fit=crop&w=800&q=80' },
-  { id: 'building-classic-4', name: 'Colonial', category: 'buildings', thumbnailUrl: 'https://images.unsplash.com/photo-1601760562234-9814eea6db90?auto=format&fit=crop&w=800&q=80' },
-
-  // --- BUILDINGS (Apartment) ---
-  { id: 'building-apt-1', name: 'Apartment', category: 'buildings', thumbnailUrl: 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=800&q=80' },
-  { id: 'building-apt-2', name: 'Apartment', category: 'buildings', thumbnailUrl: 'https://images.unsplash.com/photo-1486325212027-8081e485255e?auto=format&fit=crop&w=800&q=80' },
-  { id: 'building-apt-3', name: 'Commercial', category: 'buildings', thumbnailUrl: 'https://images.unsplash.com/photo-1464082354059-27db6ce50048?auto=format&fit=crop&w=800&q=80' },
+  // --- BUILDINGS ---
+  x('building-1', 'White Modern House', 'buildings', '1523217582562-09d0def993a6'),
+  x('building-2', 'Pool Villa', 'buildings', '1613490493576-7fde63acd811'),
+  x('building-3', 'Contemporary Villa', 'buildings', '1600596542815-ffad4c1539a9'),
+  x('building-4', 'Modern House at Dusk', 'buildings', '1600585154340-be6161a56a0c'),
+  x('building-5', 'Timber Modern House', 'buildings', '1600607688969-a5bfcd646154'),
+  x('building-6', 'Dark Facade House', 'buildings', '1600585154526-990dced4db0d'),
+  x('building-7', 'Porch Farmhouse', 'buildings', '1570129477492-45c003edd2be'),
+  x('building-8', 'Craftsman Home', 'buildings', '1568605114967-8130f3a36994'),
+  x('building-9', 'Classic Gable House', 'buildings', '1583608205776-bfd35f0d9f83'),
+  x('building-10', 'Suburban Home', 'buildings', '1592595896551-12b371d546d5'),
+  x('building-11', 'Apartment Block', 'buildings', '1545324418-cc1a3fa10c00'),
+  x('building-12', 'Townhouses', 'buildings', '1464082354059-27db6ce50048'),
+  x('building-13', 'White Apartment Facade', 'buildings', 37177848),
+  x('building-14', 'Balcony Apartments', 'buildings', 28470532),
 
   // --- GARDENS ---
-  { id: 'garden-lush-1', name: 'Lush Garden', category: 'gardens', thumbnailUrl: 'https://images.unsplash.com/photo-1416879595882-3373a0480b5b?auto=format&fit=crop&w=800&q=80' },
-  { id: 'garden-lush-2', name: 'Lush Garden', category: 'gardens', thumbnailUrl: 'https://images.unsplash.com/photo-1558904541-efa843a96f01?auto=format&fit=crop&w=800&q=80' },
-  { id: 'garden-modern-1', name: 'Modern Garden', category: 'gardens', thumbnailUrl: 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?auto=format&fit=crop&w=800&q=80' },
-  { id: 'garden-modern-2', name: 'Modern Garden', category: 'gardens', thumbnailUrl: 'https://images.unsplash.com/photo-1599598425947-5202edd56bdb?auto=format&fit=crop&w=800&q=80' },
-  { id: 'garden-zen-1', name: 'Zen Garden', category: 'gardens', thumbnailUrl: 'https://images.unsplash.com/photo-1531498860502-7c67cf02f657?auto=format&fit=crop&w=800&q=80' },
-  { id: 'garden-zen-2', name: 'Zen Garden', category: 'gardens', thumbnailUrl: 'https://images.unsplash.com/photo-1541614101331-1a5a3a194e92?auto=format&fit=crop&w=800&q=80' },
-  { id: 'garden-pool-1', name: 'Pool & Garden', category: 'gardens', thumbnailUrl: 'https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?auto=format&fit=crop&w=800&q=80' },
-  { id: 'garden-pool-2', name: 'Pool & Garden', category: 'gardens', thumbnailUrl: 'https://images.unsplash.com/photo-1564013434775-f71db0030976?auto=format&fit=crop&w=800&q=80' },
-  { id: 'garden-entrance-1', name: 'Entrance', category: 'gardens', thumbnailUrl: 'https://images.unsplash.com/photo-1598300042247-d088f8ab3a91?auto=format&fit=crop&w=800&q=80' },
-  { id: 'garden-entrance-2', name: 'Entrance', category: 'gardens', thumbnailUrl: 'https://images.unsplash.com/photo-1592595896551-12b371d546d5?auto=format&fit=crop&w=800&q=80' },
+  x('garden-1', 'Backyard Lawn', 'gardens', 17240696),
+  x('garden-2', 'Garden Patio', 'gardens', 8288955),
+  x('garden-3', 'Covered Terrace', 'gardens', 7546775),
+  x('garden-4', 'Round Patio', 'gardens', 15369750),
+  x('garden-5', 'Deck & Garden', 'gardens', 39863610),
+  x('garden-6', 'Paved Courtyard', 'gardens', 25972319),
+  x('garden-7', 'Zen Gravel Garden', 'gardens', 35145768),
+  x('garden-8', 'Stone Garden', 'gardens', 17158016),
+  x('garden-9', 'Temple Rock Garden', 'gardens', 33560418),
+  x('garden-10', 'Pool Garden', 'gardens', '1576013551627-0cc20b96c2a7'),
+  x('garden-11', 'Rose Path', 'gardens', '1585320806297-9794b3e4eeae'),
+  x('garden-12', 'Mediterranean Patio', 'gardens', '1532323544230-7191fd51bc1b'),
 ];
 
 @Component({
   selector: 'app-exterior-gallery',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, IonIcon],
   templateUrl: './exterior-gallery.component.html',
 })
 export class ExteriorGalleryComponent implements OnInit {
@@ -53,8 +62,16 @@ export class ExteriorGalleryComponent implements OnInit {
     { id: 'gardens',  label: 'Gardens'   },
   ];
 
+  constructor() {
+    addIcons({ checkmark });
+  }
+
   ngOnInit(): void {
     this.items.set(PRESET_EXTERIORS);
+  }
+
+  countFor(id: string): number {
+    return id === 'all' ? this.items().length : this.items().filter((i) => i.category === id).length;
   }
 
   get filteredItems(): PresetRoom[] {
