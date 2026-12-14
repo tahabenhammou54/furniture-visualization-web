@@ -8,33 +8,30 @@ import { IonContent, IonIcon } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
   arrowBackOutline, mapOutline, imagesOutline, closeOutline, sparklesOutline, trashOutline, cubeOutline,
-  alertCircleOutline, checkmarkCircle, timeOutline, lockClosedOutline,
+  alertCircleOutline, checkmarkCircle, timeOutline,
 } from 'ionicons/icons';
 import { ApartmentService } from '../services/apartment.service';
 import { ToastService } from '../services/toast.service';
-import { Apartment } from '../models/apartment.model';
+import { Apartment, TourQuota } from '../models/apartment.model';
 
 const MAX_PHOTOS = 12;
 const MAX_BYTES = 20 * 1024 * 1024;
 const STAGES: Record<string, string> = {
   'reading-plan': 'Reading the floor plan…',
   'reading-photos': 'Matching photos to rooms…',
-  building: 'Building the 3D apartment…',
+  building: 'Building your 3D home…',
 };
 
-/**
- * "Demo three.js" (internal): upload a floor plan + room photos, get the whole apartment in 3D.
- * Strings are English only while this is an internal demo.
- */
+/** 3D Home Tour: upload a floor plan + room photos, get the whole home in 3D. */
 @Component({
-  selector: 'app-demo-threejs',
+  selector: 'app-home-tour',
   standalone: true,
   imports: [CommonModule, FormsModule, IonContent, IonIcon],
-  templateUrl: './demo-threejs.page.html',
-  styleUrls: ['./demo-threejs.page.scss'],
+  templateUrl: './home-tour.page.html',
+  styleUrls: ['./home-tour.page.scss'],
 })
-export class DemoThreejsPage implements OnInit, OnDestroy {
-  allowed = signal<boolean | null>(null);
+export class HomeTourPage implements OnInit, OnDestroy {
+  quota = signal<TourQuota | null>(null);
   apartments = signal<Apartment[]>([]);
   loading = signal(true);
 
@@ -52,20 +49,13 @@ export class DemoThreejsPage implements OnInit, OnDestroy {
   constructor(private apartmentsApi: ApartmentService, private router: Router, private toast: ToastService) {
     addIcons({
       arrowBackOutline, mapOutline, imagesOutline, closeOutline, sparklesOutline, trashOutline, cubeOutline,
-      alertCircleOutline, checkmarkCircle, timeOutline, lockClosedOutline,
+      alertCircleOutline, checkmarkCircle, timeOutline,
     });
   }
 
   async ngOnInit() {
-    try {
-      const { allowed } = await firstValueFrom(this.apartmentsApi.access());
-      this.allowed.set(allowed);
-      if (allowed) await this.refresh();
-    } catch {
-      this.allowed.set(false);
-    } finally {
-      this.loading.set(false);
-    }
+    await this.refresh();
+    this.loading.set(false);
   }
 
   ngOnDestroy() {
@@ -74,11 +64,14 @@ export class DemoThreejsPage implements OnInit, OnDestroy {
   }
 
   async refresh() {
-    try {
-      this.apartments.set(await firstValueFrom(this.apartmentsApi.list()));
-    } catch {
-      /* list stays as is */
-    }
+    await Promise.all([
+      firstValueFrom(this.apartmentsApi.list()).then((l) => this.apartments.set(l), () => undefined),
+      firstValueFrom(this.apartmentsApi.quota()).then((q) => this.quota.set(q), () => undefined),
+    ]);
+  }
+
+  upgrade() {
+    this.router.navigate(['/tabs/subscription']);
   }
 
   stageLabel(a: Apartment | null): string {
@@ -144,7 +137,7 @@ export class DemoThreejsPage implements OnInit, OnDestroy {
       const apt = await firstValueFrom(
         this.apartmentsApi.create(plan, this.photos().map((p) => p.file), this.name().trim() || 'My apartment', this.area()),
       );
-      if (apt.cached) this.toast.success('Same plan and photos as before: opening the apartment already built.');
+      if (apt.cached) this.toast.success('Same plan and photos as before: opening the tour already built.');
       this.clearForm();
       if (apt.status === 'ready') { this.open(apt); return; }
       this.job.set(apt);
@@ -163,7 +156,7 @@ export class DemoThreejsPage implements OnInit, OnDestroy {
       try {
         const a = await firstValueFrom(this.apartmentsApi.get(id));
         this.job.set(a);
-        if (a.status === 'ready') { this.stopPoll(); this.open(a); }
+        if (a.status === 'ready') { this.stopPoll(); this.refresh(); this.open(a); }
         if (a.status === 'failed') { this.stopPoll(); this.refresh(); }
       } catch {
         /* try again next tick */
@@ -182,7 +175,7 @@ export class DemoThreejsPage implements OnInit, OnDestroy {
   }
 
   open(a: Apartment) {
-    this.router.navigate(['/tabs/demo-threejs', a._id]);
+    this.router.navigate(['/tabs/home-tour', a._id]);
   }
 
   async remove(a: Apartment, e: Event) {

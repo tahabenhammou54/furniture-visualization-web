@@ -11,7 +11,7 @@ import {
   partlySunnyOutline, addOutline, removeOutline, expandOutline, contractOutline, helpOutline, closeOutline,
   arrowUndoOutline, arrowRedoOutline, trashOutline, copyOutline, colorPaletteOutline, bookmarkOutline, scanOutline,
   reorderTwoOutline, locateOutline, brushOutline, returnUpBackOutline, returnUpForwardOutline,
-  walkOutline, gitCompareOutline, imagesOutline, imageOutline, checkmarkOutline,
+  walkOutline, gitCompareOutline, imagesOutline, imageOutline, checkmarkOutline, bedOutline, cutOutline, footstepsOutline,
 } from 'ionicons/icons';
 import { ApartmentService } from '../services/apartment.service';
 import { ToastService } from '../services/toast.service';
@@ -61,6 +61,8 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
 
   // redesign
   editing = signal(false);
+  /** Redesign studio tab (a selected piece takes over the studio). */
+  tab = signal<'style' | 'furniture' | 'finish' | 'versions'>('style');
   selected = signal<AptFurniture | null>(null);
   category = signal<(typeof CATEGORIES)[number]>('Seating');
   paintRoom = signal<string>('');
@@ -129,7 +131,7 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
       partlySunnyOutline, addOutline, removeOutline, expandOutline, contractOutline, helpOutline, closeOutline,
       arrowUndoOutline, arrowRedoOutline, trashOutline, copyOutline, colorPaletteOutline, bookmarkOutline, scanOutline,
       reorderTwoOutline, locateOutline, brushOutline, returnUpBackOutline, returnUpForwardOutline,
-      walkOutline, gitCompareOutline, imagesOutline, imageOutline, checkmarkOutline,
+      walkOutline, gitCompareOutline, imagesOutline, imageOutline, checkmarkOutline, bedOutline, cutOutline, footstepsOutline,
     });
   }
 
@@ -228,6 +230,14 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
     this.lowWalls.set(!this.lowWalls());
     this.engine?.setLowWalls(this.lowWalls());
     if (this.lowWalls() && this.view() === 'room') this.setView('dollhouse');
+  }
+
+  /** Opens one of the rail's cards (closing the others), or closes it when it is already open. */
+  pop(which: 'info' | 'help') {
+    const open = which === 'info' ? this.infoOpen : this.helpOpen;
+    const on = !open();
+    this.infoOpen.set(false); this.helpOpen.set(false); this.mediaOpen.set(false);
+    open.set(on);
   }
 
   zoom(f: number) { this.engine?.zoom(f); }
@@ -507,7 +517,7 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
   cm(m: number): number { return Math.round(m * 100); }
 
   goBack() {
-    this.router.navigate(['/tabs/demo-threejs']);
+    this.router.navigate(['/tabs/home-tour']);
   }
 
   private download(blob: Blob, name: string) {

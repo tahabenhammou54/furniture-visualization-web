@@ -2,17 +2,17 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { Apartment, ApartmentDesign, ApartmentMedia } from '../models/apartment.model';
+import { Apartment, ApartmentDesign, ApartmentMedia, TourQuota } from '../models/apartment.model';
 
-/** "Demo three.js" (internal): floor plan + room photos → whole 3D apartment. */
+/** 3D Home Tour: floor plan + room photos → whole 3D apartment. */
 @Injectable({ providedIn: 'root' })
 export class ApartmentService {
   private readonly api = `${environment.apiUrl}/apartment`;
 
   constructor(private http: HttpClient) {}
 
-  access(): Observable<{ allowed: boolean }> {
-    return this.http.get<{ allowed: boolean }>(`${this.api}/access`);
+  quota(): Observable<TourQuota> {
+    return this.http.get<TourQuota>(`${this.api}/quota`);
   }
 
   create(plan: File, photos: File[], name: string, areaM2: number | null): Observable<Apartment> {

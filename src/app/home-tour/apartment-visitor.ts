@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 /**
  * The visitor who walks the apartment in third-person view.
  *
- * The character is assets/demo-threejs/visitor.glb: a MakeHuman figure (body, ponytail, knit sweater,
+ * The character is assets/home-tour/visitor.glb: a MakeHuman figure (body, ponytail, knit sweater,
  * wool trousers, shoes: all CC0 assets of the MakeHuman Community, see visitor.LICENSE.txt next to it)
  * on MakeHuman's "game engine" skeleton. There are no animation clips: `pose` sets the bones each
  * frame from the distance walked, so the feet keep pace with the floor at any speed.
@@ -26,7 +26,7 @@ export const STRIDE = 1.3;
 
 interface Joint { bone: THREE.Bone; restLocal: THREE.Quaternion; restWorld: THREE.Quaternion; restWorldInv: THREE.Quaternion; restPos: THREE.Vector3 }
 
-export async function loadVisitor(url = 'assets/demo-threejs/visitor.glb'): Promise<Visitor> {
+export async function loadVisitor(url = 'assets/home-tour/visitor.glb'): Promise<Visitor> {
   const gltf = await new GLTFLoader().loadAsync(url);
   const root = new THREE.Group();
   root.add(gltf.scene);

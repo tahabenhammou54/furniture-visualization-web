@@ -8,22 +8,14 @@
           <ion-icon name="arrow-back-outline"></ion-icon>
         </button>
         <div class="flex-1 min-w-0">
-          <h1 class="page-title truncate">Demo three.js <span class="badge">INTERNAL</span></h1>
-          <p class="page-subtitle truncate">Floor plan + room photos → the whole apartment in 3D</p>
+          <h1 class="page-title truncate">3D Home Tour</h1>
+          <p class="page-subtitle truncate">Floor plan + room photos → walk through the whole home in 3D</p>
         </div>
       </div>
     </div>
 
     @if (loading()) {
       <div class="max-w-6xl mx-auto px-5 md:px-10 pt-10 text-center text-sm opacity-60">Loading…</div>
-    } @else if (!allowed()) {
-      <div class="max-w-xl mx-auto px-5 pt-10">
-        <div class="panel text-center">
-          <ion-icon name="lock-closed-outline" class="text-3xl opacity-50"></ion-icon>
-          <h2 class="hero-title mt-2">Not enabled for this account</h2>
-          <p class="hero-desc">Demo three.js is an internal demo. Add your email to <code>DEMO_THREEJS_EMAILS</code> on the API.</p>
-        </div>
-      </div>
     } @else {
       <div class="max-w-6xl mx-auto px-5 md:px-10 pt-6 grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
 
@@ -90,15 +82,21 @@
 
             <button type="button" class="btn-primary w-full mt-5" [disabled]="!plan() || busy()" (click)="build()">
               @if (busy()) { <span class="btn-spinner"></span> } @else { <ion-icon name="sparkles-outline"></ion-icon> }
-              Build the 3D apartment
+              Build my 3D tour
             </button>
-            <p class="hint text-center mt-3">Same plan + same photos → the same apartment, every time.</p>
+            @if (quota(); as q) {
+              <p class="quota" [class.quota--out]="q.remaining <= 0">
+                {{ q.remaining }} of {{ q.limit }} new tours left this month
+                @if (q.remaining <= 0 || q.plan === 'free') { · <button type="button" class="quota-link" (click)="upgrade()">Get more</button> }
+              </p>
+            }
+            <p class="hint text-center mt-2">Same plan + same photos → the same home, every time (and it does not count again).</p>
           }
         </section>
 
         <!-- Apartments -->
         <section>
-          <h2 class="section-title mb-3">Your apartments</h2>
+          <h2 class="section-title mb-3">Your tours</h2>
           @if (!apartments().length) {
             <div class="panel text-sm opacity-60">Nothing yet. Build one from a floor plan.</div>
           }

@@ -1,5 +1,5 @@
 /**
- * "Demo three.js" apartments. Mirrors furniture-visualization-api/src/modules/apartment/apartment.types.ts
+ * 3D Home Tour apartments. Mirrors furniture-visualization-api/src/modules/apartment/apartment.types.ts
  * (ApartmentSpec) — keep the two in sync.
  *
  * Metres, Y up. Plan image x → +X, plan image y (down) → +Z. Models face +Z at yaw 0.
@@ -131,4 +131,12 @@ export interface ApartmentMedia {
   plan: string | null;
   photos: { image: string; room: string | null }[];
   photoCount: number;
+}
+
+/** New tours allowed per rolling 30 days (GET /apartment/quota). */
+export interface TourQuota {
+  plan: string;
+  used: number;
+  limit: number;
+  remaining: number;
 }

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { buildProcedural } from '../scan-viewer/procedural-furniture';
+import { buildProcedural } from './procedural-furniture';
 import { FurnitureId } from '../models/apartment.model';
 
 /**
- * Kitchen and bathroom fixtures for "Demo three.js" apartments, in the same style as
- * scan-viewer/procedural-furniture.ts: primitives only, real sizes (metres), origin at the bottom centre,
+ * Kitchen and bathroom fixtures for 3D Home Tour apartments, in the same style as
+ * procedural-furniture.ts: primitives only, real sizes (metres), origin at the bottom centre,
  * front facing +Z. Everything else comes from that catalog.
  */
 const FIXTURES = new Set<FurnitureId>(['kitchen-counter', 'kitchen-island', 'fridge', 'toilet', 'vanity', 'bathtub', 'shower', 'washer']);

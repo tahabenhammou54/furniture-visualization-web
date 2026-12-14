@@ -62,25 +62,17 @@ export const routes: Routes = [
           import('../flooring/flooring.page').then((m) => m.FlooringPage),
       },
       {
-        path: 'scan',
+        path: 'home-tour',
         loadComponent: () =>
-          import('../scan/scan.page').then((m) => m.ScanPage),
+          import('../home-tour/home-tour.page').then((m) => m.HomeTourPage),
       },
       {
-        path: 'scan/:id',
+        path: 'home-tour/:id',
         loadComponent: () =>
-          import('../scan-viewer/scan-viewer.page').then((m) => m.ScanViewerPage),
+          import('../home-tour/apartment-viewer.page').then((m) => m.ApartmentViewerPage),
       },
-      {
-        path: 'demo-threejs',
-        loadComponent: () =>
-          import('../demo-threejs/demo-threejs.page').then((m) => m.DemoThreejsPage),
-      },
-      {
-        path: 'demo-threejs/:id',
-        loadComponent: () =>
-          import('../demo-threejs/apartment-viewer.page').then((m) => m.ApartmentViewerPage),
-      },
+      { path: 'demo-threejs', redirectTo: 'home-tour', pathMatch: 'full' },
+      { path: 'demo-threejs/:id', redirectTo: 'home-tour/:id' },
       {
         path: 'result/:id',
         loadComponent: () =>

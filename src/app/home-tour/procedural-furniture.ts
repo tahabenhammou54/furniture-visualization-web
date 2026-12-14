@@ -4,77 +4,8 @@ import * as THREE from 'three';
  * Parametric furniture built from primitives: no assets, no licences, instant.
  * Real-world sizes (metres). Every model has its origin at the bottom centre, front facing +Z.
  * Materials are physically based (fabric sheen, wood grain, lacquer, metal) so they read as real
- * furniture under the 3D model's lighting; "Render photoreal" still turns them into real photos.
+ * furniture under the 3D home's lighting.
  */
-export interface CatalogItem {
-  id: string;
-  nameKey: string;
-  icon: string;
-  size: [number, number, number]; // width, height, depth
-  color: string;
-  category: 'seating' | 'tables' | 'beds' | 'storage' | 'decor';
-}
-
-export const FURNITURE_CATALOG: CatalogItem[] = [
-  { id: 'sofa-3', nameKey: 'scan.cat.sofa', icon: 'bed-outline', size: [2.1, 0.85, 0.92], color: '#7d8a7a', category: 'seating' },
-  { id: 'sofa-l', nameKey: 'scan.cat.sofa_l', icon: 'bed-outline', size: [2.6, 0.85, 1.7], color: '#b9ad99', category: 'seating' },
-  { id: 'armchair', nameKey: 'scan.cat.armchair', icon: 'cafe-outline', size: [0.85, 0.9, 0.85], color: '#c98b5e', category: 'seating' },
-  { id: 'chair', nameKey: 'scan.cat.chair', icon: 'cafe-outline', size: [0.46, 0.85, 0.5], color: '#8a6a4a', category: 'seating' },
-  { id: 'stool', nameKey: 'scan.cat.stool', icon: 'ellipse-outline', size: [0.4, 0.46, 0.4], color: '#a77b52', category: 'seating' },
-  { id: 'bench', nameKey: 'scan.cat.bench', icon: 'remove-outline', size: [1.2, 0.45, 0.38], color: '#a77b52', category: 'seating' },
-  { id: 'ottoman', nameKey: 'scan.cat.ottoman', icon: 'ellipse-outline', size: [0.55, 0.42, 0.55], color: '#c2a68a', category: 'seating' },
-  { id: 'coffee-table', nameKey: 'scan.cat.coffee_table', icon: 'square-outline', size: [1.1, 0.42, 0.6], color: '#a77b52', category: 'tables' },
-  { id: 'dining-table', nameKey: 'scan.cat.dining_table', icon: 'square-outline', size: [1.6, 0.75, 0.9], color: '#9c7650', category: 'tables' },
-  { id: 'round-table', nameKey: 'scan.cat.round_table', icon: 'ellipse-outline', size: [1.0, 0.75, 1.0], color: '#d8cbb5', category: 'tables' },
-  { id: 'desk', nameKey: 'scan.cat.desk', icon: 'desktop-outline', size: [1.4, 0.75, 0.7], color: '#e7e1d7', category: 'tables' },
-  { id: 'bed-double', nameKey: 'scan.cat.bed_double', icon: 'bed-outline', size: [1.6, 1.0, 2.1], color: '#e9e4da', category: 'beds' },
-  { id: 'bed-single', nameKey: 'scan.cat.bed_single', icon: 'bed-outline', size: [0.95, 0.9, 2.05], color: '#dfe6ea', category: 'beds' },
-  { id: 'nightstand', nameKey: 'scan.cat.nightstand', icon: 'cube-outline', size: [0.5, 0.55, 0.4], color: '#b08560', category: 'storage' },
-  { id: 'dresser', nameKey: 'scan.cat.dresser', icon: 'file-tray-stacked-outline', size: [1.2, 0.8, 0.48], color: '#e7e1d7', category: 'storage' },
-  { id: 'wardrobe', nameKey: 'scan.cat.wardrobe', icon: 'cube-outline', size: [1.5, 2.1, 0.6], color: '#efece6', category: 'storage' },
-  { id: 'bookshelf', nameKey: 'scan.cat.bookshelf', icon: 'library-outline', size: [0.9, 1.9, 0.35], color: '#c7a17a', category: 'storage' },
-  { id: 'tv-unit', nameKey: 'scan.cat.tv_unit', icon: 'tv-outline', size: [1.8, 0.5, 0.42], color: '#3d3a37', category: 'storage' },
-  { id: 'tv', nameKey: 'scan.cat.tv', icon: 'tv-outline', size: [1.25, 0.78, 0.22], color: '#1d1e20', category: 'decor' },
-  { id: 'rug', nameKey: 'scan.cat.rug', icon: 'grid-outline', size: [2.0, 0.015, 1.4], color: '#c2a68a', category: 'decor' },
-  { id: 'plant', nameKey: 'scan.cat.plant', icon: 'leaf-outline', size: [0.5, 1.3, 0.5], color: '#4f7a4a', category: 'decor' },
-  { id: 'floor-lamp', nameKey: 'scan.cat.floor_lamp', icon: 'bulb-outline', size: [0.4, 1.6, 0.4], color: '#e9dcc0', category: 'decor' },
-  { id: 'table-lamp', nameKey: 'scan.cat.table_lamp', icon: 'bulb-outline', size: [0.3, 0.5, 0.3], color: '#e9dcc0', category: 'decor' },
-  { id: 'curtain', nameKey: 'scan.cat.curtain', icon: 'reorder-four-outline', size: [1.6, 2.4, 0.1], color: '#e4dccd', category: 'decor' },
-  { id: 'picture-frame', nameKey: 'scan.cat.picture_frame', icon: 'image-outline', size: [0.7, 0.9, 0.03], color: '#c98b5e', category: 'decor' },
-  { id: 'mirror', nameKey: 'scan.cat.mirror', icon: 'ellipse-outline', size: [0.6, 1.0, 0.03], color: '#b9a27a', category: 'decor' },
-];
-
-/** Scanned-object label (worker prompt) → catalog model used to show it in the clean 3D model. */
-export function catalogForLabel(label: string, size: [number, number, number]): string {
-  const [w, h] = size;
-  switch (label) {
-    case 'sofa': return 'sofa-3';
-    case 'armchair': return 'armchair';
-    case 'chair': return 'chair';
-    case 'bed': return w < 1.25 ? 'bed-single' : 'bed-double';
-    case 'table': return Math.abs(size[0] - size[2]) < 0.15 ? 'round-table' : 'dining-table';
-    case 'coffee table': return 'coffee-table';
-    case 'desk': return 'desk';
-    case 'cabinet':
-    case 'dresser': return h > 1.3 ? 'wardrobe' : 'dresser';
-    case 'wardrobe': return 'wardrobe';
-    case 'nightstand': return 'nightstand';
-    case 'shelf':
-    case 'bookshelf': return h < 1.0 ? 'tv-unit' : 'bookshelf';
-    case 'tv': return 'tv';
-    case 'lamp': return h > 1.0 ? 'floor-lamp' : 'table-lamp';
-    case 'rug': return 'rug';
-    case 'plant': return 'plant';
-    case 'stool': return 'stool';
-    case 'bench': return 'bench';
-    case 'ottoman': return 'ottoman';
-    case 'curtain': return 'curtain';
-    case 'picture frame': return 'picture-frame';
-    case 'mirror': return 'mirror';
-    default: return 'box';
-  }
-}
-
 // ─────────────────────────────────────────────────────────────
 // Materials
 // ─────────────────────────────────────────────────────────────

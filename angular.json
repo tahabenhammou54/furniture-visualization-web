@@ -32,10 +32,7 @@
               {
                 "glob": "**/*",
                 "input": "src/assets",
-                "output": "assets",
-                "ignore": [
-                  "demo-scan/**"
-                ]
+                "output": "assets"
               },
               {
                 "glob": "**/*",
@@ -52,10 +49,7 @@
               "src/llms.txt",
               "src/manifest.webmanifest"
             ],
-            "styles": [
-              "src/global.scss",
-              "src/theme/variables.scss"
-            ],
+            "styles": ["src/global.scss", "src/theme/variables.scss"],
             "scripts": [],
             "browser": "src/main.ts"
           },
@@ -86,36 +80,7 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true,
-              "namedChunks": true,
-              "assets": [
-                {
-                  "glob": "**/*",
-                  "input": "src/assets",
-                  "output": "assets",
-                  "ignore": [
-                    "demo-scan/**"
-                  ]
-                },
-                {
-                  "glob": "**/*",
-                  "input": "public",
-                  "output": ""
-                },
-                {
-                  "glob": "favicon.ico",
-                  "input": "src/assets/icon",
-                  "output": ""
-                },
-                "src/robots.txt",
-                "src/sitemap.xml",
-                "src/llms.txt",
-                "src/manifest.webmanifest",
-                {
-                  "glob": "**/*",
-                  "input": "src/assets/demo-scan",
-                  "output": "assets/demo-scan"
-                }
-              ]
+              "namedChunks": true
             },
             "ci": {
               "progress": false
@@ -159,10 +124,7 @@
                 "output": "assets"
               }
             ],
-            "styles": [
-              "src/global.scss",
-              "src/theme/variables.scss"
-            ],
+            "styles": ["src/global.scss", "src/theme/variables.scss"],
             "scripts": []
           },
           "configurations": {
@@ -175,10 +137,7 @@
         "lint": {
           "builder": "@angular-eslint/builder:lint",
           "options": {
-            "lintFilePatterns": [
-              "src/**/*.ts",
-              "src/**/*.html"
-            ]
+            "lintFilePatterns": ["src/**/*.ts", "src/**/*.html"]
           }
         }
       }

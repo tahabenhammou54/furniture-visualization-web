@@ -3,7 +3,6 @@ import * as THREE from 'three';
 /** Procedurally drawn floor textures (canvas) — no image assets needed. 1 texture repeat = `tileM` metres. */
 export interface FloorMaterialDef {
   id: string;
-  nameKey: string;
   swatch: string;
   tileM: number;
   roughness: number;
@@ -96,14 +95,14 @@ function noise(base: [number, number, number], amount: number) {
 }
 
 export const FLOOR_MATERIALS: FloorMaterialDef[] = [
-  { id: 'oak', nameKey: 'scan.floor.oak', swatch: '#c49a6c', tileM: 2.0, roughness: 0.5, draw: planks([196, 154, 108], 0.18, 10) },
-  { id: 'walnut', nameKey: 'scan.floor.walnut', swatch: '#6e4a30', tileM: 2.0, roughness: 0.45, draw: planks([110, 74, 48], 0.22, 10) },
-  { id: 'light-wood', nameKey: 'scan.floor.light_wood', swatch: '#e3cfae', tileM: 2.0, roughness: 0.55, draw: planks([227, 207, 174], 0.12, 12) },
-  { id: 'marble', nameKey: 'scan.floor.marble', swatch: '#ecebe8', tileM: 1.8, roughness: 0.16, draw: tiles('#efeeeb', '#c9c6c0', 3, true) },
-  { id: 'terracotta', nameKey: 'scan.floor.terracotta', swatch: '#b8653f', tileM: 1.2, roughness: 0.7, draw: tiles('#b8653f', '#d7c2a8', 4) },
-  { id: 'grey-tile', nameKey: 'scan.floor.grey_tile', swatch: '#8f9193', tileM: 1.8, roughness: 0.35, draw: tiles('#8f9193', '#6d6f71', 3) },
-  { id: 'concrete', nameKey: 'scan.floor.concrete', swatch: '#a7a49e', tileM: 3.0, roughness: 0.85, draw: noise([167, 164, 158], 0.12) },
-  { id: 'carpet', nameKey: 'scan.floor.carpet', swatch: '#b9b0a2', tileM: 1.0, roughness: 1.0, draw: noise([185, 176, 162], 0.25) },
+  { id: 'oak', swatch: '#c49a6c', tileM: 2.0, roughness: 0.5, draw: planks([196, 154, 108], 0.18, 10) },
+  { id: 'walnut', swatch: '#6e4a30', tileM: 2.0, roughness: 0.45, draw: planks([110, 74, 48], 0.22, 10) },
+  { id: 'light-wood', swatch: '#e3cfae', tileM: 2.0, roughness: 0.55, draw: planks([227, 207, 174], 0.12, 12) },
+  { id: 'marble', swatch: '#ecebe8', tileM: 1.8, roughness: 0.16, draw: tiles('#efeeeb', '#c9c6c0', 3, true) },
+  { id: 'terracotta', swatch: '#b8653f', tileM: 1.2, roughness: 0.7, draw: tiles('#b8653f', '#d7c2a8', 4) },
+  { id: 'grey-tile', swatch: '#8f9193', tileM: 1.8, roughness: 0.35, draw: tiles('#8f9193', '#6d6f71', 3) },
+  { id: 'concrete', swatch: '#a7a49e', tileM: 3.0, roughness: 0.85, draw: noise([167, 164, 158], 0.12) },
+  { id: 'carpet', swatch: '#b9b0a2', tileM: 1.0, roughness: 1.0, draw: noise([185, 176, 162], 0.25) },
 ];
 
 const cache = new Map<string, THREE.CanvasTexture>();
@@ -126,15 +125,3 @@ export function floorTexture(id: string): { texture: THREE.CanvasTexture; tileM:
   }
   return { texture: tex, tileM: def.tileM, roughness: def.roughness };
 }
-
-export const WALL_COLORS: { hex: string; nameKey: string }[] = [
-  { hex: '#f4f1ea', nameKey: 'scan.paint.warm_white' },
-  { hex: '#e8dcc8', nameKey: 'scan.paint.sand' },
-  { hex: '#c9d4c1', nameKey: 'scan.paint.sage' },
-  { hex: '#a9c0cc', nameKey: 'scan.paint.sky' },
-  { hex: '#d9b7a6', nameKey: 'scan.paint.blush' },
-  { hex: '#7d8f7a', nameKey: 'scan.paint.olive' },
-  { hex: '#4f6272', nameKey: 'scan.paint.navy' },
-  { hex: '#c56b4a', nameKey: 'scan.paint.terracotta' },
-  { hex: '#3b3b3b', nameKey: 'scan.paint.charcoal' },
-];

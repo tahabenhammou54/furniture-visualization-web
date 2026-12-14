@@ -5,7 +5,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { floorTexture } from '../scan-viewer/floor-materials';
+import { floorTexture } from './floor-materials';
 import { ApartmentDesign, ApartmentSpec, AptFurniture, AptOpening, AptRoom, AptWall, FloorId, FurnitureId } from '../models/apartment.model';
 import { buildFurniture } from './apartment-fixtures';
 import { pieceOf } from './apartment-catalog';
