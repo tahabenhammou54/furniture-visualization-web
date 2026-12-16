@@ -281,6 +281,30 @@
           <span class="rail-sep"></span>
           <button type="button" class="rail-btn" [class.on]="infoOpen()" (click)="pop('info')" title="About this tour"><ion-icon name="information-circle-outline"></ion-icon></button>
           <button type="button" class="rail-btn" [class.on]="helpOpen()" (click)="pop('help')" title="Controls"><ion-icon name="help-outline"></ion-icon></button>
+          @if (!localSpec()) {
+            <button type="button" class="rail-btn" [class.on]="reportOpen()" (click)="pop('report')" title="Report AI-made content" aria-label="Report AI-made content"><ion-icon name="flag-outline"></ion-icon></button>
+          }
+        </div>
+      }
+
+      <!-- Report AI-made content (app store rule for anything an AI produced) -->
+      @if (reportOpen()) {
+        <div class="pop hud">
+          <div class="pop-head">Report this tour <button type="button" class="pop-x" (click)="reportOpen.set(false)" aria-label="Close"><ion-icon name="close-outline"></ion-icon></button></div>
+          @if (reported()) {
+            <p class="pop-foot">Reported. Thank you: our team will review it.</p>
+          } @else {
+            <p class="pop-foot report-lead">This home and its furniture were made by AI from your plan and photos. Tell us if something in it is offensive or should not be there.</p>
+            <div class="report-reasons">
+              @for (r of reportReasons; track r.value) {
+                <button type="button" class="report-reason" [class.on]="reportReason() === r.value" (click)="reportReason.set(r.value)">{{ r.label }}</button>
+              }
+            </div>
+            <textarea class="report-text" rows="2" maxlength="500" placeholder="Details (optional)" [ngModel]="reportDetails()" (ngModelChange)="reportDetails.set($event)"></textarea>
+            <div class="pop-actions">
+              <button type="button" class="btn-dark report-send" [disabled]="!reportReason() || reporting()" (click)="sendReport()"><ion-icon name="flag-outline"></ion-icon>{{ reporting() ? 'Sending…' : 'Send report' }}</button>
+            </div>
+          }
         </div>
       }
 

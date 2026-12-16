@@ -12,8 +12,10 @@ import {
   arrowUndoOutline, arrowRedoOutline, trashOutline, copyOutline, colorPaletteOutline, bookmarkOutline, scanOutline,
   reorderTwoOutline, locateOutline, brushOutline, returnUpBackOutline, returnUpForwardOutline,
   walkOutline, gitCompareOutline, imagesOutline, imageOutline, checkmarkOutline, bedOutline, cutOutline, footstepsOutline,
+  flagOutline,
 } from 'ionicons/icons';
 import { ApartmentService } from '../services/apartment.service';
+import { AuthService } from '../services/auth.service';
 import { ToastService } from '../services/toast.service';
 import { Apartment, ApartmentDesign, ApartmentMedia, ApartmentSpec, AptDetected, AptFurniture, AptRoom, FloorId, FurnitureId } from '../models/apartment.model';
 import { accentDesign, paletteOf, PALETTES, presetOf, PRESETS, styleDesign, StyleExtra, StylePreset } from './apartment-styles';
@@ -55,6 +57,20 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
   furniture = signal(true);
   infoOpen = signal(false);
   helpOpen = signal(false);
+  // report AI-made content (required by the app stores for anything an AI produced)
+  reportOpen = signal(false);
+  reportReason = signal('');
+  reportDetails = signal('');
+  reporting = signal(false);
+  reported = signal(false);
+  readonly reportReasons = [
+    { value: 'sexual', label: 'Sexual or explicit content' },
+    { value: 'violent', label: 'Violent or graphic content' },
+    { value: 'hateful', label: 'Hateful or discriminatory' },
+    { value: 'harassment', label: 'Harassment or bullying' },
+    { value: 'illegal', label: 'Illegal or dangerous' },
+    { value: 'other', label: 'Other offensive or wrong content' },
+  ];
   rebuilding = signal(false);
   time = signal<TimeOfDay>('day');
   lowWalls = signal(false);
@@ -163,6 +179,7 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
     private api: ApartmentService,
     private toast: ToastService,
     private zone: NgZone,
+    private auth: AuthService,
   ) {
     addIcons({
       arrowBackOutline, cubeOutline, mapOutline, enterOutline, layersOutline, downloadOutline, cloudUploadOutline,
@@ -171,6 +188,7 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
       arrowUndoOutline, arrowRedoOutline, trashOutline, copyOutline, colorPaletteOutline, bookmarkOutline, scanOutline,
       reorderTwoOutline, locateOutline, brushOutline, returnUpBackOutline, returnUpForwardOutline,
       walkOutline, gitCompareOutline, imagesOutline, imageOutline, checkmarkOutline, bedOutline, cutOutline, footstepsOutline,
+      flagOutline,
     });
     // pictures of the pieces found in the photos, made the first time the studio shows them
     effect(() => {
@@ -284,11 +302,26 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
   }
 
   /** Opens one of the rail's cards (closing the others), or closes it when it is already open. */
-  pop(which: 'info' | 'help') {
-    const open = which === 'info' ? this.infoOpen : this.helpOpen;
+  pop(which: 'info' | 'help' | 'report') {
+    const open = which === 'info' ? this.infoOpen : which === 'help' ? this.helpOpen : this.reportOpen;
     const on = !open();
-    this.infoOpen.set(false); this.helpOpen.set(false); this.mediaOpen.set(false);
+    this.infoOpen.set(false); this.helpOpen.set(false); this.mediaOpen.set(false); this.reportOpen.set(false);
     open.set(on);
+  }
+
+  async sendReport() {
+    if (!this.reportReason() || this.reporting()) return;
+    this.reporting.set(true);
+    try {
+      await firstValueFrom(this.api.report(this.id, this.reportReason(), this.reportDetails().trim() || undefined, this.auth.currentUser?._id));
+      this.reported.set(true);
+      this.reportOpen.set(false);
+      this.toast.success('Thanks. Our team will review this tour.');
+    } catch {
+      this.toast.error('Could not send the report. Please try again.');
+    } finally {
+      this.reporting.set(false);
+    }
   }
 
   zoom(f: number) { this.engine?.zoom(f); }
@@ -410,7 +443,7 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
     const on = !this.mediaOpen();
     this.mediaOpen.set(on);
     if (!on) return;
-    this.infoOpen.set(false); this.helpOpen.set(false);
+    this.infoOpen.set(false); this.helpOpen.set(false); this.reportOpen.set(false);
     if (this.media() || this.mediaLoading()) return;
     this.mediaLoading.set(true);
     this.api.media(this.id).subscribe({

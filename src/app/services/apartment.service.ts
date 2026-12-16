@@ -52,6 +52,16 @@ export class ApartmentService {
     return this.http.put<{ ok: boolean; savedAt: string }>(`${this.api}/${id}/design`, { design });
   }
 
+  /**
+   * Reports a tour's AI-made content (the app stores require a way to flag it without leaving the app).
+   * It goes to the same reports list as the image tools; `imageUrl` names the tour because that field is required.
+   */
+  report(id: string, reason: string, details: string | undefined, userId: string | undefined): Observable<{ id: string; status: string }> {
+    return this.http.post<{ id: string; status: string }>(`${environment.apiUrl}/reports`, {
+      userId, generationId: id, imageUrl: `home-tour:${id}`, reason, details,
+    });
+  }
+
   remove(id: string): Observable<{ ok: boolean }> {
     return this.http.delete<{ ok: boolean }>(`${this.api}/${id}`);
   }
