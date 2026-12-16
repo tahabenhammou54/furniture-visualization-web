@@ -10,7 +10,9 @@ export const paywallInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(req).pipe(
     catchError((err: HttpErrorResponse) => {
-      if (err.status === 402 && auth.token) {
+      // 402 = out of generations: show the plans. Not for the checkout's own calls: reloading the
+      // plans page there would wipe the message that says what went wrong with a payment.
+      if (err.status === 402 && auth.token && !req.url.includes('/subscription/')) {
         doc.defaultView!.location.href = '/tabs/subscription';
       }
       return throwError(() => err);
