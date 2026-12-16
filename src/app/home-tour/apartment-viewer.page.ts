@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, computed, ElementRef, NgZone, OnDestroy, signal, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, computed, effect, ElementRef, NgZone, OnDestroy, signal, untracked, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -15,12 +15,16 @@ import {
 } from 'ionicons/icons';
 import { ApartmentService } from '../services/apartment.service';
 import { ToastService } from '../services/toast.service';
-import { Apartment, ApartmentDesign, ApartmentMedia, ApartmentSpec, AptFurniture, AptRoom, FloorId, FurnitureId } from '../models/apartment.model';
+import { Apartment, ApartmentDesign, ApartmentMedia, ApartmentSpec, AptDetected, AptFurniture, AptRoom, FloorId, FurnitureId } from '../models/apartment.model';
 import { accentDesign, paletteOf, PALETTES, presetOf, PRESETS, styleDesign, StyleExtra, StylePreset } from './apartment-styles';
 import { ApartmentEngine, AptView, TimeOfDay } from './apartment-engine';
-import { APT_CATALOG, CATEGORIES, CatalogPiece, FLOORS, PIECE_COLORS, pieceOf, WALL_PAINTS } from './apartment-catalog';
+import { APT_CATALOG, CATEGORIES, CatalogPiece, familyOf, FLOORS, PIECE_COLORS, pieceOf, WALL_PAINTS } from './apartment-catalog';
+import { renderThumbs } from './piece-thumbs';
+import { CAN_FULLSCREEN, saveFile, TOUCH } from './platform';
 
 interface SavedVersion { name: string; savedAt: string; design: ApartmentDesign }
+/** The pieces the plan draws in one room, by kind; `missing` are the ones not standing where they are drawn. */
+interface PlanRoom { id: string; name: string; kinds: { kind: FurnitureId; name: string; total: number; missing: AptDetected[] }[] }
 
 @Component({
   selector: 'app-apartment-viewer',
@@ -55,6 +59,9 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
   time = signal<TimeOfDay>('day');
   lowWalls = signal(false);
   fullscreen = signal(false);
+  /** Fingers instead of a mouse and keys: the help and hints name touch gestures. */
+  readonly touch = TOUCH;
+  readonly canFullscreen = CAN_FULLSCREEN;
   presenting = signal(false);
   /** A spec loaded from a JSON file replaces the server one locally (not saved). */
   localSpec = signal(false);
@@ -91,6 +98,37 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
   /** bumps when the design changes, so finish swatches re-read the engine */
   private designTick = signal(0);
 
+  // furniture found on the plan and in the photos
+  scanning = signal(false);
+  /** Pictures of the pieces found in the photos, by AptDetected.id. */
+  thumbs = signal<Record<string, string>>({});
+  /** Everything found; undefined on a tour built before furniture was read. */
+  found = computed(() => this.spec()?.detected);
+  photoFinds = computed<AptDetected[]>(() => (this.found() ?? []).filter((d) => d.source === 'photo' && !!pieceOf(d.kind)));
+  planFinds = computed<PlanRoom[]>(() => {
+    this.designTick();
+    const rooms: PlanRoom[] = [];
+    for (const d of this.found() ?? []) {
+      const piece = pieceOf(d.kind);
+      if (d.source !== 'plan' || !piece) continue;
+      const id = d.room ?? '';
+      let room = rooms.find((r) => r.id === id);
+      if (!room) rooms.push(room = { id, name: this.roomName(id) || 'Home', kinds: [] });
+      let k = room.kinds.find((x) => x.kind === d.kind);
+      if (!k) room.kinds.push(k = { kind: d.kind, name: piece.name, total: 0, missing: [] });
+      k.total++;
+      if (!this.engine?.hasDetected(d)) k.missing.push(d);
+    }
+    return rooms;
+  });
+  planCount = computed(() => this.planFinds().reduce((n, r) => n + r.kinds.reduce((m, k) => m + k.total, 0), 0));
+  planMissing = computed(() => this.planFinds().reduce((n, r) => n + r.kinds.reduce((m, k) => m + k.missing.length, 0), 0));
+  /** Looks from the photos that fit the selected piece (a sofa for a sofa). */
+  looks = computed<AptDetected[]>(() => {
+    const s = this.selected();
+    return s ? this.photoFinds().filter((d) => !!d.model && d.model !== s.model && familyOf(d.kind) === familyOf(s.kind)) : [];
+  });
+
   rooms = computed<AptRoom[]>(() => (this.spec()?.rooms ?? []).filter((r) => r.type !== 'closet' || r.area >= 3));
   photoRooms = computed(() => (this.spec()?.rooms ?? []).filter((r) => r.fromPhoto).length);
   totalArea = computed(() => Math.round((this.spec()?.rooms ?? []).reduce((s, r) => s + r.area, 0) * 10) / 10);
@@ -116,6 +154,7 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
   private poll: ReturnType<typeof setInterval> | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private id = '';
+  private destroyed = false;
   private onFs = () => this.fullscreen.set(!!document.fullscreenElement);
 
   constructor(
@@ -133,6 +172,15 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
       reorderTwoOutline, locateOutline, brushOutline, returnUpBackOutline, returnUpForwardOutline,
       walkOutline, gitCompareOutline, imagesOutline, imageOutline, checkmarkOutline, bedOutline, cutOutline, footstepsOutline,
     });
+    // pictures of the pieces found in the photos, made the first time the studio shows them
+    effect(() => {
+      const list = this.photoFinds();
+      if (!this.editing() || !list.length) return;
+      const models = this.spec()?.models ?? {};
+      const have = untracked(this.thumbs);
+      const todo = list.filter((d) => !have[d.id]);
+      if (todo.length) setTimeout(() => { if (!this.destroyed) this.thumbs.update((t) => ({ ...t, ...renderThumbs(todo, models) })); });
+    });
   }
 
   async ngAfterViewInit() {
@@ -143,6 +191,7 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.destroyed = true;
     if (this.poll) clearInterval(this.poll);
     if (this.saveTimer) { clearTimeout(this.saveTimer); this.flushSave(); }
     document.removeEventListener('fullscreenchange', this.onFs);
@@ -161,6 +210,7 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
       if (this.poll) { clearInterval(this.poll); this.poll = null; }
       if (a.status === 'failed' || !a.spec) { this.error.set(a.error || 'This apartment could not be built.'); return; }
       this.show(a.spec, a.design ?? null);
+      if (a.scanning) this.findFurniture(); // a reading started before the page was opened: wait for it
     } catch {
       this.error.set('Apartment not found.');
     }
@@ -169,6 +219,7 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
   private show(spec: ApartmentSpec, design: ApartmentDesign | null) {
     this.closeCompare();
     this.engine?.dispose();
+    this.thumbs.set({});
     this.spec.set(spec);
     // engine callbacks fire from raw DOM events: run them in Angular's zone so the UI updates
     const inZone = <T>(fn: (v: T) => void) => (v: T) => this.zone.run(() => fn(v));
@@ -375,6 +426,61 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
     this.enter(room);
   }
 
+  // ── furniture from the plan and the photos ──
+  /**
+   * For a tour built before furniture was read: reads the pieces drawn on the plan and shown in the photos.
+   * The server works on it for a minute or so; this waits for the result.
+   */
+  async findFurniture() {
+    if (this.scanning() || this.localSpec()) return;
+    this.scanning.set(true);
+    try {
+      let a = await firstValueFrom(this.api.scan(this.id));
+      const t0 = Date.now();
+      while (a.scanning && Date.now() - t0 < 8 * 60_000) {
+        await new Promise((r) => setTimeout(r, 3000));
+        if (this.destroyed) return;
+        a = await firstValueFrom(this.api.get(this.id));
+      }
+      if (a.scanning) { this.toast.warning('Still reading your plan and photos. Open the tour again in a few minutes.'); return; }
+      if (a.scanError || !a.spec?.detected) { this.toast.error(a.scanError || 'We could not read the furniture right now. Please try again.'); return; }
+      this.apt.set(a);
+      this.spec.set(a.spec);
+      this.engine?.setModels(a.spec.models);
+      const n = a.spec.detected.length;
+      if (n) this.toast.success(`Found ${n} piece${n > 1 ? 's' : ''} of furniture on your plan and in your photos.`);
+      else this.toast.warning('No furniture was found on your plan or in your photos.');
+    } catch (e: any) {
+      this.toast.error(e?.error?.message || 'We could not read the furniture right now. Please try again.');
+    } finally {
+      this.scanning.set(false);
+    }
+  }
+
+  addFound(d: AptDetected | undefined) { if (d) this.engine?.addDetected(d); }
+  useLook(d: AptDetected) { this.engine?.applyDetected(d); }
+  kindName(kind: FurnitureId): string { return pieceOf(kind)?.name ?? 'Piece'; }
+
+  /** Furnishes the home again as the plan draws it and the photos show it, keeping walls and floors. */
+  async refurnish() {
+    if (this.rebuilding() || !this.engine) return;
+    if (!confirm('Furnish the home again from your plan and photos? The furniture you have now is replaced; wall colours and floors stay.')) return;
+    this.rebuilding.set(true);
+    try {
+      const keep = this.engine.design();
+      const a = await firstValueFrom(this.api.rebuild(this.id));
+      this.apt.set(a);
+      if (!a.spec) throw new Error('no spec');
+      this.show(a.spec, { rooms: keep.rooms, time: keep.time, furniture: a.spec.furniture });
+      this.onDesignChange(this.engine.design()); // the new furniture is now the saved design
+      this.toast.success('Furnished from your plan and photos.');
+    } catch {
+      this.toast.error('That did not work. Please try again.');
+    } finally {
+      this.rebuilding.set(false);
+    }
+  }
+
   add(kind: FurnitureId) { this.engine?.addPiece(kind); }
   rotate(deg: number) { this.engine?.rotateSelected(deg); }
   resize(f: number) { this.engine?.scaleSelected(f); }
@@ -455,14 +561,14 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
   exportDesign() {
     if (!this.engine) return;
     const blob = new Blob([JSON.stringify({ apartment: this.spec()?.name, version: 1, design: this.engine.design() }, null, 2)], { type: 'application/json' });
-    this.download(blob, `${slug(this.spec()?.name ?? 'apartment')}.layout.json`);
+    this.give(blob, `${slug(this.spec()?.name ?? 'apartment')}.layout.json`);
   }
 
   // ── files ──
   downloadJson() {
     const spec = this.spec();
     if (!spec) return;
-    this.download(new Blob([JSON.stringify(spec, null, 2)], { type: 'application/json' }), `${slug(spec.name)}.apartment.json`);
+    this.give(new Blob([JSON.stringify(spec, null, 2)], { type: 'application/json' }), `${slug(spec.name)}.apartment.json`);
   }
 
   /** Opens either a layout export (design) or a whole apartment JSON (spec). */
@@ -507,7 +613,7 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
   screenshot() {
     const url = this.engine?.snapshotImage();
     if (!url) return;
-    fetch(url).then((r) => r.blob()).then((b) => { this.download(b, `${slug(this.spec()?.name ?? 'apartment')}.jpg`); this.toast.success('Photo saved.'); });
+    fetch(url).then((r) => r.blob()).then((b) => this.give(b, `${slug(this.spec()?.name ?? 'apartment')}.jpg`, 'Photo saved.'));
   }
 
   roomName(id: string | null): string {
@@ -520,12 +626,14 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
     this.router.navigate(['/tabs/home-tour']);
   }
 
-  private download(blob: Blob, name: string) {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  /** Downloads the file on the website; in the phone app it opens the share sheet (closing it is not an error). */
+  private async give(blob: Blob, name: string, saved?: string) {
+    try {
+      const how = await saveFile(blob, name);
+      if (saved && how === 'saved') this.toast.success(saved);
+    } catch (e) {
+      if (!/cancel/i.test(String((e as Error)?.message ?? e))) this.toast.error('Could not save the file.');
+    }
   }
 }
 

@@ -24,6 +24,7 @@
                 <p>{{ cm(p.size[0]) }} × {{ cm(p.size[2]) }} × {{ cm(p.size[1]) }} cm · {{ roomName(p.room) }}</p>
               </div>
             </div>
+            @if (p.model && p.name) { <p class="piece-note"><ion-icon name="camera-outline"></ion-icon>Built from your photo: {{ p.name }}</p> }
 
             <div class="label">Turn and size</div>
             <div class="tiles">
@@ -43,6 +44,17 @@
               <label class="sw sw--custom" title="Custom colour"><input type="color" [value]="p.color" (change)="recolor($any($event.target).value)" /></label>
             </div>
 
+            @if (looks().length) {
+              <div class="label">As in your photos</div>
+              <div class="finds">
+                @for (d of looks(); track d.id) {
+                  <button type="button" class="find" (click)="useLook(d)" [title]="d.name">
+                    <span class="find-img" [style.background]="thumbs()[d.id] ? null : d.color">@if (thumbs()[d.id]; as t) { <img [src]="t" alt="" /> }</span>
+                    <span class="piece-text"><strong>{{ kindName(d.kind) }}</strong><small class="two">{{ d.name }}</small></span>
+                  </button>
+                }
+              </div>
+            }
             @if (alternatives().length) {
               <div class="label">Swap for</div>
               <div class="chips">
@@ -83,6 +95,52 @@
               }
               @case ('furniture') {
                 <p class="lead">Tap a piece in the home to edit it, or add a new one.</p>
+                @if (!localSpec()) {
+                  <div class="label first">From your plan and photos</div>
+                  @if (found() === undefined) {
+                    <button type="button" class="btn-solid wide" (click)="findFurniture()" [disabled]="scanning()">
+                      <ion-icon name="scan-outline" [class.spin]="scanning()"></ion-icon>{{ scanning() ? 'Reading your plan and photos…' : 'Find my furniture' }}
+                    </button>
+                    <p class="fine">{{ scanning() ? 'This takes a minute or two. You can keep working meanwhile.' : 'Reads the furniture drawn on your plan and shown in your photos, and rebuilds each piece in 3D.' }}</p>
+                  } @else if (!photoFinds().length && !planCount()) {
+                    <p class="empty">No furniture was found on your plan or in your photos.</p>
+                  } @else {
+                    <div class="finds">
+                      @for (d of photoFinds(); track d.id) {
+                        <button type="button" class="find" (click)="addFound(d)" [title]="d.name">
+                          <span class="find-img" [style.background]="thumbs()[d.id] ? null : d.color">@if (thumbs()[d.id]; as t) { <img [src]="t" alt="" /> }</span>
+                          <span class="piece-text">
+                            <strong>{{ kindName(d.kind) }}@if (d.count > 1) { <em>×{{ d.count }}</em> }</strong>
+                            <small class="two">{{ d.name }}</small>
+                            <small>{{ roomName(d.room) }} · {{ cm(d.size[0]) }} × {{ cm(d.size[2]) }} cm</small>
+                          </span>
+                          <span class="piece-add"><ion-icon name="add-outline"></ion-icon></span>
+                        </button>
+                      }
+                    </div>
+                    @if (planCount()) {
+                      <details class="plan-finds" [open]="planMissing() > 0">
+                        <summary>Drawn on your plan <span>{{ planCount() - planMissing() }} of {{ planCount() }} in place</span></summary>
+                        @for (r of planFinds(); track r.id) {
+                          <div class="plan-room">
+                            <span class="plan-name">{{ r.name }}</span>
+                            <div class="chips">
+                              @for (k of r.kinds; track k.kind) {
+                                <button type="button" class="chip chip--sm" [class.done]="!k.missing.length" [disabled]="!k.missing.length" (click)="addFound(k.missing[0])" [title]="k.missing.length ? 'Put it where the plan draws it' : 'In place'">
+                                  <ion-icon [name]="k.missing.length ? 'add-outline' : 'checkmark-outline'"></ion-icon>{{ k.name }}@if (k.total > 1) { ×{{ k.total }} }
+                                </button>
+                              }
+                            </div>
+                          </div>
+                        }
+                        @if (planMissing() > planCount() / 2) {
+                          <button type="button" class="btn-line wide mt" (click)="refurnish()" [disabled]="rebuilding()"><ion-icon name="refresh-outline" [class.spin]="rebuilding()"></ion-icon>Furnish the home from these</button>
+                        }
+                      </details>
+                    }
+                  }
+                  <div class="label">Catalogue</div>
+                }
                 <div class="chips">
                   @for (c of categories; track c) { <button type="button" class="chip" [class.on]="category() === c" (click)="category.set(c)">{{ c }}</button> }
                 </div>
@@ -216,7 +274,9 @@
           <span class="rail-sep"></span>
           <button type="button" class="rail-btn" [class.on]="mediaOpen()" (click)="toggleMedia()" title="Photos and plan"><ion-icon name="images-outline"></ion-icon></button>
           <button type="button" class="rail-btn" (click)="screenshot()" title="Save a picture"><ion-icon name="camera-outline"></ion-icon></button>
-          <button type="button" class="rail-btn" (click)="toggleFullscreen()" [title]="fullscreen() ? 'Exit full screen' : 'Full screen'"><ion-icon [name]="fullscreen() ? 'contract-outline' : 'expand-outline'"></ion-icon></button>
+          @if (canFullscreen) {
+            <button type="button" class="rail-btn" (click)="toggleFullscreen()" [title]="fullscreen() ? 'Exit full screen' : 'Full screen'"><ion-icon [name]="fullscreen() ? 'contract-outline' : 'expand-outline'"></ion-icon></button>
+          }
           <button type="button" class="rail-btn" (click)="presenting.set(true)" title="Hide controls"><ion-icon name="eye-off-outline"></ion-icon></button>
           <span class="rail-sep"></span>
           <button type="button" class="rail-btn" [class.on]="infoOpen()" (click)="pop('info')" title="About this tour"><ion-icon name="information-circle-outline"></ion-icon></button>
@@ -227,23 +287,41 @@
       @if (helpOpen()) {
         <div class="pop hud">
           <div class="pop-head">Getting around <button type="button" class="pop-x" (click)="helpOpen.set(false)" aria-label="Close"><ion-icon name="close-outline"></ion-icon></button></div>
-          <dl class="keys">
-            <dt>Look around</dt><dd><kbd>Drag</kbd></dd>
-            <dt>Zoom</dt><dd><kbd>Scroll</kbd> <kbd>+</kbd> <kbd>−</kbd></dd>
-            <dt>Go into a room</dt><dd>Tap its floor</dd>
-            <dt>Walk</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</dd>
-            <dt>Walk faster</dt><dd><kbd>Shift</kbd></dd>
-            <dt>Walk to a spot</dt><dd>Tap the floor</dd>
-          </dl>
-          <div class="pop-sub">Redesign</div>
-          <dl class="keys">
-            <dt>Move a piece</dt><dd><kbd>Drag</kbd></dd>
-            <dt>Move art or a mirror</dt><dd>Drag along a wall</dd>
-            <dt>Turn</dt><dd><kbd>R</kbd> / <kbd>Shift</kbd><kbd>R</kbd></dd>
-            <dt>Copy</dt><dd><kbd>Ctrl</kbd><kbd>D</kbd></dd>
-            <dt>Remove</dt><dd><kbd>Del</kbd></dd>
-            <dt>Undo / redo</dt><dd><kbd>Ctrl</kbd><kbd>Z</kbd> / <kbd>Ctrl</kbd><kbd>Y</kbd></dd>
-          </dl>
+          @if (touch) {
+            <dl class="keys">
+              <dt>Look around</dt><dd>Drag with one finger</dd>
+              <dt>Zoom</dt><dd>Pinch, or <kbd>+</kbd> <kbd>−</kbd></dd>
+              <dt>Slide the view</dt><dd>Drag with two fingers</dd>
+              <dt>Go into a room</dt><dd>Tap its floor</dd>
+              <dt>Walk to a spot</dt><dd>Tap the floor</dd>
+            </dl>
+            <div class="pop-sub">Redesign</div>
+            <dl class="keys">
+              <dt>Pick a piece</dt><dd>Tap it</dd>
+              <dt>Move a piece</dt><dd>Drag it</dd>
+              <dt>Move art or a mirror</dt><dd>Drag along a wall</dd>
+              <dt>Turn, copy, remove</dt><dd>Buttons in the panel</dd>
+              <dt>Undo / redo</dt><dd>Arrows at the top of the panel</dd>
+            </dl>
+          } @else {
+            <dl class="keys">
+              <dt>Look around</dt><dd><kbd>Drag</kbd></dd>
+              <dt>Zoom</dt><dd><kbd>Scroll</kbd> <kbd>+</kbd> <kbd>−</kbd></dd>
+              <dt>Go into a room</dt><dd>Tap its floor</dd>
+              <dt>Walk</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</dd>
+              <dt>Walk faster</dt><dd><kbd>Shift</kbd></dd>
+              <dt>Walk to a spot</dt><dd>Tap the floor</dd>
+            </dl>
+            <div class="pop-sub">Redesign</div>
+            <dl class="keys">
+              <dt>Move a piece</dt><dd><kbd>Drag</kbd></dd>
+              <dt>Move art or a mirror</dt><dd>Drag along a wall</dd>
+              <dt>Turn</dt><dd><kbd>R</kbd> / <kbd>Shift</kbd><kbd>R</kbd></dd>
+              <dt>Copy</dt><dd><kbd>Ctrl</kbd><kbd>D</kbd></dd>
+              <dt>Remove</dt><dd><kbd>Del</kbd></dd>
+              <dt>Undo / redo</dt><dd><kbd>Ctrl</kbd><kbd>Z</kbd> / <kbd>Ctrl</kbd><kbd>Y</kbd></dd>
+            </dl>
+          }
         </div>
       }
 
@@ -303,7 +381,7 @@
           @if (!editing()) {
             <div class="hint">
               @if (compare()) { Both sides move together · left is your layout }
-              @else if (view() === 'room') { Drag to look · W A S D to walk · tap a piece to edit it }
+              @else if (view() === 'room') { @if (touch) { Drag to look · tap the floor to walk · tap a piece to edit it } @else { Drag to look · W A S D to walk · tap a piece to edit it } }
               @else { Tap a room to step inside · tap a piece to edit it }
             </div>
           }

@@ -40,6 +40,14 @@ export class ApartmentService {
     return this.http.post<Apartment>(`${this.api}/${id}/rebuild`, {});
   }
 
+  /**
+   * Starts reading the furniture on the plan and in the photos of a tour built before that was done. The answer
+   * has `scanning: true`; poll get() until it is false, then spec.detected holds what was found.
+   */
+  scan(id: string): Observable<Apartment> {
+    return this.http.post<Apartment>(`${this.api}/${id}/scan`, {});
+  }
+
   saveDesign(id: string, design: ApartmentDesign): Observable<{ ok: boolean; savedAt: string }> {
     return this.http.put<{ ok: boolean; savedAt: string }>(`${this.api}/${id}/design`, { design });
   }

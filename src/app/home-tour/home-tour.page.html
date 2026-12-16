@@ -45,7 +45,7 @@
                 <img [src]="planUrl()" alt="Floor plan" class="plan-preview" />
               } @else {
                 <ion-icon name="map-outline" class="drop-icon"></ion-icon>
-                <span class="font-semibold text-sm">Drop the floor plan or click to choose</span>
+                <span class="font-semibold text-sm">{{ touch ? 'Tap to choose the floor plan' : 'Drop the floor plan or click to choose' }}</span>
               }
             </label>
 
@@ -87,7 +87,7 @@
             @if (quota(); as q) {
               <p class="quota" [class.quota--out]="q.remaining <= 0">
                 {{ q.remaining }} of {{ q.limit }} new tours left this month
-                @if (q.remaining <= 0 || q.plan === 'free') { · <button type="button" class="quota-link" (click)="upgrade()">Get more</button> }
+                @if (canUpgrade && (q.remaining <= 0 || q.plan === 'free')) { · <button type="button" class="quota-link" (click)="upgrade()">Get more</button> }
               </p>
             }
             <p class="hint text-center mt-2">Same plan + same photos → the same home, every time (and it does not count again).</p>

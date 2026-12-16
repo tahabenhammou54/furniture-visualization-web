@@ -12,8 +12,11 @@ import {
   alertCircleOutline, checkmarkCircle, timeOutline,
 } from 'ionicons/icons';
 import { ApartmentService } from '../services/apartment.service';
+import { AuthService } from '../services/auth.service';
+import { AuthModalService } from '../services/auth-modal.service';
 import { ToastService } from '../services/toast.service';
 import { Apartment, TourQuota } from '../models/apartment.model';
+import { CAN_UPGRADE, TOUCH } from './platform';
 
 const MAX_PHOTOS = 12;
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -44,10 +47,18 @@ export class HomeTourPage implements OnInit, OnDestroy {
   busy = signal(false);
   job = signal<Apartment | null>(null);
   dragOver = signal<'plan' | 'photos' | null>(null);
+  readonly canUpgrade = CAN_UPGRADE;
+  readonly touch = TOUCH;
 
   private poll: ReturnType<typeof setInterval> | null = null;
 
-  constructor(private apartmentsApi: ApartmentService, private router: Router, private toast: ToastService) {
+  constructor(
+    private apartmentsApi: ApartmentService,
+    private router: Router,
+    private toast: ToastService,
+    private auth: AuthService,
+    private authModal: AuthModalService,
+  ) {
     addIcons({
       arrowBackOutline, mapOutline, imagesOutline, closeOutline, sparklesOutline, trashOutline, cubeOutline,
       alertCircleOutline, checkmarkCircle, timeOutline,
@@ -65,6 +76,7 @@ export class HomeTourPage implements OnInit, OnDestroy {
   }
 
   async refresh() {
+    if (!this.auth.token) return; // tours belong to an account: nothing to list before signing in
     await Promise.all([
       firstValueFrom(this.apartmentsApi.list()).then((l) => this.apartments.set(l), () => undefined),
       firstValueFrom(this.apartmentsApi.quota()).then((q) => this.quota.set(q), () => undefined),
@@ -133,6 +145,11 @@ export class HomeTourPage implements OnInit, OnDestroy {
   async build() {
     const plan = this.plan();
     if (!plan || this.busy()) return;
+    // tours are kept with the account: sign in first, then carry on with the same plan and photos
+    if (!this.auth.token) { this.authModal.open(async () => { await this.refresh(); this.build(); }); return; }
+    // where there is no plans page to go to, say so here instead of asking the server for a refusal
+    const q = this.quota();
+    if (!CAN_UPGRADE && q && q.remaining <= 0) { this.toast.warning('Your 3D home tours for this month are used. Each one comes back 30 days after you made it.'); return; }
     this.busy.set(true);
     try {
       const apt = await firstValueFrom(

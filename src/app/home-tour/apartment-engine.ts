@@ -6,9 +6,10 @@ import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { floorTexture } from './floor-materials';
-import { ApartmentDesign, ApartmentSpec, AptFurniture, AptOpening, AptRoom, AptWall, FloorId, FurnitureId } from '../models/apartment.model';
+import { ApartmentDesign, ApartmentSpec, AptDetected, AptFurniture, AptOpening, AptRoom, AptWall, FloorId, FurnitureId, FurnitureModel } from '../models/apartment.model';
 import { buildFurniture } from './apartment-fixtures';
-import { pieceOf } from './apartment-catalog';
+import { familyOf, pieceOf } from './apartment-catalog';
+import { buildModel } from './furniture-model';
 import { loadVisitor, simpleVisitor, STRIDE, Visitor } from './apartment-visitor';
 
 /**
@@ -26,6 +27,11 @@ export type TimeOfDay = 'day' | 'golden';
 
 export interface EngineOptions {
   ambientOcclusion?: boolean;
+  /**
+   * Where the picture quality starts: 0 = everything, 1 = no contact shading and lighter shadows, 2 = also fewer
+   * pixels. Left out, phones start at 1 and the rest at 0. It steps down by itself when frames come slowly.
+   */
+  quality?: 0 | 1 | 2;
   onRoomClick?: (roomId: string) => void;
   onRoomChange?: (roomId: string | null) => void;
   onSelect?: (piece: AptFurniture | null) => void;
@@ -38,16 +44,29 @@ export interface EngineOptions {
 interface RoomFinish { wallColor: string; floor: FloorId; floorColor: string }
 interface Snapshot { furniture: AptFurniture[]; finishes: [string, RoomFinish][]; style?: { preset: string; palette: string } }
 interface Box2 { x0: number; z0: number; x1: number; z1: number }
-interface PlaceOptions { size?: [number, number, number]; color?: string; yaw?: number; y?: number; near?: [number, number]; room?: string }
+interface PlaceOptions { size?: [number, number, number]; color?: string; yaw?: number; y?: number; near?: [number, number]; room?: string; model?: string; name?: string }
+/** A floor-standing piece someone walks around: its centre, the cos / sin of its turn, half width and depth, and how high it stands. */
+interface Obstacle { id: string; x: number; z: number; c: number; s: number; hw: number; hd: number; top: number }
 
 const WALL_TOP = '#4b4944';
 const OUTSIDE_FACE = '#e7e3da';
 const CUT_HEIGHT = 1.15;
 const EYE = 1.6;
+/** How close a walker's centre comes to furniture (m). */
+const BODY = 0.2;
+/** Seats slide under tables: these pairs may overlap. */
+const SEATS = new Set<FurnitureId>(['chair', 'stool', 'bench', 'ottoman']);
+const TABLES = new Set<FurnitureId>(['dining-table', 'round-table', 'desk', 'kitchen-island', 'coffee-table', 'kitchen-counter']);
 const SKY: Record<TimeOfDay, { bg: string; sun: number; sunI: number; hemiI: number; hemi: number; dir: [number, number, number] }> = {
   day: { bg: '#efede6', sun: 0xfff1e0, sunI: 2.0, hemiI: 1.0, hemi: 0xfffaf2, dir: [0.35, 1.0, 0.25] },
   golden: { bg: '#f2e8d9', sun: 0xffc994, sunI: 2.3, hemiI: 0.8, hemi: 0xfff1e2, dir: [0.95, 0.38, 0.3] },
 };
+
+/** A phone: a finger is the main pointer and the screen is small. */
+const PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+  && Math.min(window.screen?.width ?? 9999, window.screen?.height ?? 9999) < 820;
+/** Shadow map size for each quality level. */
+const SHADOW_MAP = [4096, 2048, 1024] as const;
 
 export class ApartmentEngine {
   private renderer: THREE.WebGLRenderer;
@@ -59,6 +78,7 @@ export class ApartmentEngine {
   private ceilingGroup = new THREE.Group();
   private furnitureGroup = new THREE.Group();
   private floorMeshes: THREE.Mesh[] = [];
+  private solidMeshes: THREE.Mesh[] = [];
   private wallMeshes: { mesh: THREE.Object3D; outward: THREE.Vector3 | null; center: THREE.Vector3 }[] = [];
   private doorLeaves: THREE.Object3D[] = [];
   private overlay: THREE.Mesh | null = null;
@@ -71,6 +91,9 @@ export class ApartmentEngine {
   private anim: { from: [THREE.Vector3, THREE.Vector3]; to: [THREE.Vector3, THREE.Vector3]; t0: number; dur: number } | null = null;
   private disposed = false;
   private lastT = performance.now();
+  /** Picture quality in use (see EngineOptions.quality) and the frame times it is judged by. */
+  private quality: 0 | 1 | 2 = 0;
+  private pace = { n: 0, slow: 0, sum: 0, skip: 1500 };
 
   // design state
   private furniture: AptFurniture[];
@@ -82,7 +105,7 @@ export class ApartmentEngine {
   private nextId = 1;
 
   // interaction
-  private down: { x: number; y: number; moved: boolean } | null = null;
+  private down: { x: number; y: number; lx: number; ly: number; moved: boolean } | null = null;
   private drag: { id: string; dx: number; dz: number; start: [number, number]; yaw0: number; valid: boolean; why: string } | null = null;
   // uploaded artwork (key → data URL), the style last applied, comparison leader, visitor avatar
   private art = new Map<string, string>();
@@ -90,7 +113,16 @@ export class ApartmentEngine {
   private styleRef: { preset: string; palette: string } | undefined;
   private leader: ApartmentEngine | null = null;
   private avatar: Visitor | null = null;
-  private av = { x: 0, z: 0, yaw: 0, phase: 0, swing: 0, gait: 0, dist: 2, target: null as [number, number] | null };
+  private av = { x: 0, z: 0, yaw: 0, phase: 0, swing: 0, gait: 0, dist: 2, path: [] as [number, number][] };
+  /** First person: the way to the spot that was tapped, and the pace along it. */
+  private fpPath: [number, number][] = [];
+  private fpSpeed = 0;
+  /** Recipes for pieces read off the user's photos (see AptFurniture.model). */
+  private models: Record<string, FurnitureModel>;
+  private tick = 0;
+  private doorZones: { x: number; z: number; ax: number; az: number; half: number }[] | null = null;
+  private obsTick = -1;
+  private obs: Obstacle[] = [];
   avatarOn = false;
   private keys = new Set<string>();
   private yaw = 0;
@@ -104,6 +136,7 @@ export class ApartmentEngine {
   time: TimeOfDay = 'day';
 
   constructor(private container: HTMLElement, private spec: ApartmentSpec, private options: EngineOptions = {}, design?: ApartmentDesign | null) {
+    this.models = spec.models ?? {};
     this.furniture = structuredClone(design?.furniture ?? spec.furniture);
     for (const r of spec.rooms) {
       const d = design?.rooms?.find((x) => x.id === r.id);
@@ -113,8 +146,9 @@ export class ApartmentEngine {
     for (const [k, v] of Object.entries(design?.art ?? {})) this.art.set(k, v);
     this.styleRef = design?.style;
 
+    this.quality = options.quality ?? (PHONE ? 1 : 0);
     this.renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.setSize(Math.max(1, container.clientWidth), Math.max(1, container.clientHeight));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -171,6 +205,7 @@ export class ApartmentEngine {
     this.shell.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     this.shell.clear();
     this.floorMeshes = [];
+    this.solidMeshes = [];
     this.wallMeshes = [];
     this.doorLeaves = [];
     const H = this.spec.wallHeight;
@@ -185,6 +220,7 @@ export class ApartmentEngine {
       m.position.set((x0 + x1) / 2, Hc / 2, (z0 + z1) / 2);
       m.castShadow = m.receiveShadow = true;
       this.shell.add(m);
+      this.solidMeshes.push(m);
     }
     const byWall = new Map<string, AptOpening[]>();
     for (const o of this.spec.openings) byWall.set(o.wall, [...(byWall.get(o.wall) ?? []), o]);
@@ -347,7 +383,7 @@ export class ApartmentEngine {
     this.hemi = new THREE.HemisphereLight(0xfffaf2, 0xcfc4b6, 1.0);
     this.sun = new THREE.DirectionalLight(0xfff1e0, 2.0);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(4096, 4096);
+    this.sun.shadow.mapSize.setScalar(SHADOW_MAP[this.quality]);
     this.sun.shadow.bias = -0.0003;
     this.sun.shadow.normalBias = 0.02;
     this.sun.shadow.radius = 4;
@@ -380,14 +416,22 @@ export class ApartmentEngine {
   // ─────────────────────────────────────────────────────────
 
   private buildAllFurniture(): void {
-    this.furnitureGroup.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    for (const c of this.furnitureGroup.children) freePiece(c);
     this.furnitureGroup.clear();
     for (const f of this.furniture) this.furnitureGroup.add(this.makePiece(f));
     this.refreshSelection();
   }
 
+  /** The recipes changed (furniture was read from the photos after the tour was opened). */
+  setModels(models: Record<string, FurnitureModel> | undefined): void {
+    this.models = models ?? {};
+    this.buildAllFurniture();
+  }
+
   private makePiece(f: AptFurniture): THREE.Group {
-    const g = buildFurniture(f.kind, f.size, f.color);
+    // a piece read off the user's photo is built from its recipe; anything else (or a recipe that fails) from the catalog
+    const recipe = f.model ? this.models[f.model] : undefined;
+    const g = (recipe && buildModel(recipe, f.size, f.color)) || buildFurniture(f.kind, f.size, f.color);
     g.position.set(f.x, f.y, f.z);
     g.rotation.y = f.yaw;
     g.userData['id'] = f.id;
@@ -400,7 +444,7 @@ export class ApartmentEngine {
       img.position.set(0, h / 2, Math.max(0.02, Math.min(0.04, d)) / 2 + 0.003);
       g.add(img);
     }
-    g.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    g.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = !o.userData['noShadow']; o.receiveShadow = true; } });
     return g;
   }
 
@@ -554,19 +598,23 @@ export class ApartmentEngine {
 
   private replacePiece(f: AptFurniture): void {
     const old = this.pieceObject(f.id);
-    if (old) { old.traverse((o) => (o as THREE.Mesh).geometry?.dispose()); this.furnitureGroup.remove(old); }
+    if (old) { freePiece(old); this.furnitureGroup.remove(old); }
     this.furnitureGroup.add(this.makePiece(f));
     this.refreshSelection();
   }
 
-  /** Applies `change` to the selected piece if the result is a valid placement. */
-  private editSelected(change: (f: AptFurniture) => void): boolean {
+  /**
+   * Applies `change` to the selected piece if the result is a valid placement. Changes that leave the piece
+   * where it is (`placed` false: a colour) always go through, and so does a change to a piece that already
+   * sat too tight for the same reason (pieces drawn on the plan can).
+   */
+  private editSelected(change: (f: AptFurniture) => void, placed = true, refusal?: string): boolean {
     const cur = this.selected;
     if (!cur) return false;
     const next = structuredClone(cur);
     change(next);
-    const why = this.invalid(next);
-    if (why) { this.options.onMessage?.(why); return false; }
+    const why = placed ? this.invalid(next) : '';
+    if (why && why !== this.invalid(cur)) { this.options.onMessage?.(refusal ?? why); return false; }
     this.record();
     Object.assign(cur, next);
     this.replacePiece(cur);
@@ -581,21 +629,109 @@ export class ApartmentEngine {
 
   scaleSelected(factor: number): void {
     this.editSelected((f) => {
-      const base = pieceOf(f.kind)?.size ?? f.size;
-      const k = THREE.MathUtils.clamp((f.size[0] / base[0]) * factor, 0.6, 1.6);
-      // rugs, art and mirrors grow in their plane; everything else keeps its height in proportion
-      f.size = [round3(base[0] * k), f.kind === 'rug' ? base[1] : round3(base[1] * (1 + (k - 1) * 0.5)), round3(base[2] * k)];
+      // between 0.6× and 1.6× of the piece's natural size (wider when it was drawn bigger on the plan), keeping its proportions
+      const recipe = f.model ? this.models[f.model] : undefined;
+      const base = recipe?.size ?? pieceOf(f.kind)?.size ?? f.size;
+      const now = f.size[0] / base[0];
+      const k = THREE.MathUtils.clamp(now * factor, Math.min(0.6, now), Math.max(1.6, now)) / now;
+      // rugs, art and mirrors grow in their plane; a piece built from a photo grows evenly; the rest gains half as much height
+      const h = f.kind === 'rug' ? f.size[1] : recipe ? f.size[1] * k : f.size[1] * Math.sqrt(k);
+      f.size = [round3(f.size[0] * k), round3(h), round3(f.size[2] * k)];
     });
   }
 
   colorSelected(hex: string): void {
-    this.editSelected((f) => { f.color = hex; });
+    this.editSelected((f) => { f.color = hex; }, false);
   }
 
   replaceSelected(kind: FurnitureId): void {
     const p = pieceOf(kind);
     if (!p) return;
-    this.editSelected((f) => { f.kind = kind; f.size = [...p.size]; f.color = p.color; });
+    this.editSelected((f) => { f.kind = kind; f.size = [...p.size]; f.color = p.color; delete f.model; delete f.name; });
+  }
+
+  /**
+   * Adds a piece found on the plan or in a photo. A plan piece goes where the plan draws it (or as near as it
+   * fits); a photo piece into the room being visited, or else the room its photo shows.
+   */
+  addDetected(d: AptDetected): void {
+    const kind = pieceOf(d.kind) ? d.kind : null;
+    if (!kind) return;
+    const base = { size: [...d.size] as [number, number, number], color: d.color, model: d.model, name: d.name || undefined };
+    if (!d.at) {
+      this.addPiece(kind, { ...base, room: (this.view === 'room' && this.activeRoom) || d.room || undefined });
+      return;
+    }
+    const at = d.at;
+    const near = (f: AptFurniture) => familyOf(f.kind) === familyOf(kind) && Math.hypot(f.x - at.x, f.z - at.z) < 0.35;
+    const there = this.furniture.find(near);
+    if (there) {
+      this.select(there.id);
+      this.options.onMessage?.('That piece is already where the plan draws it.');
+      return;
+    }
+    // as the home was built: in the look its room's photo shows, standing on whatever the plan stands it on
+    const built = this.spec.furniture.find(near);
+    const room = built?.room ?? d.room ?? this.roomAt(at.x, at.z)?.id;
+    const f: AptFurniture = built
+      ? { ...structuredClone(built), id: this.newId() }
+      : { id: this.newId(), room: room ?? '', kind, x: at.x, z: at.z, y: pieceOf(kind)?.layer === 'top' ? this.topUnder(at.x, at.z) : 0, yaw: at.yaw, size: base.size, color: base.color, fromPhoto: false };
+    // exactly where it is drawn (drawn pieces may touch their neighbours), unless something else stands there now
+    if (room && this.roomAt(f.x, f.z) && !this.spotTaken(f)) {
+      this.record();
+      this.furniture.push(f);
+      this.furnitureGroup.add(this.makePiece(f));
+      this.select(f.id);
+      this.emitChange();
+    } else this.addPiece(f.kind, { size: f.size, color: f.color, yaw: f.yaw, y: f.y, near: [f.x, f.z], room, model: f.model, name: f.name });
+  }
+
+  /** Does another floor-standing piece stand in the middle of this one's place (or this one in the middle of its)? */
+  private spotTaken(f: AptFurniture): boolean {
+    if (pieceOf(f.kind)?.layer) return false;
+    const b = this.footprint(f);
+    return this.furniture.some((g) => {
+      if (g.id === f.id || pieceOf(g.kind)?.layer) return false;
+      if ((SEATS.has(f.kind) && TABLES.has(g.kind)) || (SEATS.has(g.kind) && TABLES.has(f.kind))) return false;
+      const o = this.footprint(g);
+      return (g.x > b.x0 && g.x < b.x1 && g.z > b.z0 && g.z < b.z1) || (f.x > o.x0 && f.x < o.x1 && f.z > o.z0 && f.z < o.z1);
+    });
+  }
+
+  /** Is the piece the plan draws at this spot standing there now? (Photo pieces have no spot: false.) */
+  hasDetected(d: AptDetected): boolean {
+    const at = d.at;
+    return !!at && this.furniture.some((f) => familyOf(f.kind) === familyOf(d.kind) && Math.hypot(f.x - at.x, f.z - at.z) < 0.35);
+  }
+
+  /**
+   * Gives the selected piece the look of one read off a photo: its shape, colour and proportions. It keeps the
+   * width it has now when that is close to the real piece's, and takes the real size otherwise (a corner sofa
+   * is not shrunk into the place of a loveseat).
+   */
+  applyDetected(d: AptDetected): void {
+    const recipe = d.model ? this.models[d.model] : undefined;
+    if (!recipe || !pieceOf(d.kind)) return;
+    this.editSelected((f) => {
+      const fit = f.size[0] / d.size[0];
+      const k = fit > 0.8 && fit < 1.25 ? fit : 1;
+      f.kind = d.kind;
+      f.model = d.model;
+      f.name = d.name || undefined;
+      f.color = d.color;
+      f.size = [round3(d.size[0] * k), round3(d.size[1] * k), round3(d.size[2] * k)];
+    }, true, 'That piece is too big for this spot. Make room for it, or add it from the Furniture tab.');
+  }
+
+  /** Height of the top of whatever stands at (x, z), for a piece that goes on it. */
+  private topUnder(x: number, z: number): number {
+    let top = 0;
+    for (const g of this.furniture) {
+      if (pieceOf(g.kind)?.layer) continue;
+      const b = this.footprint(g);
+      if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) top = Math.max(top, g.y + g.size[1]);
+    }
+    return round3(top);
   }
 
   deleteSelected(): void {
@@ -611,7 +747,7 @@ export class ApartmentEngine {
   duplicateSelected(): void {
     const cur = this.selected;
     if (!cur) return;
-    this.addPiece(cur.kind, { size: [...cur.size] as [number, number, number], color: cur.color, yaw: cur.yaw, y: cur.y, near: [cur.x, cur.z], room: cur.room });
+    this.addPiece(cur.kind, { size: [...cur.size] as [number, number, number], color: cur.color, yaw: cur.yaw, y: cur.y, near: [cur.x, cur.z], room: cur.room, model: cur.model, name: cur.name });
   }
 
   /** Adds a piece at the nearest free spot to `near` (default: the active room / what the camera looks at). */
@@ -632,14 +768,15 @@ export class ApartmentEngine {
     const room = this.spec.rooms.find((r) => r.id === roomId);
     if (!p || !room) return null;
     const size = opts.size ?? ([...p.size] as [number, number, number]);
+    const look = { ...(opts.model ? { model: opts.model } : {}), ...(opts.name ? { name: opts.name } : {}) };
     if (p.layer === 'wall') {
       const spot = this.wallSpot(room, size[0], size[2], opts.near);
       if (!spot) return null;
-      return { id: this.newId(), room: room.id, kind, x: spot.x, z: spot.z, y: opts.y ?? 1.05, yaw: spot.yaw, size, color: opts.color ?? p.color, fromPhoto: false };
+      return { id: this.newId(), room: room.id, kind, x: spot.x, z: spot.z, y: opts.y ?? 1.05, yaw: spot.yaw, size, color: opts.color ?? p.color, fromPhoto: false, ...look };
     }
     const big = mainRect(room.rects);
     const [nx, nz] = opts.near ?? [(big[0] + big[2]) / 2, (big[1] + big[3]) / 2];
-    const f: AptFurniture = { id: this.newId(), room: room.id, kind, x: nx, z: nz, y: opts.y ?? 0, yaw: opts.yaw ?? 0, size, color: opts.color ?? p.color, fromPhoto: false };
+    const f: AptFurniture = { id: this.newId(), room: room.id, kind, x: nx, z: nz, y: opts.y ?? 0, yaw: opts.yaw ?? 0, size, color: opts.color ?? p.color, fromPhoto: false, ...look };
     // spiral outwards in 10 cm steps until it fits (inside this room)
     for (let r = 0; r <= 40; r++) {
       for (let a = 0; a < (r === 0 ? 1 : 16); a++) {
@@ -781,6 +918,7 @@ export class ApartmentEngine {
       for (const g of this.furniture) {
         if (g.id === f.id) continue;
         if (pieceOf(g.kind)?.layer) continue;
+        if ((SEATS.has(f.kind) && TABLES.has(g.kind)) || (SEATS.has(g.kind) && TABLES.has(f.kind))) continue;
         const o = this.footprint(g);
         if (o.x0 < b.x1 - eps && o.x1 > b.x0 + eps && o.z0 < b.z1 - eps && o.z1 > b.z0 + eps) return 'Another piece is in the way.';
       }
@@ -794,10 +932,16 @@ export class ApartmentEngine {
 
   setView(view: AptView, instant = false, roomId?: string): void {
     this.view = view;
+    this.fpPath = [];
+    this.av.path = [];
     const [x0, z0, x1, z1] = this.spec.bounds;
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     const span = Math.max(x1 - x0, z1 - z0, 4);
-    const fit = (span / (2 * Math.tan(THREE.MathUtils.degToRad(45 / 2)))) * 1.15;
+    // an upright phone screen is narrow: stand further back so the home still fits across it, and look
+    // through a wider lens indoors
+    const aspect = this.container.clientWidth / Math.max(1, this.container.clientHeight);
+    const tall = aspect < 1;
+    const fit = (span / (2 * Math.tan(THREE.MathUtils.degToRad(45 / 2)))) * 1.15 / (tall ? Math.max(aspect * 1.3, 0.5) : 1);
     this.ceilingGroup.visible = view === 'room';
     this.controls.enabled = view !== 'room';
     this.applyCut();
@@ -805,9 +949,11 @@ export class ApartmentEngine {
     if (view === 'room') {
       const cam = this.spec.cameras.find((c) => c.room === (roomId ?? this.activeRoom)) ?? this.spec.cameras[0];
       this.setActiveRoom(cam?.room ?? null);
-      pos = new THREE.Vector3(cam.position[0], EYE, cam.position[2]);
+      // the room's viewpoint, or the free spot nearest to it when a piece stands there now
+      const [sx, sz] = this.freeSpot(cam.position[0], cam.position[2]) ?? [cam.position[0], cam.position[2]];
+      pos = new THREE.Vector3(sx, EYE, sz);
       target = new THREE.Vector3(...cam.target);
-      this.camera.fov = 62;
+      this.camera.fov = tall ? 78 : 62;
       if (this.avatarOn) {
         // the visitor stands where the room's camera would; the camera goes behind them
         this.yaw = Math.atan2(-(target.x - pos.x), -(target.z - pos.z));
@@ -819,7 +965,7 @@ export class ApartmentEngine {
     } else if (view === 'plan') {
       this.setActiveRoom(null);
       this.camera.fov = 30;
-      const d = (span / (2 * Math.tan(THREE.MathUtils.degToRad(15)))) * 1.15;
+      const d = (Math.max(span, tall ? (x1 - x0) / aspect : 0) / (2 * Math.tan(THREE.MathUtils.degToRad(15)))) * 1.15;
       pos = new THREE.Vector3(cx, d, cz + 0.001);
       target = new THREE.Vector3(cx, 0, cz);
       this.controls.minDistance = 2;
@@ -982,8 +1128,8 @@ export class ApartmentEngine {
   // Walking (room view)
   // ─────────────────────────────────────────────────────────
 
-  /** Can someone stand at (x, z)? Inside a room and not inside a wall, except in a doorway. */
-  private canStand(x: number, z: number): boolean {
+  /** Is (x, z) floor someone could stand on? Inside a room and not inside a wall, except in a doorway. Furniture aside. */
+  private standable(x: number, z: number): boolean {
     if (!this.roomAt(x, z)) return false;
     for (const w of this.spec.walls) {
       const dx = w.b[0] - w.a[0], dz = w.b[1] - w.a[1];
@@ -997,6 +1143,195 @@ export class ApartmentEngine {
     return true;
   }
 
+  /** Each doorway: its middle, the direction of its wall, and how far from the middle someone can pass. */
+  private doorways(): { x: number; z: number; ax: number; az: number; half: number }[] {
+    if (this.doorZones) return this.doorZones;
+    const zones: { x: number; z: number; ax: number; az: number; half: number }[] = [];
+    for (const o of this.spec.openings) {
+      const w = this.spec.walls.find((x) => x.id === o.wall);
+      if (!w || o.type === 'window' || o.entrance) continue;
+      const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1;
+      const ax = (w.b[0] - w.a[0]) / len, az = (w.b[1] - w.a[1]) / len;
+      zones.push({ x: w.a[0] + ax * o.t, z: w.a[1] + az * o.t, ax, az, half: Math.max(0, o.width / 2 - 0.12 - BODY) });
+    }
+    return (this.doorZones = zones);
+  }
+
+  /**
+   * The pieces that stand on the floor (rugs, wall art and what sits on other pieces are no obstacle). Read
+   * once a frame. A door is always a way through: where furniture seals a doorway off (a wardrobe the plan
+   * draws where a door had to be assumed), the pieces across it are left out, so no room is ever shut.
+   */
+  private obstacles(): Obstacle[] {
+    if (this.obsTick === this.tick) return this.obs;
+    this.obsTick = this.tick;
+    let list: Obstacle[] = !this.furnitureGroup.visible ? [] : this.furniture
+      .filter((f) => !pieceOf(f.kind)?.layer && f.y < 0.4 && f.size[1] > 0.1)
+      .map((f) => ({ id: f.id, x: f.x, z: f.z, c: Math.cos(f.yaw), s: Math.sin(f.yaw), hw: f.size[0] / 2, hd: f.size[2] / 2, top: f.y + f.size[1] }));
+    for (const d of this.doorways()) {
+      // the ways across this doorway: straight through, at each distance `u` from its middle
+      const across = (u: number) => {
+        const hit = new Set<Obstacle>();
+        for (let v = -0.5; v <= 0.5 + 1e-6; v += 0.1) {
+          const x = d.x + d.ax * u + d.az * v, z = d.z + d.az * u + d.ax * v;
+          for (const o of list) if (within(o, x, z, BODY)) hit.add(o);
+        }
+        return hit;
+      };
+      let open = false;
+      for (let u = -d.half; u <= d.half + 1e-6 && !open; u += 0.1) open = !across(u).size;
+      if (!open) { const sealed = across(0); list = list.filter((o) => !sealed.has(o)); }
+    }
+    return (this.obs = list);
+  }
+
+  /** The pieces within `r` of (x, z): those lower than `minTop` and those in `skip` aside. */
+  private blockers(x: number, z: number, r = BODY, minTop = 0, skip?: Set<string>): string[] {
+    const out: string[] = [];
+    for (const o of this.obstacles()) if (o.top >= minTop && !skip?.has(o.id) && within(o, x, z, r)) out.push(o.id);
+    return out;
+  }
+
+  /** Can someone stand at (x, z)? On the floor, clear of walls and of furniture. */
+  private canStand(x: number, z: number): boolean {
+    return this.standable(x, z) && !this.blockers(x, z).length;
+  }
+
+  /**
+   * The test for one step of a walk that starts at (x, z). Whoever already stands inside a piece (it was moved
+   * onto them, or the room opens there) may walk out of it: that piece does not stop them, any other does.
+   */
+  private stepTest(x: number, z: number): (x: number, z: number) => boolean {
+    const inside = this.blockers(x, z);
+    const skip = inside.length ? new Set(inside) : undefined;
+    return (nx, nz) => this.standable(nx, nz) && !this.blockers(nx, nz, BODY, 0, skip).length;
+  }
+
+  /** The free spot nearest to (x, z) within a short step, in the same room; null when there is none. */
+  private freeSpot(x: number, z: number): [number, number] | null {
+    if (this.canStand(x, z)) return [x, z];
+    const room = this.roomAt(x, z)?.id;
+    for (let r = 1; r <= 8; r++) {
+      for (let a = 0; a < 16; a++) {
+        const nx = x + Math.cos((a / 16) * Math.PI * 2) * r * 0.1, nz = z + Math.sin((a / 16) * Math.PI * 2) * r * 0.1;
+        if (this.canStand(nx, nz) && this.roomAt(nx, nz)?.id === room) return [nx, nz];
+      }
+    }
+    return null;
+  }
+
+  /**
+   * A way to walk from (ax, az) to (bx, bz) around walls and furniture, through doorways: the points to pass
+   * after the start, ending at the goal. Null when there is no way through. Shortest path over a 10 cm grid
+   * (A*), then straightened wherever the straight line is clear.
+   */
+  private route(ax: number, az: number, bx: number, bz: number): [number, number][] | null {
+    const free = this.stepTest(ax, az);
+    const clear = (x0: number, z0: number, x1: number, z1: number) => {
+      const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.05));
+      for (let i = 1; i <= n; i++) if (!free(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n)) return false;
+      return true;
+    };
+    if (clear(ax, az, bx, bz)) return [[bx, bz]];
+
+    const G = 0.1;
+    const [x0, z0, x1, z1] = this.spec.bounds;
+    const W = Math.ceil((x1 - x0) / G) + 1, H = Math.ceil((z1 - z0) / G) + 1;
+    if (W * H > 400000) return null;
+    const state = new Int8Array(W * H); // 0 not looked at yet · 1 free · 2 blocked
+    const ok = (i: number, j: number) => {
+      if (i < 0 || j < 0 || i >= W || j >= H) return false;
+      const k = j * W + i;
+      if (!state[k]) state[k] = free(x0 + i * G, z0 + j * G) ? 1 : 2;
+      return state[k] === 1;
+    };
+    const cellOf = (x: number, z: number): [number, number] => [THREE.MathUtils.clamp(Math.round((x - x0) / G), 0, W - 1), THREE.MathUtils.clamp(Math.round((z - z0) / G), 0, H - 1)];
+    // the free grid point nearest to a position (the position itself is free, its grid point may just not be)
+    const nearest = (x: number, z: number): number => {
+      const [ci, cj] = cellOf(x, z);
+      let best = -1, bestD = Infinity;
+      for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
+        const i = ci + di, j = cj + dj;
+        if (!ok(i, j)) continue;
+        const d = Math.hypot(x0 + i * G - x, z0 + j * G - z);
+        if (d < bestD && clear(x, z, x0 + i * G, z0 + j * G)) { bestD = d; best = j * W + i; }
+      }
+      return best;
+    };
+    const start = nearest(ax, az), goal = nearest(bx, bz);
+    if (start < 0 || goal < 0) return null;
+    const gi = goal % W, gj = Math.floor(goal / W);
+
+    const cost = new Float32Array(W * H).fill(Infinity);
+    const from = new Int32Array(W * H).fill(-1);
+    const closed = new Uint8Array(W * H);
+    // a binary heap of [estimated total, cell]
+    const heap: [number, number][] = [];
+    const push = (f: number, k: number) => {
+      heap.push([f, k]);
+      for (let c = heap.length - 1; c > 0;) {
+        const up = (c - 1) >> 1;
+        if (heap[up][0] <= heap[c][0]) break;
+        [heap[up], heap[c]] = [heap[c], heap[up]];
+        c = up;
+      }
+    };
+    const pop = (): number => {
+      const top = heap[0][1], last = heap.pop()!;
+      if (heap.length) {
+        heap[0] = last;
+        for (let c = 0; ;) {
+          const l = c * 2 + 1, r = l + 1;
+          let m = c;
+          if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+          if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+          if (m === c) break;
+          [heap[m], heap[c]] = [heap[c], heap[m]];
+          c = m;
+        }
+      }
+      return top;
+    };
+    const estimate = (i: number, j: number) => { const dx = Math.abs(i - gi), dz = Math.abs(j - gj); return Math.max(dx, dz) + 0.4142 * Math.min(dx, dz); };
+    cost[start] = 0;
+    push(estimate(start % W, Math.floor(start / W)), start);
+    let found = false;
+    while (heap.length) {
+      const k = pop();
+      if (closed[k]) continue;
+      closed[k] = 1;
+      if (k === goal) { found = true; break; }
+      const i = k % W, j = Math.floor(k / W);
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue;
+        const ni = i + di, nj = j + dj;
+        if (!ok(ni, nj)) continue;
+        if (di && dj && !(ok(i + di, j) && ok(i, j + dj))) continue; // no squeezing between two corners
+        const nk = nj * W + ni;
+        const c = cost[k] + (di && dj ? 1.4142 : 1);
+        if (closed[nk] || c >= cost[nk]) continue;
+        cost[nk] = c;
+        from[nk] = k;
+        push(c + estimate(ni, nj), nk);
+      }
+    }
+    if (!found) return null;
+
+    const cells: [number, number][] = [];
+    for (let k = goal; k >= 0; k = from[k]) cells.push([x0 + (k % W) * G, z0 + Math.floor(k / W) * G]);
+    cells.reverse();
+    const pts: [number, number][] = [[ax, az], ...cells, [bx, bz]];
+    // straighten: from each point go straight to the furthest one in clear sight
+    const out: [number, number][] = [];
+    for (let i = 0; i < pts.length - 1;) {
+      let j = i + 1;
+      while (j + 1 < pts.length && clear(pts[i][0], pts[i][1], pts[j + 1][0], pts[j + 1][1])) j++;
+      out.push(pts[j]);
+      i = j;
+    }
+    return out;
+  }
+
   private walk(dt: number): void {
     if (this.avatarOn) { this.walkAvatar(dt); return; }
     const k = this.keys;
@@ -1004,17 +1339,36 @@ export class ApartmentEngine {
     const s = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
     const turn = (k.has('ArrowLeft') ? 1 : 0) - (k.has('ArrowRight') ? 1 : 0);
     if (turn) this.yaw += turn * dt * 1.8;
+    const p = this.camera.position;
     if (f || s) {
+      this.fpPath = [];
       const speed = (k.has('ShiftLeft') || k.has('ShiftRight') ? 3.2 : 1.7) * dt;
       const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
       const mx = (fx * f + -fz * s) * speed, mz = (fz * f + fx * s) * speed;
-      const p = this.camera.position;
-      // slide along walls: try the full step, then each axis on its own
-      if (this.canStand(p.x + mx, p.z + mz)) { p.x += mx; p.z += mz; }
-      else if (this.canStand(p.x + mx, p.z)) p.x += mx;
-      else if (this.canStand(p.x, p.z + mz)) p.z += mz;
+      const free = this.stepTest(p.x, p.z);
+      // slide along walls and furniture: try the full step, then each axis on its own
+      if (free(p.x + mx, p.z + mz)) { p.x += mx; p.z += mz; }
+      else if (free(p.x + mx, p.z)) p.x += mx;
+      else if (free(p.x, p.z + mz)) p.z += mz;
       this.setActiveRoom(this.roomAt(p.x, p.z)?.id ?? this.activeRoom);
+    } else if (this.fpPath.length) {
+      // walking to the spot that was tapped, the view turning into the direction of travel
+      const [tx, tz] = this.fpPath[0];
+      const dx = tx - p.x, dz = tz - p.z, dist = Math.hypot(dx, dz);
+      if (dist < 0.04) this.fpPath.shift();
+      else {
+        const pace = this.fpPath.length > 1 ? 2.6 : Math.min(2.6, 0.5 + dist * 2.4); // slows into the last stretch
+        this.fpSpeed += (pace - this.fpSpeed) * Math.min(1, dt * 5);
+        const step = Math.min(dist, Math.max(0.2, this.fpSpeed) * dt);
+        const nx = p.x + (dx / dist) * step, nz = p.z + (dz / dist) * step;
+        if (this.stepTest(p.x, p.z)(nx, nz)) {
+          p.x = nx; p.z = nz;
+          if (!this.down) this.yaw += angleDelta(Math.atan2(-dx, -dz), this.yaw) * Math.min(1, dt * 4.5);
+          this.setActiveRoom(this.roomAt(p.x, p.z)?.id ?? this.activeRoom);
+        } else this.fpPath = []; // something was put in the way
+      }
     }
+    if (!this.fpPath.length) this.fpSpeed = 0;
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     this.controls.target.copy(this.camera.position).add(new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)));
   }
@@ -1040,6 +1394,13 @@ export class ApartmentEngine {
       }).catch(() => undefined);
     }
     if (this.view === 'room') {
+      if (this.anim) {
+        // still gliding into the room: arrive first, so the visitor starts inside it and not where the glide happens to be
+        this.camera.position.copy(this.anim.to[0]);
+        this.controls.target.copy(this.anim.to[1]);
+        this.camera.lookAt(this.anim.to[1]);
+        this.anim = null;
+      }
       if (on) {
         // step out of the camera: the visitor takes its place
         const p = this.camera.position;
@@ -1061,7 +1422,7 @@ export class ApartmentEngine {
     const t = [1.8, 1.5, 1.2, 0.9, 0.6, 0.3].find((d) => this.canStand(x + fx * d, z + fz * d)) ?? 0;
     this.av.x = x + fx * t; this.av.z = z + fz * t;
     this.av.yaw = this.yaw + Math.PI;
-    this.av.target = null;
+    this.av.path = [];
     this.av.dist = Math.max(0.3, t);
   }
 
@@ -1078,12 +1439,14 @@ export class ApartmentEngine {
     this.avatar.root.rotation.y = this.av.yaw;
   }
 
-  /** Camera behind the visitor, pulled in where a wall is closer than the usual distance. */
+  /** Camera behind the visitor, pulled in where a wall or a tall piece is closer than the usual distance. */
   private thirdPerson(blend: number): { pos: THREE.Vector3; look: THREE.Vector3 } {
     const bx = Math.sin(this.yaw), bz = Math.cos(this.yaw);
     let d = 0.3;
     for (let t = 0.45; t <= 2.4 + 1e-6; t += 0.15) {
-      if (!this.canStand(this.av.x + bx * t, this.av.z + bz * t)) break;
+      const x = this.av.x + bx * t, z = this.av.z + bz * t;
+      // the camera looks over sofas and tables; wardrobes and fridges stop it like walls do
+      if (!this.standable(x, z) || this.blockers(x, z, 0.12, 1.35).length) break;
       d = t;
     }
     this.av.dist += (d - this.av.dist) * blend;
@@ -1103,14 +1466,18 @@ export class ApartmentEngine {
     if (turn) this.yaw += turn * dt * 1.8;
     let mx = 0, mz = 0;
     if (f || s) {
-      av.target = null;
+      av.path = [];
       const speed = (k.has('ShiftLeft') || k.has('ShiftRight') ? 3.0 : 1.5) * dt;
       const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
       mx = (fx * f + -fz * s) * speed; mz = (fz * f + fx * s) * speed;
-    } else if (av.target) {
-      const dx = av.target[0] - av.x, dz = av.target[1] - av.z, dist = Math.hypot(dx, dz);
-      if (dist < 0.06) av.target = null;
-      else {
+    } else if (av.path.length) {
+      // the way to the spot that was tapped: one point after the other
+      let dx = av.path[0][0] - av.x, dz = av.path[0][1] - av.z, dist = Math.hypot(dx, dz);
+      if (dist < 0.06) {
+        av.path.shift();
+        if (av.path.length) { dx = av.path[0][0] - av.x; dz = av.path[0][1] - av.z; dist = Math.hypot(dx, dz); }
+      }
+      if (av.path.length && dist > 1e-4) {
         const step = Math.min(dist, 1.5 * dt);
         mx = (dx / dist) * step; mz = (dz / dist) * step;
         this.yaw += angleDelta(Math.atan2(-dx, -dz), this.yaw) * Math.min(1, dt * 2.2); // the camera swings in behind
@@ -1119,12 +1486,13 @@ export class ApartmentEngine {
     let moved = 0;
     if (mx || mz) {
       const x0 = av.x, z0 = av.z;
-      // slide along walls: try the full step, then each axis on its own
-      if (this.canStand(av.x + mx, av.z + mz)) { av.x += mx; av.z += mz; }
-      else if (this.canStand(av.x + mx, av.z)) av.x += mx;
-      else if (this.canStand(av.x, av.z + mz)) av.z += mz;
+      const free = this.stepTest(av.x, av.z);
+      // slide along walls and furniture: try the full step, then each axis on its own
+      if (free(av.x + mx, av.z + mz)) { av.x += mx; av.z += mz; }
+      else if (free(av.x + mx, av.z)) av.x += mx;
+      else if (free(av.x, av.z + mz)) av.z += mz;
       moved = Math.hypot(av.x - x0, av.z - z0);
-      if (!moved) av.target = null;
+      if (!moved) av.path = [];
       else {
         av.yaw += angleDelta(Math.atan2(av.x - x0, av.z - z0), av.yaw) * Math.min(1, dt * 12);
         av.phase += (moved / STRIDE) * Math.PI * 2;
@@ -1172,8 +1540,10 @@ export class ApartmentEngine {
   private frame(): void {
     if (this.disposed) return;
     const now = performance.now();
+    this.paceCheck(now - this.lastT);
     const dt = Math.min(0.05, (now - this.lastT) / 1000);
     this.lastT = now;
+    this.tick++;
     if (this.leader) this.mirror(this.leader);
     else if (this.anim) {
       const k = Math.min(1, (now - this.anim.t0) / this.anim.dur);
@@ -1213,13 +1583,53 @@ export class ApartmentEngine {
     else this.renderer.render(this.scene, this.camera);
   }
 
+  private pixelRatio(): number {
+    return Math.min(window.devicePixelRatio || 1, this.quality === 2 ? 1.25 : 2);
+  }
+
+  /**
+   * Watches how long frames take and steps the picture quality down when the device cannot keep up: most
+   * frames of a stretch (48 frames, or 2.5 seconds on a very slow device) slower than about 24 a second.
+   * The first second and a half after a change is left out, and so are long gaps (a hidden tab, a paused
+   * app); one hitch in a smooth stretch changes nothing.
+   */
+  private paceCheck(ms: number): void {
+    if (this.quality === 2 || this.leader || ms <= 0 || ms > 1500) return;
+    const p = this.pace;
+    if (p.skip > 0) { p.skip -= ms; return; }
+    p.sum += ms;
+    p.n++;
+    if (ms > 42) p.slow++;
+    if (p.n < 48 && p.sum < 2500) return;
+    const slow = p.slow > p.n / 2;
+    p.n = 0; p.slow = 0; p.sum = 0;
+    if (slow) this.setQuality((this.quality + 1) as 1 | 2);
+  }
+
+  /** Changes the picture quality (see EngineOptions.quality): shadows, contact shading and pixel count. */
+  setQuality(q: 0 | 1 | 2): void {
+    if (q === this.quality) return;
+    this.quality = q;
+    this.pace = { n: 0, slow: 0, sum: 0, skip: 1500 };
+    this.renderer.setPixelRatio(this.pixelRatio());
+    this.sun.shadow.mapSize.setScalar(SHADOW_MAP[q]);
+    this.sun.shadow.map?.dispose();
+    this.sun.shadow.map = null;
+    this.composer?.dispose();
+    this.composer = null;
+    this.resize();
+  }
+
   private ensureComposer(): void {
     if (this.composer) return;
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
+    // some phone GPUs cannot draw into half-float targets: plain 8-bit colour there
+    const ext = this.renderer.extensions;
+    const float = ext.has('EXT_color_buffer_half_float') || ext.has('EXT_color_buffer_float');
+    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: float ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: 4 });
     const composer = new EffectComposer(this.renderer, rt);
     composer.addPass(new RenderPass(this.scene, this.camera));
-    try {
+    if (this.quality === 0) try {
       const w = Math.max(1, this.container.clientWidth), h = Math.max(1, this.container.clientHeight);
       const ao = new GTAOPass(this.scene, this.camera, w, h);
       ao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.5, thickness: 1.5, scale: 1.1, samples: 16, distanceFallOff: 1, screenSpaceRadius: false });
@@ -1260,17 +1670,38 @@ export class ApartmentEngine {
     return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
   }
 
+  /** The walls and blocks that can be seen right now (outside walls facing the camera hide in the 3D view). */
+  private wallsInView(): THREE.Object3D[] {
+    const out: THREE.Object3D[] = [...this.solidMeshes];
+    for (const w of this.wallMeshes) if (w.mesh.visible) out.push(w.mesh);
+    return out;
+  }
+
+  /**
+   * The piece under the pointer, or null. Only what can be seen can be picked: a wall, a door or another
+   * piece in front hides what is behind it (window glass does not), and hidden pieces are not there at all.
+   */
   private pieceUnder(ray: THREE.Raycaster): string | null {
-    const hit = ray.intersectObjects(this.furnitureGroup.children, true)[0];
-    let o: THREE.Object3D | null = hit?.object ?? null;
-    while (o && !o.userData['id']) o = o.parent;
-    return (o?.userData['id'] as string) ?? null;
+    const targets = [...this.furnitureGroup.children.filter((c) => c.visible), ...this.wallsInView()];
+    for (const hit of ray.intersectObjects(targets, true)) {
+      if (!shown(hit.object)) continue;
+      let o: THREE.Object3D | null = hit.object;
+      while (o && !o.userData['id']) o = o.parent;
+      if (o) return o.userData['id'] as string;
+      if (!seeThrough(hit.object)) return null;
+    }
+    return null;
+  }
+
+  /** Is there a wall between the camera and a point `distance` along the ray? */
+  private behindWall(ray: THREE.Raycaster, distance: number): boolean {
+    return ray.intersectObjects(this.wallsInView(), true).some((h) => h.distance < distance - 0.02 && shown(h.object) && !seeThrough(h.object));
   }
 
   private onDown = (e: PointerEvent) => {
     if (this.leader) return;
     this.renderer.domElement.focus();
-    this.down = { x: e.clientX, y: e.clientY, moved: false };
+    this.down = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, moved: false };
     if (!this.editing || !this.furnitureGroup.visible) return;
     const ray = this.ray(e);
     const id = this.pieceUnder(ray);
@@ -1287,7 +1718,11 @@ export class ApartmentEngine {
   private onMove = (e: PointerEvent) => {
     if (!this.down || this.leader) return;
     const dx = e.clientX - this.down.x, dy = e.clientY - this.down.y;
-    if (!this.down.moved && Math.hypot(dx, dy) > 5) this.down.moved = true;
+    // how far the pointer went since the last event (movementX is not filled in for fingers everywhere)
+    const mx = e.clientX - this.down.lx, my = e.clientY - this.down.ly;
+    this.down.lx = e.clientX; this.down.ly = e.clientY;
+    // a finger wobbles more than a mouse: a tap may wander a little further before it counts as a drag
+    if (!this.down.moved && Math.hypot(dx, dy) > (e.pointerType === 'mouse' ? 5 : 10)) this.down.moved = true;
     if (this.drag) {
       const p = this.floorPoint(this.ray(e));
       const f = this.furniture.find((x) => x.id === this.drag!.id);
@@ -1303,8 +1738,8 @@ export class ApartmentEngine {
       return;
     }
     if (this.view === 'room' && !this.anim && this.down.moved) {
-      this.yaw -= e.movementX * 0.0045;
-      this.pitch = THREE.MathUtils.clamp(this.pitch - e.movementY * 0.0045, -1.2, 1.2);
+      this.yaw -= mx * 0.0045;
+      this.pitch = THREE.MathUtils.clamp(this.pitch - my * 0.0045, -1.2, 1.2);
     }
   };
 
@@ -1346,14 +1781,16 @@ export class ApartmentEngine {
     const room = hit?.object.userData['room'] as string | undefined;
     if (!room) return;
     if (this.view === 'room') {
-      // walk to the clicked spot, keeping the direction of travel as the view
-      const to = new THREE.Vector3(hit.point.x, EYE, hit.point.z);
-      if (!this.canStand(to.x, to.z)) { this.options.onMessage?.('No standing room here.'); return; }
-      if (this.avatarOn) { this.av.target = [to.x, to.z]; return; }
-      const dir = to.clone().sub(this.camera.position).setY(0);
-      if (dir.length() < 0.2) return;
-      this.flyTo(to, to.clone().add(dir.normalize()).setY(EYE - 0.15), Math.min(2200, 350 + dir.length() * 320));
-      this.setActiveRoom(room);
+      // walk to the spot that was tapped, around the furniture and through the doorways
+      if (this.behindWall(ray, hit.distance)) return;
+      const to = this.freeSpot(hit.point.x, hit.point.z);
+      if (!to) { this.options.onMessage?.('No standing room here.'); return; }
+      const [fx, fz] = this.avatarOn ? [this.av.x, this.av.z] : [this.camera.position.x, this.camera.position.z];
+      if (Math.hypot(to[0] - fx, to[1] - fz) < 0.2) return;
+      const path = this.route(fx, fz, to[0], to[1]);
+      if (!path) { this.options.onMessage?.('There is no way through to that spot.'); return; }
+      if (this.avatarOn) this.av.path = path;
+      else this.fpPath = path;
     } else this.options.onRoomClick?.(room);
   };
 
@@ -1400,12 +1837,39 @@ export class ApartmentEngine {
     this.composer?.dispose();
     this.controls.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss(); // phones allow few WebGL contexts: give this one back now
     this.labels.remove();
     el.remove();
   }
 }
 
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
+
+/** Frees a piece's geometry, unless it is shared with every other piece built from the same recipe. */
+function freePiece(o: THREE.Object3D): void {
+  if (o.userData['sharedGeometry']) return;
+  o.traverse((c) => (c as THREE.Mesh).geometry?.dispose());
+}
+
+/** Is (x, z) closer than `r` to the footprint of `o`? Measured in the piece's own frame, so turned pieces are exact. */
+function within(o: Obstacle, x: number, z: number, r: number): boolean {
+  const dx = x - o.x, dz = z - o.z;
+  const qx = Math.max(0, Math.abs(dx * o.c - dz * o.s) - o.hw), qz = Math.max(0, Math.abs(dx * o.s + dz * o.c) - o.hd);
+  return qx * qx + qz * qz < r * r;
+}
+
+/** Is the object drawn? (three.js picks hidden objects too.) */
+function shown(o: THREE.Object3D | null): boolean {
+  for (; o; o = o.parent) if (!o.visible) return false;
+  return true;
+}
+
+/** Glass: what is behind it can be seen, and picked. */
+function seeThrough(o: THREE.Object3D): boolean {
+  const m = (o as THREE.Mesh).material;
+  const one = Array.isArray(m) ? m[0] : m;
+  return !!one && one.transparent && one.opacity < 0.6;
+}
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Largest axis-aligned rectangle inside a room made of several rectangles (they are strips, so no single one is the room). */

@@ -68,6 +68,65 @@ export interface AptFurniture {
   fromPhoto: boolean;
   /** Uploaded artwork shown in a picture frame: a key of ApartmentDesign.art. */
   art?: string;
+  /** Built from a recipe read off the user's photo (a key of ApartmentSpec.models) instead of the catalog shape. */
+  model?: string;
+  /** What the piece is, when it was detected ("low grey boucle sofa on oak legs"). */
+  name?: string;
+}
+
+// ── Furniture recipes: build instructions the vision model wrote for a piece it saw in a photo ──
+
+export type ModelShape = 'box' | 'cushion' | 'cyl' | 'sphere' | 'torus' | 'lathe' | 'tube' | 'prism' | 'leaves';
+export type ModelMaterial =
+  | 'fabric' | 'boucle' | 'velvet' | 'linen' | 'leather' | 'wood' | 'painted' | 'metal' | 'chrome' | 'brass'
+  | 'glass' | 'mirror' | 'marble' | 'stone' | 'ceramic' | 'plastic' | 'rattan' | 'shade' | 'leaf' | 'soil';
+
+/**
+ * One part of a recipe. Metres, in the piece's own frame: origin on the floor under the middle of the piece,
+ * X across, Y up, +Z the front. `p` is the part's centre and `d` its extent before `rot` (degrees, XYZ order).
+ * cyl: d = [top diameter, height, bottom diameter] · torus: d = [outer diameter, tube thickness, ·] ·
+ * lathe: pts = [radius, height] from p upwards · tube: pts = [x, y, z] path, r = rod radius ·
+ * prism: pts = [x, z] outline around p, d[1] thick · leaves: foliage filling d, k = habit.
+ */
+export interface ModelPart {
+  s: ModelShape;
+  p?: [number, number, number];
+  d?: [number, number, number];
+  r?: number;
+  rot?: [number, number, number];
+  pts?: number[][];
+  k?: string;
+  m: ModelMaterial;
+  /** '#rrggbb', or 'main' for the piece's own (recolourable) colour. */
+  c: string;
+  mx?: boolean;
+  mz?: boolean;
+  n?: number;
+  step?: [number, number, number];
+}
+
+export interface FurnitureModel {
+  v: 1;
+  name: string;
+  /** Natural width, height, depth of the piece. */
+  size: [number, number, number];
+  main: string;
+  parts: ModelPart[];
+}
+
+/** A piece found on the plan or in a photo: listed in the editor so it can be added (again) or used as a look. */
+export interface AptDetected {
+  id: string;
+  source: 'photo' | 'plan';
+  room: string | null;
+  kind: FurnitureId;
+  name: string;
+  color: string;
+  size: [number, number, number];
+  count: number;
+  model?: string;
+  /** Plan pieces: where the plan draws it. */
+  at?: { x: number; z: number; yaw: number };
 }
 
 export interface AptCamera {
@@ -91,6 +150,10 @@ export interface ApartmentSpec {
   furniture: AptFurniture[];
   cameras: AptCamera[];
   warnings: string[];
+  /** Furniture recipes by key (see AptFurniture.model). */
+  models?: Record<string, FurnitureModel>;
+  /** Everything found on the plan and in the photos. Absent on tours built before furniture was read. */
+  detected?: AptDetected[];
 }
 
 export type ApartmentStatus = 'processing' | 'ready' | 'failed';
@@ -110,6 +173,9 @@ export interface Apartment {
   /** GET /apartment/:id only: the uploaded plan (data URL), for the overlay. */
   planImage?: string | null;
   design?: ApartmentDesign | null;
+  /** GET /apartment/:id only: the furniture on the plan and in the photos is being read (see POST :id/scan). */
+  scanning?: boolean;
+  scanError?: string | null;
   created_at: string;
   updated_at: string;
 }

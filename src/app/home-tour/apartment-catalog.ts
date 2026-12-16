@@ -49,6 +49,13 @@ export const APT_CATALOG: CatalogPiece[] = [
 
 export const CATEGORIES = ['Seating', 'Tables', 'Beds', 'Storage', 'Decor', 'Kitchen', 'Bath'] as const;
 export const pieceOf = (kind: FurnitureId) => APT_CATALOG.find((p) => p.kind === kind);
+/** Pieces that stand in for one another (mirrors the API's family()). */
+export const familyOf = (kind: FurnitureId): string =>
+  kind === 'sofa-3' || kind === 'sofa-l' ? 'sofa'
+    : kind === 'bed-double' || kind === 'bed-single' ? 'bed'
+    : kind === 'dining-table' || kind === 'round-table' ? 'table'
+    : kind === 'bathtub' || kind === 'shower' ? 'bath'
+    : kind;
 
 export const PIECE_COLORS = ['#f4f1ea', '#e7e1d7', '#c2a68a', '#a77b52', '#6e4a30', '#7d8a7a', '#4f6272', '#c98b5e', '#c56b4a', '#8e8680', '#3d3a37', '#1d1e20'];
 export const WALL_PAINTS = ['#f4f1ea', '#ffffff', '#e8dcc8', '#c9d4c1', '#a9c0cc', '#d9b7a6', '#7d8f7a', '#4f6272', '#c56b4a', '#3b3b3b'];

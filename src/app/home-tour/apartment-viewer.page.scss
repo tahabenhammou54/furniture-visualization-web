@@ -24,7 +24,8 @@
   font-family: var(--ion-font-family, 'Plus Jakarta Sans', system-ui, sans-serif);
 }
 
-.viewer { position: absolute; inset: 0; overflow: hidden; font-size: 14px; display: flex; background: #e9e7e0; }
+// the phone app shows an ad banner along the bottom edge: the viewer ends above it (0 on the website)
+.viewer { position: absolute; inset: 0; bottom: var(--admob-banner-height, 0px); overflow: hidden; font-size: 14px; display: flex; background: #e9e7e0; }
 .workspace { position: relative; flex: 1 1 auto; min-width: 0; height: 100%; }
 .stage { position: absolute; inset: 0; touch-action: none; cursor: grab; &:active { cursor: grabbing; } }
 .viewer.presenting .hud { display: none; }
@@ -326,6 +327,11 @@ kbd {
   &:hover { box-shadow: inset 0 0 0 1px #cfccc2; }
   &.on { background: var(--forest); color: var(--cream); box-shadow: none; }
 }
+.chip--sm {
+  height: 28px; padding: 0 9px 0 7px; gap: 4px; font-size: 12px;
+  ion-icon { font-size: 14px; color: var(--amber); }
+  &.done { opacity: 1; background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1px rgba(11, 31, 51, 0.08); ion-icon { color: #3f7d55; } }
+}
 .chip-dot { width: 13px; height: 13px; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
 
 .pieces { display: grid; gap: 6px; margin-top: 12px; }
@@ -344,6 +350,36 @@ kbd {
   width: 30px; height: 30px; border-radius: 9px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   background: rgba(11, 31, 51, 0.06); color: var(--forest); transition: background 0.15s;
   ion-icon { font-size: 16px; }
+}
+
+// pieces found on the plan and in the photos
+.fine { font-size: 11.5px; line-height: 1.45; color: var(--muted); margin: 8px 0 0; }
+.finds { display: grid; gap: 6px; }
+.find {
+  display: flex; align-items: center; gap: 10px; padding: 6px 7px 6px 6px; border-radius: 4px; background: var(--hs-panel); text-align: left; color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line); min-width: 0;
+  &:hover { box-shadow: inset 0 0 0 1px #cfccc2; .piece-add { background: var(--amber); color: var(--amber-ink); } }
+  .piece-text strong em { font-style: normal; font-weight: 600; color: var(--muted); margin-left: 5px; }
+  .piece-text small.two { line-height: 1.3; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .piece-text small + small { margin-top: 2px; opacity: 0.8; }
+}
+.find-img {
+  width: 60px; height: 60px; border-radius: 4px; flex-shrink: 0; display: block; overflow: hidden; background: #ece9e1; box-shadow: inset 0 0 0 1px rgba(11, 31, 51, 0.08);
+  img { width: 100%; height: 100%; object-fit: contain; display: block; }
+}
+.plan-finds {
+  margin-top: 8px; padding: 0 10px; border-radius: 4px; background: var(--hs-panel); box-shadow: inset 0 0 0 1px var(--line);
+  summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 38px; cursor: pointer; font-size: 12.5px; font-weight: 680; color: var(--ink);
+    span { font-size: 11px; font-weight: 560; color: var(--muted); }
+  }
+  &[open] { padding-bottom: 10px; summary { border-bottom: 1px solid var(--line); margin-bottom: 2px; } }
+}
+.plan-room { padding-top: 9px; }
+.plan-name { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+.piece-note {
+  display: flex; gap: 6px; align-items: flex-start; font-size: 11.5px; line-height: 1.4; color: var(--muted); margin: 8px 0 0;
+  ion-icon { font-size: 14px; flex-shrink: 0; margin-top: 1px; color: var(--amber); }
 }
 
 .back-link {
@@ -394,6 +430,7 @@ kbd {
   background: var(--forest); color: var(--cream); font-size: 13px; font-weight: 700;
   ion-icon { font-size: 15px; }
   &:hover { background: #24412a; }
+  &.wide { width: 100%; display: flex; }
 }
 .btn-line {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 38px; padding: 0 12px; border-radius: 4px;
