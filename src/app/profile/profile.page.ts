@@ -1,14 +1,14 @@
 import { Component, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   IonContent,
   IonIcon,
   IonSpinner,
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { personCircleOutline, createOutline, logOutOutline, cameraOutline, checkmarkOutline, flashOutline } from 'ionicons/icons';
+import { personCircleOutline, createOutline, logOutOutline, cameraOutline, checkmarkOutline, flashOutline, chevronForwardOutline } from 'ionicons/icons';
 import { ProfileService } from '../services/profile.service';
 import { AuthService } from '../services/auth.service';
 import { ToastService } from '../services/toast.service';
@@ -22,6 +22,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
   imports: [
     CommonModule,
     ReactiveFormsModule,
+    RouterLink,
     IonContent,
     IonIcon,
     IonSpinner,
@@ -45,7 +46,7 @@ export class ProfilePage implements OnInit {
     private fb: FormBuilder,
     private router: Router
   ) {
-    addIcons({ personCircleOutline, createOutline, logOutOutline, cameraOutline, checkmarkOutline, flashOutline });
+    addIcons({ personCircleOutline, createOutline, logOutOutline, cameraOutline, checkmarkOutline, flashOutline, chevronForwardOutline });
 
     this.editForm = this.fb.group({
       name: ['', [Validators.required, Validators.minLength(2)]],
@@ -60,6 +61,12 @@ export class ProfilePage implements OnInit {
   get subscriptionPlanKey(): string {
     const plan = this.profile()?.subscription ?? 'free';
     return `sub.${plan}.name`;
+  }
+
+  /** On a paid plan: the plan link opens the plans page at "your plan" and the payments. */
+  get isPaid(): boolean {
+    const plan = this.profile()?.subscription;
+    return !!plan && plan !== 'free';
   }
 
   get subscriptionExpiry(): string | null {

@@ -8,7 +8,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { IonContent, IonIcon } from '@ionic/angular/standalone';
@@ -31,6 +31,26 @@ import { TranslatePipe } from '../pipes/translate.pipe';
 import { environment } from '../../environments/environment';
 
 export type SubscriptionPlan = 'free' | 'weekly' | 'monthly' | 'yearly' | 'lifetime';
+
+/** One line of the payment history, as the API returns it. */
+export interface PaymentRecord {
+  id: string;
+  date: string;
+  amount: string;
+  currency: string;
+  plan: SubscriptionPlan | null;
+  status: string;
+}
+
+const PAYMENT_STATUS: Record<string, string> = {
+  completed: 'sub.pay.completed',
+  pending: 'sub.pay.pending',
+  refunded: 'sub.pay.refunded',
+  partially_refunded: 'sub.pay.partially_refunded',
+  declined: 'sub.pay.failed',
+  denied: 'sub.pay.failed',
+  failed: 'sub.pay.failed',
+};
 
 export interface PlanConfig {
   id: SubscriptionPlan;
@@ -56,6 +76,7 @@ export interface PlanConfig {
 })
 export class SubscriptionPage implements AfterViewInit, OnDestroy {
   @ViewChild('paypalContainer') paypalContainerRef!: ElementRef<HTMLDivElement>;
+  @ViewChild('billing') billingRef?: ElementRef<HTMLDivElement>;
 
   readonly plans: PlanConfig[] = [
     {
@@ -131,6 +152,11 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
   cancelling = signal(false);
   confirmCancel = signal(false);
 
+  /** Payment history: null until the first answer. */
+  payments = signal<PaymentRecord[] | null>(null);
+  paymentsLoading = signal(false);
+  paymentsError = signal(false);
+
   private paypalButtons: any = null;
   private renderToken = 0;
 
@@ -138,6 +164,7 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
     public auth: AuthService,
     private http: HttpClient,
     private router: Router,
+    private route: ActivatedRoute,
     private ngZone: NgZone,
   ) {
     addIcons({
@@ -158,7 +185,14 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     this.renderPayPalButtons();
     // Make sure renewal state is fresh (the server re-checks PayPal if needed).
-    if (this.isLoggedIn) this.auth.refreshUser();
+    if (this.isLoggedIn) {
+      this.auth.refreshUser();
+      this.loadPayments();
+    }
+    // "Manage plan" on the profile opens this page at the current plan and payments.
+    if (this.route.snapshot.queryParamMap.get('view') === 'billing') {
+      setTimeout(() => this.billingRef?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+    }
   }
 
   ngOnDestroy(): void {
@@ -229,6 +263,35 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
   // Called for the free plan only
   continueWithFree(): void {
     this.close();
+  }
+
+  // ── Payment history ───────────────────────────────────────
+  async loadPayments(): Promise<void> {
+    this.paymentsLoading.set(true);
+    this.paymentsError.set(false);
+    try {
+      const res = await firstValueFrom(
+        this.http.get<{ payments: PaymentRecord[] }>(`${environment.apiUrl}/subscription/payments`),
+      );
+      this.payments.set(res?.payments ?? []);
+    } catch {
+      this.paymentsError.set(true);
+    } finally {
+      this.paymentsLoading.set(false);
+    }
+  }
+
+  /** Shown to anyone with a paid plan or at least one past payment. */
+  get showPayments(): boolean {
+    return this.isLoggedIn && (this.isSubscribed || !!this.payments()?.length);
+  }
+
+  paymentPlanKey(plan: SubscriptionPlan | null): string {
+    return plan ? `sub.${plan}.name` : 'sub.your_plan';
+  }
+
+  paymentStatusKey(status: string): string {
+    return PAYMENT_STATUS[status] ?? status;
   }
 
   // ── Cancel auto-renew ─────────────────────────────────────

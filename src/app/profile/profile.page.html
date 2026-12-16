@@ -98,6 +98,11 @@
             }
           </div>
         </div>
+        <!-- The plans page holds the current plan, cancelling and the payment history -->
+        <a class="profile-plan-link" routerLink="/tabs/subscription" [queryParams]="isPaid ? { view: 'billing' } : null">
+          {{ (isPaid ? 'profile.manage_plan' : 'profile.see_plans') | t }}
+          <ion-icon name="chevron-forward-outline"></ion-icon>
+        </a>
       </div>
 
       <!-- Edit form -->

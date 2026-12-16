@@ -16,3 +16,16 @@
     --color: #f2f1ec;
   }
 }
+
+// Link from the plan card to the plans page (current plan, cancelling, payment history).
+.profile-plan-link {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 12px 16px; border-top: 1px solid var(--hs-line);
+  font-family: var(--hs-mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--hs-flare-ink); text-decoration: none; cursor: pointer;
+  transition: background-color 0.2s var(--hs-ease);
+  ion-icon { font-size: 13px; }
+  &:hover { background: color-mix(in srgb, var(--hs-flare) 6%, transparent); }
+  &:focus-visible { outline: 2px solid var(--hs-flare); outline-offset: -2px; }
+}
+:host-context([dir='rtl']) .profile-plan-link ion-icon { transform: scaleX(-1); }
