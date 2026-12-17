@@ -7,8 +7,6 @@ import {
   starOutline,
   closeOutline,
   checkmarkOutline,
-  flashOutline,
-  infiniteOutline,
   arrowForwardOutline,
 } from 'ionicons/icons';
 import { PromoPopupService } from '../../services/promo-popup.service';
@@ -21,17 +19,16 @@ import { PromoPopupService } from '../../services/promo-popup.service';
 })
 export class PromoPopupComponent {
   readonly benefits = [
-    { icon: 'infinite-outline', text: 'Unlimited AI generations — no daily cap' },
-    { icon: 'flash-outline',    text: 'Priority processing — 2× faster results' },
-    { icon: 'star-outline',     text: 'No watermarks on any download' },
-    { icon: 'star-outline',     text: 'Access every feature & style' },
+    { text: '10 AI designs every day' },
+    { text: 'Up to 30 home tours in 3D a month' },
+    { text: 'Every design tool and style' },
   ];
 
   constructor(
     public promo: PromoPopupService,
     private router: Router,
   ) {
-    addIcons({ starOutline, closeOutline, checkmarkOutline, flashOutline, infiniteOutline, arrowForwardOutline });
+    addIcons({ starOutline, closeOutline, checkmarkOutline, arrowForwardOutline });
   }
 
   goToPricing(): void {

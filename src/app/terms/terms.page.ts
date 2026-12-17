@@ -1,4 +1,6 @@
-import { Component, computed } from '@angular/core';
+import { AfterViewInit, Component, DestroyRef, ElementRef, computed, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { Location } from '@angular/common';
 import { IonContent, IonIcon } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
@@ -23,7 +25,11 @@ import { I18nService } from '../services/i18n.service';
   templateUrl: './terms.page.html',
   styleUrls: ['./terms.page.scss'],
 })
-export class TermsPage {
+export class TermsPage implements AfterViewInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
+
   readonly prohibitedItems = computed(() => [
     this.i18n.t('terms.prohibited_1'),
     this.i18n.t('terms.prohibited_2'),
@@ -45,6 +51,14 @@ export class TermsPage {
       refreshOutline,
       mailOutline,
       banOutline,
+    });
+  }
+
+  /** Links to one part of the terms, e.g. /tabs/terms#refunds. */
+  ngAfterViewInit(): void {
+    this.route.fragment.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((id) => {
+      if (id !== 'refunds') return;
+      setTimeout(() => this.host.nativeElement.querySelector('#refunds')?.scrollIntoView({ block: 'center' }), 350);
     });
   }
 

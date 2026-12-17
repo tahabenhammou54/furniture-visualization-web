@@ -141,16 +141,16 @@ export class LandingPage implements AfterViewInit, OnDestroy {
   /* ── 05 pricing (mirrors the subscription page) ── */
   readonly plans = [
     { name: 'Free', price: '$0', billing: 'Free forever', redesigns: '1 a day', tours: '2 a month', note: '' },
-    { name: 'Weekly', price: '$4.99', billing: 'Billed weekly', redesigns: 'Unlimited', tours: '10 a month', note: '' },
-    { name: 'Monthly', price: '$13.99', billing: 'Billed monthly', redesigns: 'Unlimited', tours: '30 a month', note: '' },
-    { name: 'Yearly', price: '$41.99', billing: '$3.50 / month, billed yearly', redesigns: 'Unlimited', tours: '30 a month', note: 'Most popular' },
-    { name: 'Lifetime', price: '$139.99', billing: 'One-time payment', redesigns: 'Unlimited', tours: '30 a month', note: '' },
+    { name: 'Weekly', price: '$4.99', billing: 'Billed weekly', redesigns: '10 a day', tours: '10 a month', note: '' },
+    { name: 'Monthly', price: '$13.99', billing: 'Billed monthly', redesigns: '10 a day', tours: '30 a month', note: '' },
+    { name: 'Yearly', price: '$41.99', billing: '$3.50 / month, billed yearly', redesigns: '10 a day', tours: '30 a month', note: 'Most popular' },
+    { name: 'Lifetime', price: '$139.99', billing: 'One-time payment', redesigns: '10 a day', tours: '30 a month', note: '' },
   ];
 
   /* ── 07 questions (same text as the FAQ structured data) ── */
   open = signal<number | null>(0);
   readonly faqs = [
-    { q: 'Is HomeSketch AI free to use?', a: 'Yes, HomeSketch AI is free to start. You can redesign rooms, try different styles, and explore features at no cost. Premium plans are available for unlimited generations.' },
+    { q: 'Is HomeSketch AI free to use?', a: 'Yes, HomeSketch AI is free to start. You can redesign rooms, try different styles, and explore features at no cost. The free plan includes 1 design a day; paid plans include 10 a day and more 3D home tours.' },
     { q: 'What types of rooms can HomeSketch AI redesign?', a: 'HomeSketch AI can redesign any room including living rooms, bedrooms, kitchens, bathrooms, home offices, exterior facades, and gardens.' },
     { q: 'How long does AI room redesign take?', a: 'AI room redesigns typically take only 20–40 seconds. Simply upload your photo, choose a style, and your redesign is ready in under a minute.' },
     { q: 'What design styles does HomeSketch AI support?', a: 'HomeSketch AI supports 20+ styles including Modern, Minimalist, Japandi, Luxury, Boho, Scandinavian, Industrial, Coastal, Mediterranean, Farmhouse, Art Deco, Rustic, Mid-Century, and more.' },

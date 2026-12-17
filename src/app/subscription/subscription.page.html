@@ -22,10 +22,10 @@
       <!-- ── Hero ── -->
       <div class="sub-hero mb-12">
         <div class="hs-lab hs-rule mb-5"><span><b class="sub-idx">05</b> Pricing · Plans</span></div>
-        <h1 class="sub-title">Design without <span class="sub-accent">limits.</span></h1>
+        <h1 class="sub-title">Design more, <span class="sub-accent">every day.</span></h1>
         <p class="sub-lede">
-          Unlimited AI room designs, 2× faster processing, and zero watermarks —
-          starting at just <strong class="sub-accent hs-num">$0.47/day</strong>.
+          10 AI designs a day and up to 30 home tours in 3D a month,
+          from <strong class="sub-accent hs-num">$4.99</strong>.
         </p>
 
         @if (isLoggedIn && !isSubscribed) {
@@ -97,10 +97,10 @@
       @if (selectedPlan() !== 'free') {
         <div class="hs-card hs-tick sub-panel mb-8">
           <p class="hs-lab mb-5">
-            {{ 'sub.whats_included' | t }}
+            {{ 'sub.free_includes' | t }}
           </p>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-3">
-            @for (fk of featureKeys; track fk) {
+            @for (fk of featureKeys(); track fk) {
               <div class="flex items-center gap-2.5">
                 <span class="sub-tick" aria-hidden="true"></span>
                 <span class="text-sm text-[var(--hs-ink-1)]">{{ fk | t }}</span>
@@ -130,7 +130,7 @@
       @if (error()) {
         <div class="mb-6 px-4 py-3 rounded bg-red-50 dark:bg-red-900/20 border border-red-200/60 dark:border-red-600/25 flex items-start gap-2">
           <ion-icon name="alert-circle-outline" class="text-red-500 text-base shrink-0 mt-0.5"></ion-icon>
-          <p class="text-sm text-red-600 dark:text-red-400">{{ error() }}</p>
+          <p class="text-sm text-red-600 dark:text-red-400">{{ error()! | t }}</p>
         </div>
       }
 
@@ -168,18 +168,22 @@
         <!-- Scroll target for "Manage plan" on the profile -->
         <div #billing class="sub-billing-anchor"></div>
 
-        <!-- Current plan: renewal info + cancel auto-renew -->
+        <!-- Current plan: renewal info, auto-renew on and off -->
         @if (isLoggedIn && isSubscribed) {
           <div class="hs-card hs-tick sub-panel mb-5 sub-manage">
             <p class="hs-lab mb-2">{{ 'sub.your_plan' | t }}</p>
             <p class="sub-manage__plan">{{ ('sub.' + currentPlan + '.name') | t }}</p>
             @if (currentPlan === 'lifetime') {
               <p class="sub-manage__meta">{{ 'sub.lifetime_active' | t }}</p>
-            } @else if (autoRenew && expiresAt) {
-              <p class="sub-manage__meta">
-                <ion-icon name="refresh-outline"></ion-icon>
-                {{ 'sub.renews_on' | t }} <b class="hs-num">{{ expiresAt | date:'mediumDate' }}</b>
-              </p>
+            } @else if (autoRenew && renewsAt) {
+              @if (pastDue) {
+                <p class="sub-manage__warn">{{ 'sub.past_due' | t }}</p>
+              } @else {
+                <p class="sub-manage__meta">
+                  <ion-icon name="refresh-outline"></ion-icon>
+                  {{ 'sub.renews_on' | t }} <b class="hs-num">{{ renewsAt | date:'mediumDate' }}</b>
+                </p>
+              }
               @if (confirmCancel()) {
                 <p class="sub-manage__warn">{{ 'sub.cancel_confirm' | t }}</p>
               }
@@ -194,15 +198,24 @@
               </div>
             } @else if (expiresAt) {
               <p class="sub-manage__meta">{{ 'sub.ends_on' | t }} <b class="hs-num">{{ expiresAt | date:'mediumDate' }}</b></p>
-              <p class="text-xs text-[var(--hs-ink-3)] mt-1">{{ 'sub.resubscribe_hint' | t }}</p>
+              @if (canResume) {
+                <button type="button" class="hs-btn hs-btn--ghost mt-3" [disabled]="cancelling()" (click)="resumeAutoRenew()">
+                  @if (cancelling()) { <span class="animate-spin w-3.5 h-3.5 border-2 border-current/30 border-t-current rounded-full"></span> }
+                  {{ 'sub.resume_renew' | t }}
+                </button>
+              } @else {
+                <p class="text-xs text-[var(--hs-ink-3)] mt-1">{{ 'sub.resubscribe_hint' | t }}</p>
+              }
             }
             @if (notice()) {
-              <p class="sub-manage__ok">{{ notice()! | t }}</p>
+              <p class="sub-manage__ok" role="status">{{ notice()! | t }}</p>
             }
           </div>
+        } @else if (notice()) {
+          <p class="sub-manage__ok mb-4 text-center" role="status">{{ notice()! | t }}</p>
         }
 
-        <!-- Payment history, read from PayPal -->
+        <!-- Payment history, read from Paddle -->
         @if (showPayments) {
           <div class="hs-card sub-panel mb-5 sub-pay">
             <p class="hs-lab mb-3">{{ 'sub.payments' | t }}</p>
@@ -225,7 +238,7 @@
                     <span class="sub-pay__date hs-num">{{ p.date | date:'mediumDate' }}</span>
                     <span class="sub-pay__what">
                       <span class="sub-pay__plan">{{ paymentPlanKey(p.plan) | t }}</span>
-                      <span class="sub-pay__ref hs-num">PayPal · {{ p.id }}</span>
+                      <span class="sub-pay__ref hs-num">Paddle · {{ p.id }}</span>
                     </span>
                     <span class="sub-pay__status" [class.sub-pay__status--off]="p.status !== 'completed'">{{ paymentStatusKey(p.status) | t }}</span>
                     <span class="sub-pay__amount hs-num">{{ p.amount | currency:p.currency }}</span>
@@ -237,38 +250,50 @@
           </div>
         }
 
-        <!-- Logged in + paid plan → PayPal -->
+        <!-- Paid plan → Paddle checkout -->
+        @if (selectedPlan() !== 'free' && checkout() === 'off' && !selectedIsCurrent) {
+          <p class="hs-card sub-panel sub-off mb-4" role="status">{{ 'sub.unavailable' | t }}</p>
+        }
         @if (isLoggedIn && selectedPlan() !== 'free') {
           @if (selectedIsCurrent) {
             <p class="text-center text-sm text-[var(--hs-ink-3)] mb-4">{{ 'sub.already_on_plan' | t }}</p>
-          } @else {
+          } @else if (checkout() !== 'off') {
+            @if (isSubscribed) {
+              <p class="text-center text-xs text-[var(--hs-ink-3)] mb-3">{{ 'sub.switch_hint' | t }}</p>
+            }
             @if (isRecurring(selectedPlan())) {
               <p class="text-center text-xs text-[var(--hs-ink-3)] mb-3">{{ 'sub.auto_renew_hint' | t }}</p>
             }
-            @if (loading()) {
-              <div class="hs-card w-full py-5 flex items-center justify-center gap-2 mb-4">
-                <span class="animate-spin w-4 h-4 border-2 border-[#e8480c]/30 border-t-[#e8480c] rounded-full"></span>
-                <span class="hs-lab">{{ 'sub.processing' | t }}</span>
-              </div>
-            }
+            <button type="button" class="hs-btn w-full mb-4" [disabled]="loading() || checkout() === 'loading'" (click)="buy()">
+              @if (loading()) {
+                <span class="animate-spin w-4 h-4 border-2 border-current/30 border-t-current rounded-full"></span>
+                {{ 'sub.processing' | t }}
+              } @else {
+                {{ (isRecurring(selectedPlan()) ? 'sub.subscribe_now' : 'sub.buy_now') | t }}
+              }
+            </button>
           }
         }
-        <!-- Always in the DOM so the buttons survive a failed attempt; empty when not needed. -->
-        <div #paypalContainer class="paypal-container max-w-[500px] mx-auto overflow-hidden mb-4"
-             [class.hidden]="loading() || !isLoggedIn || selectedPlan() === 'free' || selectedIsCurrent"></div>
 
         <!-- Trust badges -->
         <div class="flex items-center justify-center gap-5 mt-4 flex-wrap">
-          <span class="hs-lab flex items-center gap-1.5">
-            <ion-icon name="lock-closed-outline" class="text-xs"></ion-icon>
-            Secure via PayPal
-          </span>
+          @if (checkout() === 'on') {
+            <span class="hs-lab flex items-center gap-1.5">
+              <ion-icon name="lock-closed-outline" class="text-xs"></ion-icon>
+              Secure checkout by Paddle
+            </span>
+          }
           <span class="hs-lab">Cancel anytime</span>
           <span class="hs-lab">Instant access</span>
         </div>
 
         <p class="text-center text-xs text-[var(--hs-ink-3)] mt-4 leading-relaxed">
           {{ 'sub.terms_hint' | t }}
+        </p>
+        <p class="sub-legal">
+          <a routerLink="/tabs/terms">{{ 'terms.title' | t }}</a>
+          <a routerLink="/tabs/terms" fragment="refunds">{{ 'terms.refunds_title' | t }}</a>
+          <a routerLink="/tabs/privacy">{{ 'privacy.title' | t }}</a>
         </p>
 
       </div>

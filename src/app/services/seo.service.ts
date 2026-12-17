@@ -86,8 +86,8 @@ const ROUTE_META: Record<string, SeoConfig> = {
     canonical: `${BASE_URL}/3d-home-tour`,
   },
   '/tabs/subscription': {
-    title: 'Pricing & Plans — Unlock Unlimited AI Designs | HomeSketch AI',
-    description: 'Choose a HomeSketch AI plan that fits your needs. Free tier included. Upgrade for unlimited AI room redesigns, priority generation, and full feature access.',
+    title: 'Pricing & Plans — AI Interior Design | HomeSketch AI',
+    description: 'Start free with 1 AI design a day. Paid plans from $4.99 include 10 designs a day and up to 30 home tours in 3D a month. Cancel anytime.',
     canonical: `${BASE_URL}/tabs/subscription`,
   },
   '/tabs/history': {
@@ -111,7 +111,7 @@ const ROUTE_META: Record<string, SeoConfig> = {
     canonical: `${BASE_URL}/tabs/privacy`,
   },
   '/tabs/terms': {
-    title: 'Terms of Service — HomeSketch AI',
+    title: 'Terms of Service & Refund Policy — HomeSketch AI',
     description: 'Read the HomeSketch AI terms of service and usage agreement.',
     canonical: `${BASE_URL}/tabs/terms`,
   },
@@ -204,7 +204,7 @@ const FAQ_SCHEMA = {
       'name': 'Is HomeSketch AI free to use?',
       'acceptedAnswer': {
         '@type': 'Answer',
-        'text': 'Yes, HomeSketch AI is free to start. You can redesign rooms, try different styles, and explore features at no cost. Premium plans are available for unlimited generations.',
+        'text': 'Yes, HomeSketch AI is free to start. You can redesign rooms, try different styles, and explore features at no cost. The free plan includes 1 design a day; paid plans include 10 a day and more 3D home tours.',
       },
     },
     {

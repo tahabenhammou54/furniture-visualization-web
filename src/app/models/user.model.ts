@@ -11,6 +11,10 @@ export interface User {
   credits?: number;
   subscription?: SubscriptionPlan;
   subscriptionExpiresAt?: string;
+  subscriptionRenewsAt?: string;
+  subscriptionAutoRenew?: boolean;
+  subscriptionStatus?: string;
+  subscriptionProvider?: string;
   dailyGenerationCount?: number;
   lastGenerationDate?: string;
   created_at: string;
