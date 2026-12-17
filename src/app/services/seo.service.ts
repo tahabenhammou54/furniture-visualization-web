@@ -108,12 +108,12 @@ const ROUTE_META: Record<string, SeoConfig> = {
   '/tabs/privacy': {
     title: 'Privacy Policy — HomeSketch AI',
     description: 'Read the HomeSketch AI privacy policy to learn how we handle your data and protect your privacy.',
-    canonical: `${BASE_URL}/tabs/privacy`,
+    canonical: `${BASE_URL}/privacy`,
   },
   '/tabs/terms': {
     title: 'Terms of Service & Refund Policy — HomeSketch AI',
     description: 'Read the HomeSketch AI terms of service and usage agreement.',
-    canonical: `${BASE_URL}/tabs/terms`,
+    canonical: `${BASE_URL}/terms`,
   },
 };
 

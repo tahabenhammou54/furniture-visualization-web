@@ -4,7 +4,8 @@
 //   node tools/seo-pages/generate.mjs
 //
 // Writes:
-//   public/<slug>/index.html   one page per entry in pages.mjs (served as /<slug> by Vercel)
+//   public/<slug>/index.html   one page per entry in pages.mjs (served as /<slug> by Vercel),
+//                              plus pricing, terms, privacy and refund policy (legal.mjs)
 //   src/sitemap.xml            landing + these pages + the public app tools
 //   ngsw-config.json           navigationUrls, so the service worker never serves the app
 //                              shell for these URLs
@@ -12,6 +13,7 @@ import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PAGES } from './pages.mjs';
+import { englishTexts, legalPages } from './legal.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const BASE = 'https://www.homesketchai.com';
@@ -21,6 +23,7 @@ const IMG = {
   interior: [960, 644], exterior: [960, 644], garden: [960, 644], preview: [960, 667],
   replace: [960, 681], cleanup: [758, 568], wall: [758, 568], floor: [758, 568],
 };
+const LEGAL = legalPages(englishTexts(join(ROOT, 'src', 'app', 'services', 'i18n.service.ts')));
 const bySlug = Object.fromEntries(PAGES.map((p) => [p.slug, p]));
 
 const strip = (s) => s.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ');
@@ -87,6 +90,8 @@ h2{font-size:clamp(28px,3.4vw,42px);line-height:1.08;letter-spacing:-.025em;marg
 .foot-grid{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr;gap:32px;padding-top:40px}
 .foot .lab{color:rgba(242,241,236,.55);margin-bottom:12px}.foot ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .foot a{text-decoration:none}.foot a:hover{color:#ff6a2b}.foot-legal{display:flex;justify-content:space-between;gap:16px;margin-top:36px;padding-top:18px;border-top:1px solid rgba(238,242,246,.14)}
+.doc{padding:28px 0 64px;max-width:820px}.doc h1{font-size:clamp(34px,5vw,56px)}.doc h2{font-size:24px;margin:36px 0 10px}.doc h3{font-size:17px;margin:20px 0 4px;color:var(--navy)}.doc .prose{max-width:none}.doc li{margin-bottom:6px}
+.doc table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);font-size:15px;margin-bottom:18px}.doc th,.doc td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}.doc th,.doc td b{color:var(--navy)}
 @media (max-width:900px){.nav{display:none}.hero-grid,.sec-grid{grid-template-columns:1fr;gap:28px}.steps,.rel{grid-template-columns:1fr 1fr}.foot-grid{grid-template-columns:1fr 1fr}}
 @media (max-width:560px){.steps,.rel,.foot-grid{grid-template-columns:1fr}.steps li{border-right:0;border-bottom:1px solid var(--line)}.facts div{grid-template-columns:1fr;gap:2px}.top .btn--ghost{display:none}.foot-legal{flex-direction:column}}
 `.replace(/\n/g, '');
@@ -99,14 +104,14 @@ const TOOLS = [
 
 function head(p) {
   const url = `${BASE}/${p.slug}`;
-  const heroImg = p.hero.src ? `${BASE}${p.hero.src}` : `${BASE}/seo/img/${p.hero.img}.webp`;
+  const heroImg = !p.hero ? OG : p.hero.src ? `${BASE}${p.hero.src}` : `${BASE}/seo/img/${p.hero.img}.webp`;
   const ld = {
     '@context': 'https://schema.org',
     '@graph': [
       {
         '@type': 'WebPage', '@id': `${url}#webpage`, url, name: strip(p.title), description: strip(p.description),
         inLanguage: 'en', isPartOf: { '@id': `${BASE}/#website` }, about: { '@id': `${BASE}/#software` },
-        audience: { '@type': 'Audience', audienceType: p.audience },
+        ...(p.audience ? { audience: { '@type': 'Audience', audienceType: p.audience } } : {}),
         primaryImageOfPage: { '@type': 'ImageObject', url: heroImg }, dateModified: TODAY,
         breadcrumb: { '@id': `${url}#breadcrumb` },
       },
@@ -166,9 +171,55 @@ function heroFigure(p) {
 <figcaption><span class="lab">Fig. 01</span><span>${h.caption}</span></figcaption></figure>`;
 }
 
-function page(p) {
+function topBar(p) {
   const nav = ['ai-interior-design', 'airbnb-interior-design', 'virtual-staging', '3d-home-tour']
     .map((s) => `<a href="/${s}"${s === p.slug ? ' aria-current="page"' : ''}>${bySlug[s].nav}</a>`).join('');
+  return `<header class="top"><div class="wrap">
+<a class="mark" href="/"><img src="/assets/icon/icon.png" alt="" width="30" height="30"><b>HomeSketch AI</b></a>
+<nav class="nav" aria-label="Solutions">${nav}</nav>
+<a class="btn btn--ghost btn--sm" href="/auth/login">Sign in</a>
+<a class="btn btn--sm" href="/tabs/home">Start free →</a>
+</div></header>`;
+}
+
+function footer() {
+  const footSolutions = PAGES.map((x) => `<li><a href="/${x.slug}">${x.nav}</a></li>`).join('');
+  const footTools = TOOLS.map(([t, h]) => `<li><a href="${h}">${t}</a></li>`).join('');
+  const company = LEGAL.map((x) => `<li><a href="/${x.slug}">${x.nav}</a></li>`).join('');
+  return `<footer class="foot"><div class="wrap">
+<div class="foot-grid">
+<div><a class="mark" href="/"><img src="/assets/icon/icon.png" alt="" width="30" height="30"><b style="color:#f2f1ec">HomeSketch AI</b></a>
+<p style="margin-top:14px;max-width:22em">AI interior design, virtual staging and 3D home tours, from a photo or a floor plan.</p></div>
+<div><div class="lab">Solutions</div><ul>${footSolutions}</ul></div>
+<div><div class="lab">Studio tools</div><ul>${footTools}</ul></div>
+<div><div class="lab">Company</div><ul>${company}<li><a href="mailto:homesketchai@gmail.com">Contact</a></li></ul></div>
+</div>
+<div class="foot-legal lab"><span>© ${new Date().getFullYear()} HomeSketch AI</span><span>English · Français · العربية</span></div>
+</div></footer>`;
+}
+
+/** Pricing, terms, privacy, refund policy: one readable column. */
+function legalPage(p) {
+  return `${head(p)}
+<body>
+${topBar(p)}
+<main>
+<nav class="crumbs wrap lab" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li aria-current="page">${p.nav}</li></ol></nav>
+<article class="wrap doc">
+<h1>${strip(p.title).split(' — ')[0]}</h1>
+${p.updated ? `<p class="lab">${p.updated}</p>` : ''}
+<div class="prose">${p.intro}
+${p.sections.map((s) => `<section><h2>${s.title}</h2>${s.body}</section>`).join('\n')}
+</div>
+</article>
+</main>
+${footer()}
+</body>
+</html>
+`;
+}
+
+function page(p) {
   const sections = p.sections.map((s, i) => `
 <section class="sec"><div class="wrap sec-grid">
 <div><div class="idx">${String(i + 2).padStart(2, '0')}</div><div class="lab" style="margin-top:6px">${s.kicker}</div></div>
@@ -179,17 +230,10 @@ ${s.bullets ? `<ul class="ticks">${s.bullets.map((b) => `<li>${b}</li>`).join(''
   const steps = p.steps.map(([t, d], i) => `<li><div class="n">STEP ${String(i + 1).padStart(2, '0')}</div><h3>${t}</h3><p>${d}</p></li>`).join('');
   const faq = p.faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('');
   const rel = p.related.map((s) => `<a href="/${s}"><span class="lab">${bySlug[s].kicker}</span><b>${bySlug[s].nav}</b><span>${strip(bySlug[s].description).slice(0, 90).replace(/\s+\S*$/, '')}…</span></a>`).join('');
-  const footSolutions = PAGES.map((x) => `<li><a href="/${x.slug}">${x.nav}</a></li>`).join('');
-  const footTools = TOOLS.map(([t, h]) => `<li><a href="${h}">${t}</a></li>`).join('');
 
   return `${head(p)}
 <body>
-<header class="top"><div class="wrap">
-<a class="mark" href="/"><img src="/assets/icon/icon.png" alt="" width="30" height="30"><b>HomeSketch AI</b></a>
-<nav class="nav" aria-label="Solutions">${nav}</nav>
-<a class="btn btn--ghost btn--sm" href="/auth/login">Sign in</a>
-<a class="btn btn--sm" href="/tabs/home">Start free →</a>
-</div></header>
+${topBar(p)}
 <main>
 <nav class="crumbs wrap lab" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li aria-current="page">${p.nav}</li></ol></nav>
 <section class="hero"><div class="wrap hero-grid">
@@ -222,26 +266,17 @@ ${sections}
 <a class="btn" href="${p.cta.href}">${p.cta.label} →</a>
 </div></section>
 </main>
-<footer class="foot"><div class="wrap">
-<div class="foot-grid">
-<div><a class="mark" href="/"><img src="/assets/icon/icon.png" alt="" width="30" height="30"><b style="color:#f2f1ec">HomeSketch AI</b></a>
-<p style="margin-top:14px;max-width:22em">AI interior design, virtual staging and 3D home tours, from a photo or a floor plan.</p></div>
-<div><div class="lab">Solutions</div><ul>${footSolutions}</ul></div>
-<div><div class="lab">Studio tools</div><ul>${footTools}</ul></div>
-<div><div class="lab">Company</div><ul><li><a href="/tabs/subscription">Pricing</a></li><li><a href="/tabs/privacy">Privacy policy</a></li><li><a href="/tabs/terms">Terms of service</a></li><li><a href="mailto:homesketchai@gmail.com">Contact</a></li></ul></div>
-</div>
-<div class="foot-legal lab"><span>© ${new Date().getFullYear()} HomeSketch AI</span><span>English · Français · العربية</span></div>
-</div></footer>
+${footer()}
 </body>
 </html>
 `;
 }
 
 // ── pages
-for (const p of PAGES) {
+for (const p of [...PAGES, ...LEGAL]) {
   const out = join(ROOT, 'public', p.slug, 'index.html');
   mkdirSync(dirname(out), { recursive: true });
-  writeFileSync(out, page(p));
+  writeFileSync(out, p.hero ? page(p) : legalPage(p));
   const t = strip(p.title).length, d = strip(p.description).replace(/&#39;/g, "'").length;
   console.log(`${p.slug.padEnd(24)} title ${t}${t > 60 ? ' (long)' : ''}  desc ${d}${d > 160 ? ' (long)' : ''}`);
 }
@@ -251,11 +286,11 @@ const APP = [
   ['tabs/home', 'weekly', '0.7'], ['tabs/build-room', 'monthly', '0.7'], ['tabs/exterior-design', 'monthly', '0.6'],
   ['tabs/replace', 'monthly', '0.6'], ['tabs/cleanup', 'monthly', '0.6'], ['tabs/style-transfer', 'monthly', '0.6'],
   ['tabs/walls', 'monthly', '0.6'], ['tabs/flooring', 'monthly', '0.6'], ['tabs/subscription', 'monthly', '0.6'],
-  ['tabs/privacy', 'yearly', '0.2'], ['tabs/terms', 'yearly', '0.2'],
 ];
 const urls = [
   `  <url><loc>${BASE}/</loc><lastmod>${TODAY}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
   ...PAGES.map((p) => `  <url><loc>${BASE}/${p.slug}</loc><lastmod>${TODAY}</lastmod><changefreq>monthly</changefreq><priority>0.9</priority></url>`),
+  ...LEGAL.map((p) => `  <url><loc>${BASE}/${p.slug}</loc><lastmod>${TODAY}</lastmod><changefreq>yearly</changefreq><priority>${p.slug === 'pricing' ? '0.6' : '0.2'}</priority></url>`),
   ...APP.map(([u, f, pr]) => `  <url><loc>${BASE}/${u}</loc><changefreq>${f}</changefreq><priority>${pr}</priority></url>`),
 ];
 writeFileSync(join(ROOT, 'src', 'sitemap.xml'),
@@ -267,7 +302,7 @@ const ngswPath = join(ROOT, 'ngsw-config.json');
 const ngsw = JSON.parse(readFileSync(ngswPath, 'utf8'));
 ngsw.navigationUrls = [
   '/**', '!/**/*.*', '!/**/*__*', '!/**/*__*/**',
-  ...PAGES.flatMap((p) => [`!/${p.slug}`, `!/${p.slug}/**`]),
+  ...[...PAGES, ...LEGAL].flatMap((p) => [`!/${p.slug}`, `!/${p.slug}/**`]),
 ];
 writeFileSync(ngswPath, JSON.stringify(ngsw, null, 2) + '\n');
 console.log('ngsw-config: navigationUrls updated');

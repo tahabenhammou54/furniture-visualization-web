@@ -1,0 +1,100 @@
+// Pricing, terms, privacy and refund policy as plain HTML, for readers that do not run JavaScript
+// (Paddle's website check among them). The wording comes from the app's English texts, so the two
+// cannot say different things: change it in i18n.service.ts, then run generate.mjs again.
+import { readFileSync } from 'node:fs';
+
+/** The English dictionary of src/app/services/i18n.service.ts. */
+export function englishTexts(file) {
+  const src = readFileSync(file, 'utf8');
+  const start = src.search(/^const EN\b/m);
+  const open = src.indexOf('{', src.indexOf('=', start));
+  const end = src.slice(open).search(/^\}/m);
+  if (start < 0 || end < 0) throw new Error('English texts not found in i18n.service.ts');
+  const texts = new Function(`return ${src.slice(open, open + end + 1)}`)();
+  return (key) => {
+    if (!texts[key]) throw new Error(`missing English text: ${key}`);
+    return texts[key];
+  };
+}
+
+// Same prices as the plans page and Paddle (scripts/paddle-setup.js in the API).
+export const PLANS = [
+  ['Free', '$0', 'Free forever', '1 per day', '2 per month'],
+  ['Weekly', '$4.99', 'per week, renews automatically', '10 per day', '10 per month'],
+  ['Monthly', '$13.99', 'per month, renews automatically', '10 per day', '30 per month'],
+  ['Yearly', '$41.99', 'per year, renews automatically', '10 per day', '30 per month'],
+  ['Lifetime', '$139.99', 'one-time payment', '10 per day', '30 per month'],
+];
+
+const MAIL = 'homesketchai@gmail.com';
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const text = (s) =>
+  esc(s)
+    .replace(MAIL, `<a href="mailto:${MAIL}">${MAIL}</a>`)
+    .replace('paddle.com/legal/refund-policy', '<a href="https://www.paddle.com/legal/refund-policy" rel="noopener">paddle.com/legal/refund-policy</a>');
+
+export function legalPages(t) {
+  const p = (key) => `<p>${text(t(key))}</p>`;
+  const item = (key) => `<h3>${esc(t(`${key}_title`))}</h3>${p(`${key}_desc`)}`;
+  const section = (title, ...body) => ({ title: esc(t(title)), body: body.join('') });
+  const list = (keys) => `<ul>${keys.map((k) => `<li>${text(t(k))}</li>`).join('')}</ul>`;
+  const n = (count, key) => Array.from({ length: count }, (_, i) => `${key}_${i + 1}`);
+  const others = '<p><a href="/pricing">Pricing</a> · <a href="/terms">Terms of service</a> · <a href="/privacy">Privacy policy</a> · <a href="/refund-policy">Refund policy</a></p>';
+
+  return [
+    {
+      slug: 'pricing', nav: 'Pricing', title: 'Pricing — HomeSketch AI',
+      description: 'HomeSketch AI plans: free with 1 AI design a day, or 10 designs a day and more 3D home tours from $4.99. Cancel anytime.',
+      updated: null,
+      intro: '<p>HomeSketch AI is an online interior and exterior design tool. Upload a photo of a room, a house exterior or a garden, choose a style, and get an AI redesign of your own space. You can also change walls, flooring and furniture, turn a sketch into a room image, and turn a floor plan and photos into a 3D home tour.</p>',
+      sections: [
+        {
+          title: 'Plans',
+          body: `<div style="overflow-x:auto"><table><thead><tr><th scope="col">Plan</th><th scope="col">Price (US dollars)</th><th scope="col">AI designs</th><th scope="col">3D home tours</th></tr></thead><tbody>${PLANS.map(([name, price, billing, designs, tours]) => `<tr><th scope="row">${name}</th><td><b>${price}</b> ${billing}</td><td>${designs}</td><td>${tours}</td></tr>`).join('')}</tbody></table></div><p><a class="btn" style="color:#f2f1ec" href="/tabs/subscription">Choose a plan →</a></p>`,
+        },
+        { title: 'What is included', body: '<ul><li>Every design tool and style, on every plan</li><li>Interior, exterior and garden redesigns from your photos</li><li>Wall, flooring and furniture changes, and an object eraser</li><li>3D home tours from a floor plan (experimental)</li><li>Use it on the website and in the app</li></ul><p>Access starts right after payment. Everything is delivered online; nothing is shipped.</p>' },
+        { title: 'Payment and cancellation', body: `${p('terms.payments_desc')}<p>You can cancel auto-renew at any time from the plans page and keep your plan until the end of the period you paid for.</p>` },
+        { title: esc(t('terms.refunds_title')), body: `${p('terms.refunds_desc')}${others}` },
+      ],
+    },
+    {
+      slug: 'terms', nav: 'Terms of service', title: 'Terms of Service — HomeSketch AI',
+      description: 'The terms of service of HomeSketch AI: your account, plans and payments, refunds, your content and acceptable use.',
+      updated: t('terms.last_updated'), intro: p('terms.intro'),
+      sections: [
+        section('terms.acceptance_title', p('terms.acceptance_desc')),
+        section('terms.account_title', item('terms.account_resp'), item('terms.account_info')),
+        section('terms.credits_title', item('terms.free_credits'), item('terms.paid_sub'), item('terms.payments'), item('terms.refunds')),
+        section('terms.content_title', item('terms.ownership'), item('terms.generated')),
+        section('terms.prohibited_title', list(n(6, 'terms.prohibited'))),
+        section('terms.ip_title', p('terms.ip_desc')),
+        section('terms.liability_title', p('terms.liability_desc')),
+        section('terms.changes_title', p('terms.changes_desc')),
+        section('terms.contact_title', p('terms.contact_desc'), `<p>${text(MAIL)}</p>`, others),
+      ],
+    },
+    {
+      slug: 'privacy', nav: 'Privacy policy', title: 'Privacy Policy — HomeSketch AI',
+      description: 'How HomeSketch AI collects, uses and protects your information, including the photos you upload and your payments.',
+      updated: t('privacy.last_updated'), intro: `<p>${esc(`${t('privacy.intro_prefix')} HomeSketch AI, ${t('privacy.intro_suffix')}`)}</p>`,
+      sections: [
+        section('privacy.collect_title', item('privacy.account_info'), item('privacy.uploaded_images'), item('privacy.usage_data'), item('privacy.device_info')),
+        section('privacy.usage_title', list(n(6, 'privacy.usage_item'))),
+        section('privacy.storage_title', p('privacy.storage_desc')),
+        section('privacy.third_party_title', item('privacy.ai_processing'), item('privacy.payments')),
+        section('privacy.rights_title', item('privacy.right_access'), item('privacy.right_correction'), item('privacy.right_deletion'), item('privacy.right_opt_out')),
+        section('privacy.contact_title', p('privacy.contact_desc'), `<p>${text(MAIL)}</p>`, others),
+      ],
+    },
+    {
+      slug: 'refund-policy', nav: 'Refund policy', title: 'Refund Policy — HomeSketch AI',
+      description: 'When HomeSketch AI purchases can be refunded, how to ask for a refund, and how to cancel a subscription.',
+      updated: t('terms.last_updated'), intro: p('terms.refunds_desc'),
+      sections: [
+        section('terms.payments_title', p('terms.payments_desc')),
+        { title: 'Cancelling a subscription', body: '<p>You can cancel auto-renew at any time from the <a href="/tabs/subscription">plans page</a>. You keep your plan until the end of the period you paid for, and you are not charged again.</p>' },
+        section('terms.contact_title', `<p>${text(MAIL)}</p>`, others),
+      ],
+    },
+  ];
+}

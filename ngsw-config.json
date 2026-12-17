@@ -45,6 +45,14 @@
     "!/3d-home-tour",
     "!/3d-home-tour/**",
     "!/furniture-visualizer",
-    "!/furniture-visualizer/**"
+    "!/furniture-visualizer/**",
+    "!/pricing",
+    "!/pricing/**",
+    "!/terms",
+    "!/terms/**",
+    "!/privacy",
+    "!/privacy/**",
+    "!/refund-policy",
+    "!/refund-policy/**"
   ]
 }
