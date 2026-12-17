@@ -544,7 +544,7 @@ const EN: Dict = {
   // Terms of Service
   'terms.title': 'Terms of Service',
   'terms.last_updated': 'Last updated: December 2026',
-  'terms.intro': 'Welcome to HomeSketch AI. By accessing or using our app, you agree to these Terms of Service. Please read them carefully before using the service.',
+  'terms.intro': 'Welcome to HomeSketch AI, operated by Taha Benhammou, auto-entrepreneur, Morocco (“we”, “us”). By accessing or using our app, you agree to these Terms of Service. Please read them carefully before using the service.',
   'terms.acceptance_title': 'Acceptance of Terms',
   'terms.acceptance_desc': 'By creating an account or using HomeSketch AI, you confirm that you are at least 13 years old and agree to be bound by these Terms. If you do not agree, please do not use the service.',
   'terms.account_title': 'Your Account',
@@ -1163,7 +1163,7 @@ const FR: Dict = {
   // Terms of Service
   'terms.title': "Conditions d'utilisation",
   'terms.last_updated': 'Dernière mise à jour : décembre 2026',
-  'terms.intro': "Bienvenue sur HomeSketch AI. En accédant à notre application ou en l'utilisant, vous acceptez ces conditions d'utilisation. Veuillez les lire attentivement avant d'utiliser le service.",
+  'terms.intro': "Bienvenue sur HomeSketch AI, exploité par Taha Benhammou, auto-entrepreneur, Maroc (« nous »). En accédant à notre application ou en l'utilisant, vous acceptez ces conditions d'utilisation. Veuillez les lire attentivement avant d'utiliser le service.",
   'terms.acceptance_title': "Acceptation des conditions",
   'terms.acceptance_desc': "En créant un compte ou en utilisant HomeSketch AI, vous confirmez avoir au moins 13 ans et acceptez d'être lié par ces conditions. Si vous n'êtes pas d'accord, veuillez ne pas utiliser le service.",
   'terms.account_title': 'Votre compte',
@@ -1782,7 +1782,7 @@ const AR: Dict = {
   // Terms of Service
   'terms.title': 'شروط الخدمة',
   'terms.last_updated': 'آخر تحديث: ديسمبر 2026',
-  'terms.intro': 'مرحباً بك في HomeSketch AI. بالوصول إلى تطبيقنا أو استخدامه، فإنك توافق على شروط الخدمة هذه. يرجى قراءتها بعناية قبل استخدام الخدمة.',
+  'terms.intro': 'مرحباً بك في HomeSketch AI، الذي يديره Taha Benhammou، مقاول ذاتي، المغرب («نحن»). بالوصول إلى تطبيقنا أو استخدامه، فإنك توافق على شروط الخدمة هذه. يرجى قراءتها بعناية قبل استخدام الخدمة.',
   'terms.acceptance_title': 'قبول الشروط',
   'terms.acceptance_desc': 'بإنشاء حساب أو استخدام HomeSketch AI، تؤكد أن عمرك 13 عاماً على الأقل وتوافق على الالتزام بهذه الشروط. إذا كنت لا توافق، يرجى عدم استخدام الخدمة.',
   'terms.account_title': 'حسابك',
