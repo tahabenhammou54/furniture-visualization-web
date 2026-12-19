@@ -10,8 +10,8 @@
           <ion-icon name="arrow-back-outline"></ion-icon>
         </button>
         <div class="flex-1 min-w-0">
-          <h1 class="page-title truncate">{{ 'exterior.title' | t }}</h1>
-          <p class="page-subtitle truncate">{{ 'exterior.subtitle' | t }}</p>
+          <h1 class="page-title truncate">{{ (garden() ? 'studio.garden.name' : 'exterior.title') | t }}</h1>
+          <p class="page-subtitle truncate">{{ (garden() ? 'exterior.garden_subtitle' : 'exterior.subtitle') | t }}</p>
         </div>
         @if (auth.currentUser) {
           @if (auth.isPro()) {
@@ -31,23 +31,23 @@
       <!-- Step Indicator -->
       <div class="max-w-6xl mx-auto px-5 md:px-10 pb-3.5">
         <div class="step-bar">
-          @for (step of steps; track step.id; let i = $index) {
+          @for (step of barSteps(); track step.id; let n = $index; let last = $last) {
             <button type="button" class="step-node"
-                    [disabled]="i >= currentStep()"
-                    (click)="i < currentStep() && goToStep(i)">
+                    [disabled]="step.i >= currentStep()"
+                    (click)="step.i < currentStep() && goToStep(step.i)">
               <div class="step-circle"
-                   [class.step-circle--done]="i < currentStep()"
-                   [class.step-circle--active]="i === currentStep()">
-                @if (i < currentStep()) {
+                   [class.step-circle--done]="step.i < currentStep()"
+                   [class.step-circle--active]="step.i === currentStep()">
+                @if (step.i < currentStep()) {
                   <ion-icon name="checkmark-outline" class="text-xs"></ion-icon>
                 } @else {
-                  {{ i + 1 }}
+                  {{ n + 1 }}
                 }
               </div>
-              <span class="step-label" [class.step-label--active]="i === currentStep()">{{ step.labelKey | t }}</span>
+              <span class="step-label" [class.step-label--active]="step.i === currentStep()">{{ step.labelKey | t }}</span>
             </button>
-            @if (i < steps.length - 1) {
-              <div class="step-connector" [class.step-connector--done]="i < currentStep()"></div>
+            @if (!last) {
+              <div class="step-connector" [class.step-connector--done]="step.i < currentStep()"></div>
             }
           }
         </div>
@@ -66,7 +66,7 @@
           <div class="step-panel" [attr.data-dir]="stepDirection()">
             <div class="step-section-header">
               <h2 class="step-section-title">{{ 'exterior.photo' | t }}</h2>
-              <span class="optional-tag">{{ 'optional' | t }}</span>
+              <span class="required-tag">{{ 'required' | t }}</span>
             </div>
             <div class="flex justify-end mt-2 mb-3">
               <div class="mode-toggle">
@@ -76,14 +76,14 @@
             </div>
             @if (photoInputMode() === 'upload') {
               <app-photo-picker
-                [label]="'exterior.upload_photo' | t"
+                [label]="(garden() ? 'exterior.garden_upload' : 'exterior.upload_photo') | t"
                 [file]="uploadFile()"
                 (imageSelected)="onPhotoSelected($event)"
                 (imageRemoved)="onPhotoRemoved()" />
             } @else {
               <app-exterior-gallery [selectedPhotoId]="selectedPhotoId()" (photoSelected)="onPresetPhotoSelected($event)" />
             }
-            <p class="hint-text mt-3">{{ 'exterior.photo_hint' | t }}</p>
+            <p class="hint-text mt-3">{{ (garden() ? 'exterior.garden_hint' : 'exterior.photo_hint') | t }}</p>
           </div>
         }
 

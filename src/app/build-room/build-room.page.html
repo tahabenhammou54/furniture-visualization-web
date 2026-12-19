@@ -75,10 +75,6 @@
                   {{ 'presets' | t }}
                   @if (presetFile()) { <span class="mode-dot"></span> }
                 </button>
-                <button type="button" role="tab" class="mode-btn" [class.mode-btn--active]="roomInputMode() === 'sketch'" (click)="setRoomMode('sketch')">
-                  {{ 'build.sketch_mode' | t }}
-                  @if (sketch().bg || sketchPieces()) { <span class="mode-dot"></span> }
-                </button>
               </div>
             </div>
 
@@ -86,15 +82,18 @@
               <p class="hint-text mt-2 mb-4">{{ 'build.upload_hint' | t }}</p>
               <app-photo-picker [label]="'build.upload_room' | t" [file]="uploadFile()"
                 (imageSelected)="onRoomSelected($event)" (imageRemoved)="onRoomRemoved()" />
-            } @else if (roomInputMode() === 'gallery') {
+            } @else {
               <p class="hint-text mt-2 mb-4">{{ 'build.preset_hint' | t }}</p>
               <app-room-gallery [selectedRoomId]="selectedRoomId()" (roomSelected)="onPresetRoomSelected($event)" />
-            } @else {
-              <p class="hint-text mt-2 mb-4">{{ 'sketch.intro' | t }}</p>
-              <app-sketch-composer [state]="sketch()" (stateChange)="onSketchChange($event)" (urlsCreated)="trackUrls($event)" />
             }
 
-            @if (roomFile() && roomInputMode() !== 'sketch') {
+            <a class="sketch-cta hs-tick" routerLink="/tabs/sketch">
+              <ion-icon name="layers-outline"></ion-icon>
+              <span class="sketch-cta__text"><strong>{{ 'studio.sketch.name' | t }}</strong><span>{{ 'build.sketch_moved' | t }}</span></span>
+              <ion-icon name="chevron-forward-outline"></ion-icon>
+            </a>
+
+            @if (roomFile()) {
               <div class="read-strip">
                 <ion-icon name="scan-outline"></ion-icon>
                 @if (isAnalyzing()) {
@@ -142,25 +141,9 @@
               <span class="optional-tag">{{ 'optional' | t }}</span>
             </div>
 
-            @if (usesSketch()) {
-              <p class="hint-text mt-2 mb-4">{{ 'build.sketch_pieces_hint' | t }}</p>
-              <ol class="sketch-summary">
-                @for (it of sketch().items; track it.id; let i = $index) {
-                  <li>
-                    <img [src]="sketchThumb(it.assetId)" alt="" />
-                    <span class="sketch-summary__no">{{ i + 1 }}</span>
-                    <span class="sketch-summary__name">{{ it.name }}</span>
-                  </li>
-                }
-              </ol>
-              <button type="button" class="link-btn mt-3" (click)="goToStep(0)">
-                <ion-icon name="create-outline"></ion-icon>{{ 'build.edit_sketch' | t }}
-              </button>
-            } @else {
-              <p class="hint-text mt-2 mb-4">{{ 'build.furniture_hint' | t }}</p>
-              <app-furniture-multi-upload [selected]="furnitureItems()" [maxItems]="maxFurniture" [autoComplete]="autoComplete()"
-                (itemsChanged)="onFurnitureItemsChanged($event)" />
-            }
+            <p class="hint-text mt-2 mb-4">{{ 'build.furniture_hint' | t }}</p>
+            <app-furniture-multi-upload [selected]="furnitureItems()" [maxItems]="maxFurniture" [autoComplete]="autoComplete()"
+              (itemsChanged)="onFurnitureItemsChanged($event)" />
 
             <label class="switch-row mt-5">
               <span class="switch-row__text">
@@ -213,7 +196,7 @@
 
               @if (pieceCount() > 0) {
                 <div class="adv__row">
-                  <span class="adv__label">{{ (usesSketch() ? 'build.placement' : 'build.piece_fidelity') | t }}</span>
+                  <span class="adv__label">{{ 'build.piece_fidelity' | t }}</span>
                   <div class="seg">
                     @for (f of fidelityOptions; track f) {
                       <button type="button" class="seg__btn" [class.is-on]="fidelity() === f" (click)="fidelity.set(f)">{{ ('build.fid_' + f) | t }}</button>

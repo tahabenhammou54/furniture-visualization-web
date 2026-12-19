@@ -115,35 +115,7 @@
           </div>
         }
 
-        <!-- STEP 2: Color Palette -->
-        @if (currentStep() === 2) {
-          <div class="step-panel" [attr.data-dir]="stepDirection()">
-            <div class="step-section-header">
-              <h2 class="step-section-title">{{ 'palette.title' | t }}</h2>
-              <span class="optional-tag">{{ 'optional' | t }}</span>
-            </div>
-            <p class="hint-text mt-1 mb-4">{{ 'palette.hint' | t }}</p>
-
-            <app-palette-picker [value]="palette()" (valueChange)="palette.set($event)" />
-
-            <!-- Requirements summary -->
-            <div class="req-summary mt-6">
-              <p class="req-summary__title">{{ 'build.requirements' | t }}</p>
-              <div class="flex flex-col gap-2">
-                <div class="req-row">
-                  <div class="req-dot" [class.req-dot--done]="roomFile() !== null"></div>
-                  <span class="req-text">{{ 'flooring.req_room' | t }}</span>
-                </div>
-                <div class="req-row">
-                  <div class="req-dot" [class.req-dot--done]="selectedStyle() !== null || customStyle().trim().length > 0"></div>
-                  <span class="req-text">{{ 'flooring.req_style' | t }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        }
-
-        <!-- STEP 3: Result -->
+        <!-- STEP 2: Result -->
         @if (isResultStep()) {
           <div class="step-panel" [attr.data-dir]="stepDirection()">
             @if (isGenerating()) {

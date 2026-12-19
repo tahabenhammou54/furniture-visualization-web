@@ -360,3 +360,16 @@
 
 // Drafting-sheet skin shared by the tool wizards.
 @import '../../theme/sheet-wizard';
+
+// ── Step 1: the way to Sketch & Place (its own tool since December 2026) ──
+.sketch-cta {
+  display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 14px; text-decoration: none;
+  border: 1px dashed var(--hs-line-2); border-radius: var(--hs-r); background: var(--hs-panel); color: var(--hs-ink-2);
+  transition: border-color 0.15s;
+  &:hover { border-color: var(--hs-flare); }
+  > ion-icon { font-size: 18px; color: var(--hs-flare-ink); flex-shrink: 0; }
+}
+.sketch-cta__text {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px;
+  strong { font-size: 13px; font-weight: 600; color: var(--hs-ink-1); }
+}

@@ -12,6 +12,9 @@ export const CAN_UPGRADE = true;
 /** The page can go full screen (not on iPhones). */
 export const CAN_FULLSCREEN = typeof document !== 'undefined' && typeof document.documentElement.requestFullscreen === 'function';
 
+/** The browser can print (the floor plan's PDF export prints to PDF). */
+export const CAN_PRINT = true;
+
 /** Hands a file to the person: 'saved' when it was downloaded, 'shared' when it went to a share sheet. */
 export async function saveFile(blob: Blob, name: string): Promise<'saved' | 'shared'> {
   const a = document.createElement('a');

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildProcedural } from './procedural-furniture';
+import { buildDecor } from './decor-furniture';
 import { FurnitureId } from '../models/apartment.model';
 
 /**
@@ -20,7 +21,7 @@ const stone = () => mat('stone', () => new THREE.MeshStandardMaterial({ color: '
 const steel = () => mat('steel', () => new THREE.MeshStandardMaterial({ color: '#c9cbcc', metalness: 0.9, roughness: 0.28 }));
 const black = () => mat('black', () => new THREE.MeshStandardMaterial({ color: '#1c1c1d', roughness: 0.3 }));
 const gap = () => mat('gap', () => new THREE.MeshStandardMaterial({ color: '#2d2a27', roughness: 0.9 }));
-const glass = () => mat('glass', () => new THREE.MeshPhysicalMaterial({ color: '#dfeef0', roughness: 0.05, transmission: 0.9, transparent: true, opacity: 0.35, thickness: 0.01 }));
+const glass = () => mat('glass', () => new THREE.MeshStandardMaterial({ color: '#dfeef0', roughness: 0.05, transparent: true, opacity: 0.35 }));
 const water = () => mat('water', () => new THREE.MeshStandardMaterial({ color: '#cfe1e6', roughness: 0.05, metalness: 0.1 }));
 const cabinet = (color: string) => mat(`cab:${color}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
 
@@ -39,6 +40,8 @@ function cyl(r: number, h: number, m: THREE.Material, x = 0, y = 0, z = 0, seg =
 }
 
 export function buildFurniture(kind: FurnitureId, size: [number, number, number], color: string): THREE.Group {
+  const decor = buildDecor(kind, size, color);
+  if (decor) return decor;
   if (!FIXTURES.has(kind)) return buildProcedural(kind, size, color);
   const [w, h, d] = size;
   const g = new THREE.Group();

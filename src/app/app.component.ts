@@ -26,7 +26,7 @@ export class AppComponent implements OnInit {
           return;
         }
 
-        this.seo.update(path);
+        this.seo.update(path, url);
       });
   }
 }

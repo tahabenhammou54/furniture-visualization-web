@@ -105,6 +105,49 @@ export const FLOOR_MATERIALS: FloorMaterialDef[] = [
   { id: 'carpet', swatch: '#b9b0a2', tileM: 1.0, roughness: 1.0, draw: noise([185, 176, 162], 0.25) },
 ];
 
+/**
+ * Wood floors are drawn first and get photographed boards once those have loaded ("Laminate Floor 02",
+ * Poly Haven, CC0): one photo of pale oak, multiplied by a colour for each wood.
+ */
+const WOOD_TINT: Record<string, [number, number, number]> = {
+  'light-wood': [1.75, 1.8, 1.85],
+  oak: [1.6, 1.45, 1.2],
+  walnut: [0.5, 0.36, 0.28],
+};
+/** One repeat of the photo covers this many metres. */
+const PHOTO_TILE_M = 1.7;
+
+export interface FloorPhoto {
+  map: THREE.Texture;
+  normalMap: THREE.Texture;
+  roughnessMap: THREE.Texture;
+  tint: [number, number, number];
+}
+
+let photo: Promise<Omit<FloorPhoto, 'tint'> | null> | null = null;
+
+/** The photographed boards for a wood floor, or null for any other floor (and when the files cannot be read). */
+export function floorPhoto(id: string): Promise<FloorPhoto | null> {
+  const tint = WOOD_TINT[id];
+  const def = FLOOR_MATERIALS.find((m) => m.id === id);
+  if (!tint || !def) return Promise.resolve(null);
+  if (!photo) {
+    const loader = new THREE.TextureLoader();
+    const load = async (file: string, colour: boolean) => {
+      const t = await loader.loadAsync(`assets/home-tour/tex/${file}`);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.setScalar(def.tileM / PHOTO_TILE_M); // the floors' own texture coordinates count in drawn tiles
+      t.anisotropy = 8;
+      if (colour) t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    photo = Promise.all([load('oak-floor.jpg', true), load('oak-floor-normal.jpg', false), load('oak-floor-rough.jpg', false)])
+      .then(([map, normalMap, roughnessMap]) => ({ map, normalMap, roughnessMap }))
+      .catch(() => null);
+  }
+  return photo.then((p) => (p ? { ...p, tint } : null));
+}
+
 const cache = new Map<string, THREE.CanvasTexture>();
 
 export function floorTexture(id: string): { texture: THREE.CanvasTexture; tileM: number; roughness: number } | null {

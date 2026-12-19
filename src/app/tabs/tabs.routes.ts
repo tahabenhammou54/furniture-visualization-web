@@ -32,6 +32,11 @@ export const routes: Routes = [
           import('../build-room/build-room.page').then((m) => m.BuildRoomPage),
       },
       {
+        path: 'sketch',
+        loadComponent: () =>
+          import('../sketch/sketch.page').then((m) => m.SketchPage),
+      },
+      {
         path: 'exterior-design',
         loadComponent: () =>
           import('../exterior-design/exterior-design.page').then((m) => m.ExteriorDesignPage),
@@ -70,6 +75,16 @@ export const routes: Routes = [
         path: 'home-tour/:id',
         loadComponent: () =>
           import('../home-tour/apartment-viewer.page').then((m) => m.ApartmentViewerPage),
+      },
+      {
+        path: 'floor-plan',
+        loadComponent: () =>
+          import('../floor-plan/floor-plan.page').then((m) => m.FloorPlanPage),
+      },
+      {
+        path: 'furniture-lab',
+        loadComponent: () =>
+          import('../furniture-lab/furniture-lab.page').then((m) => m.FurnitureLabPage),
       },
       { path: 'demo-threejs', redirectTo: 'home-tour', pathMatch: 'full' },
       { path: 'demo-threejs/:id', redirectTo: 'home-tour/:id' },

@@ -70,6 +70,16 @@ export class HomeTourPage implements OnInit, OnDestroy {
     this.loading.set(false);
   }
 
+  /**
+   * Ionic keeps this page alive while a tour is open, so ngOnInit does not run again on the way back:
+   * drop a build that has finished and list the tours afresh, so the form is ready for the next home.
+   */
+  ionViewWillEnter() {
+    if (this.loading()) return; // first visit: ngOnInit is loading already
+    if (this.job()?.status === 'ready') this.job.set(null);
+    this.refresh();
+  }
+
   ngOnDestroy() {
     this.stopPoll();
     this.clearForm();
@@ -174,7 +184,7 @@ export class HomeTourPage implements OnInit, OnDestroy {
       try {
         const a = await firstValueFrom(this.apartmentsApi.get(id));
         this.job.set(a);
-        if (a.status === 'ready') { this.stopPoll(); this.refresh(); this.open(a); }
+        if (a.status === 'ready') { this.stopPoll(); this.job.set(null); this.refresh(); this.open(a); }
         if (a.status === 'failed') { this.stopPoll(); this.refresh(); }
       } catch {
         /* try again next tick */
@@ -194,6 +204,11 @@ export class HomeTourPage implements OnInit, OnDestroy {
 
   open(a: Apartment) {
     this.router.navigate(['/tabs/home-tour', a._id]);
+  }
+
+  /** The furnished sample home that ships with the app. */
+  openSample() {
+    this.router.navigate(['/tabs/home-tour', 'showcase']);
   }
 
   async remove(a: Apartment, e: Event) {

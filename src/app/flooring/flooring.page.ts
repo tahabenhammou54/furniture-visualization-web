@@ -18,8 +18,7 @@ import { AuthService } from '../services/auth.service';
 import { AuthModalService } from '../services/auth-modal.service';
 import { ToastService } from '../services/toast.service';
 import { GenerateResponse } from '../models/generation.model';
-import { FLOOR_STYLES, RoomStyle, PaletteChoice, NO_PALETTE, buildPalettePrompt } from '../models/build-room.model';
-import { PalettePickerComponent } from '../components/palette-picker/palette-picker.component';
+import { FLOOR_STYLES, RoomStyle } from '../models/build-room.model';
 import { PhotoPickerComponent } from '../components/photo-picker/photo-picker.component';
 import { StyleSelectorComponent } from '../components/style-selector/style-selector.component';
 import { ResultActionsComponent } from '../components/result-actions/result-actions.component';
@@ -35,7 +34,7 @@ export interface WizardStep { id: string; labelKey: string; required: boolean; }
   imports: [
     CommonModule, FormsModule, IonContent, IonIcon,
     PhotoPickerComponent, StyleSelectorComponent,
-    ResultActionsComponent, AiLoaderComponent, TranslatePipe, PalettePickerComponent,
+    ResultActionsComponent, AiLoaderComponent, TranslatePipe,
   ],
   templateUrl: './flooring.page.html',
   styleUrls: ['./flooring.page.scss'],
@@ -47,8 +46,8 @@ export class FlooringPage implements OnDestroy {
 
   readonly steps: WizardStep[] = [
     { id: 'room',    labelKey: 'home.room_space',    required: true  },
+    // no colour palette step: a palette painted the floor itself in stripes of its colours (tested 2026-12-19)
     { id: 'style',   labelKey: 'flooring.title',     required: true  },
-    { id: 'palette', labelKey: 'palette.title',      required: false },
     { id: 'result',  labelKey: 'home.your_viz',      required: false },
   ];
 
@@ -58,7 +57,6 @@ export class FlooringPage implements OnDestroy {
   roomFile          = signal<File | null>(null);
   selectedStyle     = signal<RoomStyle | null>(null);
   customStyle       = signal<string>('');
-  palette           = signal<PaletteChoice>(NO_PALETTE);
 
   isGenerating     = signal<boolean>(false);
   generationResult = signal<GenerateResponse | null>(null);
@@ -132,7 +130,6 @@ export class FlooringPage implements OnDestroy {
     this.roomFile.set(null);
     this.selectedStyle.set(null);
     this.customStyle.set('');
-    this.palette.set(NO_PALETTE);
     this.stepDirection.set('back');
     this.currentStep.set(0);
     this.content?.scrollToTop(300);
@@ -173,7 +170,6 @@ export class FlooringPage implements OnDestroy {
         styleName: style?.name || 'Custom',
         stylePrompt: style?.prompt || '',
         customStyle: this.customStyle() || undefined,
-        palettePrompt: buildPalettePrompt(this.palette()) || undefined,
         userId: this.auth.currentUser?._id || 'anonymous',
       }).subscribe({
         next: (res) => {

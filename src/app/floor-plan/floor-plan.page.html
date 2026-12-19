@@ -1,0 +1,445 @@
+<ion-content [fullscreen]="true" [scrollY]="false" class="ion-no-padding">
+  <div class="fp">
+
+    <!-- ── top bar ── -->
+    <header class="fp-top">
+      <button type="button" class="st-back" (click)="back()" [attr.aria-label]="'fp.back' | t">
+        <ion-icon name="arrow-back-outline"></ion-icon>
+      </button>
+      <div class="fp-top__name">
+        <span class="st-lab">{{ 'fp.maker' | t }}</span>
+        <input class="fp-title" [value]="plan.title" (change)="setTitle($event)" [placeholder]="'fp.new_title' | t" maxlength="80" [attr.aria-label]="'fp.f.title' | t">
+      </div>
+      <select class="fp-select fp-top__floor" (change)="onFloorSelect($event)" [attr.aria-label]="'fp.a.floors' | t">
+        @for (f of floors(); track f.id) { <option [value]="f.i" [selected]="f.i === floorIndex()">{{ f.name }}</option> }
+      </select>
+      <span class="fp-grow"></span>
+      <button type="button" class="fp-ico" [disabled]="!canUndo() || mode() === '3d'" (click)="undo()" [title]="'fp.undo' | t" [attr.aria-label]="'fp.undo' | t"><ion-icon name="arrow-undo-outline"></ion-icon></button>
+      <button type="button" class="fp-ico" [disabled]="!canRedo() || mode() === '3d'" (click)="redo()" [title]="'fp.redo' | t" [attr.aria-label]="'fp.redo' | t"><ion-icon name="arrow-redo-outline"></ion-icon></button>
+      <div class="st-seg fp-mode">
+        <button type="button" class="st-seg__btn" [class.is-on]="mode() === '2d'" (click)="set3d(false)"><ion-icon name="grid-outline"></ion-icon>2D</button>
+        <button type="button" class="st-seg__btn" [class.is-on]="mode() === '3d'" (click)="set3d(true)"><ion-icon name="cube-outline"></ion-icon>3D</button>
+      </div>
+      <button type="button" class="st-btn st-btn--ghost st-btn--sm fp-top__export" (click)="run('export')"><ion-icon name="download-outline"></ion-icon><span>{{ 'fp.a.export' | t }}</span></button>
+      <button type="button" class="st-btn st-btn--flare st-btn--sm" (click)="save()" [disabled]="busy() === 'save'">
+        <ion-icon [name]="dirty() || !planId() ? 'save-outline' : 'cloud-done-outline'"></ion-icon>
+        <span>{{ (busy() === 'save' ? 'fp.saving' : dirty() || !planId() ? 'fp.save' : 'fp.saved') | t }}</span>
+      </button>
+    </header>
+
+    <!-- ── information bar: the selection and its numbers ── -->
+    <div class="fp-info">
+      @if (mode() === '3d') {
+        <span class="st-lab">{{ 'fp.view_3d' | t }}</span>
+        <span class="fp-info__hint">{{ 'fp.hint_3d' | t }}</span>
+      } @else if (tool(); as tl) {
+        <span class="st-badge">{{ 'fp.sym.' + tl | t }}</span>
+        <span class="fp-info__hint fp-info__hint--on">{{ (tl === 'draw-room' ? 'fp.hint_draw_room' : tl === 'draw-wall' ? 'fp.hint_draw_wall' : tl === 'label' || tl === 'number' ? 'fp.hint_click' : 'fp.hint_drag_line') | t }}</span>
+        <span class="fp-grow"></span>
+        @if (tl === 'draw-room' && draft().length >= 3) { <button type="button" class="st-btn st-btn--sm" (click)="finishRoom()"><ion-icon name="checkmark-outline"></ion-icon>{{ 'fp.close_room' | t }}</button> }
+        <button type="button" class="st-btn st-btn--ghost st-btn--sm" (click)="setTool(null)">{{ 'fp.done' | t }}</button>
+      } @else if (sel()) {
+        <strong class="fp-info__title">{{ selTitle() }}</strong>
+        @for (f of fields(); track f.key) {
+          <label class="fp-field" [title]="f.hint ?? ''">
+            <span>{{ f.label }}</span>
+            <input [value]="$any(f.value)" (change)="setField(f.key, fieldValue($event))" [class.fp-field__wide]="f.type === 'text'" [attr.inputmode]="f.type === 'text' ? null : 'decimal'" autocomplete="off">
+          </label>
+        }
+      } @else {
+        <span class="st-lab">{{ floor().name }}</span>
+        <strong class="fp-info__title">{{ total() }}</strong>
+        <span class="fp-info__meta">{{ roomCount() }} {{ 'fp.rooms' | t }}</span>
+        <span class="fp-info__hint">{{ 'fp.hint_idle' | t }}</span>
+      }
+    </div>
+
+    <div class="fp-body">
+
+      <!-- ── action rail: changes with the selection ── -->
+      <nav class="fp-rail" [attr.aria-label]="'fp.actions' | t">
+        @if (mode() === '3d') {
+          <button type="button" class="fp-act" (click)="view3d('reset')"><ion-icon name="scan-outline"></ion-icon><span>{{ 'fp.a.reset' | t }}</span></button>
+          <button type="button" class="fp-act" (click)="view3d('top')"><ion-icon name="eye-outline"></ion-icon><span>{{ 'fp.a.top' | t }}</span></button>
+          @if (plan.floors.length > 1) {
+            <button type="button" class="fp-act" [class.is-on]="below()" (click)="view3d('below')"><ion-icon name="layers-outline"></ion-icon><span>{{ 'fp.a.below' | t }}</span></button>
+          }
+          <button type="button" class="fp-act" (click)="view3d('photo')"><ion-icon name="camera-outline"></ion-icon><span>{{ 'fp.a.photo' | t }}</span></button>
+        } @else {
+          @for (a of actions(); track a.id) {
+            <button type="button" class="fp-act" [class.is-on]="a.on" [class.is-danger]="a.danger" [disabled]="a.off" (click)="run(a.id)">
+              <ion-icon [name]="a.icon"></ion-icon><span>{{ a.label }}</span>
+            </button>
+          }
+          @if (!sel() && floor().bg) {
+            <button type="button" class="fp-act" (click)="selectBackground()"><ion-icon name="image-outline"></ion-icon><span>{{ 'fp.a.picture' | t }}</span></button>
+          }
+        }
+      </nav>
+
+      <!-- ── the sheet ── -->
+      <div class="fp-stage" #stageBox>
+        <svg #stage class="fp-svg" [class.is-tool]="!!tool()" [style.display]="mode() === '2d' ? null : 'none'" [attr.viewBox]="viewBox()"
+             (pointerdown)="onDown($event)" (pointermove)="onHover($event)" (dblclick)="onDouble($event)" (wheel)="onWheel($event)" (contextmenu)="$event.preventDefault()">
+          <defs>
+            <pattern id="fp-g1" [attr.width]="gridStep()[0]" [attr.height]="gridStep()[0]" patternUnits="userSpaceOnUse">
+              <path [attr.d]="'M' + gridStep()[0] + ' 0H0V' + gridStep()[0]" class="fp-gl" [attr.stroke-width]="px(1)"/>
+            </pattern>
+            <pattern id="fp-g2" [attr.width]="gridStep()[1]" [attr.height]="gridStep()[1]" patternUnits="userSpaceOnUse">
+              <path [attr.d]="'M' + gridStep()[1] + ' 0H0V' + gridStep()[1]" class="fp-gl fp-gl--major" [attr.stroke-width]="px(1.4)"/>
+            </pattern>
+          </defs>
+          @if (settings().grid === 'lines') {
+            <rect [attr.x]="view().x" [attr.y]="view().y" [attr.width]="size().w / view().k" [attr.height]="size().h / view().k" fill="url(#fp-g1)"/>
+            <rect [attr.x]="view().x" [attr.y]="view().y" [attr.width]="size().w / view().k" [attr.height]="size().h / view().k" fill="url(#fp-g2)"/>
+          }
+          <g [innerHTML]="markup()"></g>
+          <g class="fp-over">
+            @for (o of outline(); track $index) {
+              <path [attr.d]="o.d" class="fp-sel" [class.fp-sel--line]="o.line" [attr.stroke-width]="px(o.line ? 4 : 2)" [attr.stroke-dasharray]="o.line ? null : px(6) + ' ' + px(4)"/>
+            }
+            @for (h of handles(); track $index) {
+              <circle [attr.cx]="h.x" [attr.cy]="h.y" [attr.r]="px(h.kind === 'edge' ? 5.5 : 7)" class="fp-h" [class.fp-h--edge]="h.kind === 'edge'" [class.fp-h--rot]="h.kind === 'rotate'" [class.is-on]="h.on" [attr.stroke-width]="px(2)"/>
+            }
+            @if (draftPath()) {
+              <path [attr.d]="draftPath()" class="fp-draft" [attr.stroke-width]="px(2.5)"/>
+              @for (p of draft(); track $index) { <circle [attr.cx]="p.x" [attr.cy]="p.y" [attr.r]="px($index === 0 ? 7 : 4.5)" class="fp-draft-p" [class.is-first]="$index === 0" [attr.stroke-width]="px(2)"/> }
+              @if (draftLength(); as dl) { <text [attr.x]="dl.x" [attr.y]="dl.y - px(8)" [attr.font-size]="px(12)" class="fp-draft-t" [attr.stroke-width]="px(3)">{{ dl.text }}</text> }
+            }
+          </g>
+        </svg>
+
+        <div #host3d class="fp-3d" [hidden]="mode() !== '3d'"></div>
+
+        @if (mode() === '2d' && empty() && !tool()) {
+          <div class="fp-start">
+            <span class="st-lab">{{ 'fp.start_lab' | t }}</span>
+            <h2>{{ 'fp.start_title' | t }}</h2>
+            <p>{{ 'fp.start_text' | t }}</p>
+            @if (resume(); as r) {
+              <button type="button" class="st-btn fp-start__ai" (click)="resumeDraft()"><ion-icon name="refresh-outline"></ion-icon>{{ 'fp.start_resume' | t }} · {{ r.plan.title }}</button>
+            }
+            <button type="button" class="st-btn st-btn--flare fp-start__ai" (click)="openAi()"><ion-icon name="sparkles-outline"></ion-icon>{{ 'fp.start_ai' | t }}</button>
+            <div class="fp-start__grid">
+              <button type="button" class="st-btn" (click)="quick('room-rect')"><ion-icon name="add-outline"></ion-icon>{{ 'fp.start_room' | t }}</button>
+              <button type="button" class="st-btn st-btn--ghost" (click)="quick('draw-room')"><ion-icon name="create-outline"></ion-icon>{{ 'fp.sym.draw-room' | t }}</button>
+              <button type="button" class="st-btn st-btn--ghost" (click)="setTool('background')"><ion-icon name="image-outline"></ion-icon>{{ 'fp.start_trace' | t }}</button>
+              <button type="button" class="st-btn st-btn--ghost" (click)="loadExample()"><ion-icon name="home-outline"></ion-icon>{{ 'fp.start_example' | t }}</button>
+            </div>
+            <div class="fp-start__saved">
+              @if (!auth.token) {
+                <button type="button" class="fp-start__link" (click)="signInFromStart()"><ion-icon name="folder-open-outline"></ion-icon>{{ 'fp.start_signin' | t }}</button>
+              } @else if (recent().length) {
+                <div class="fp-start__head">
+                  <span class="st-lab">{{ 'fp.start_saved' | t }}</span>
+                  @if ((saved()?.length ?? 0) > recent().length) {
+                    <button type="button" class="fp-start__link" (click)="openPlans()">{{ 'fp.start_all' | t }} ({{ saved()!.length }})</button>
+                  }
+                </div>
+                <div class="st-list">
+                  @for (p of recent(); track p._id) {
+                    <div class="fp-plan">
+                      <button type="button" class="fp-plan__open" (click)="openSaved(p)" [disabled]="busy() === 'open'">
+                        <strong>{{ p.title || ('fp.new_title' | t) }}</strong>
+                        <small class="hs-num">{{ p.rooms }} {{ 'fp.rooms' | t }} · {{ p.areaM2 }} m² · {{ p.updatedAt | date: 'mediumDate' }}</small>
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        @if (mode() === '2d') {
+          <div class="fp-zoom">
+            <button type="button" (click)="zoom(1.25)" [attr.aria-label]="'fp.zoom_in' | t"><ion-icon name="add-outline"></ion-icon></button>
+            <span class="hs-num">{{ view().k * 100 | number: '1.0-0' }}%</span>
+            <button type="button" (click)="zoom(0.8)" [attr.aria-label]="'fp.zoom_out' | t"><ion-icon name="remove-outline"></ion-icon></button>
+            <button type="button" (click)="fit()" [attr.aria-label]="'fp.a.fit' | t" [title]="'fp.a.fit' | t"><ion-icon name="scan-outline"></ion-icon></button>
+          </div>
+        }
+
+        @if (colorOpen() && sel()) {
+          <div class="fp-colors">
+            @for (c of swatches(); track c) {
+              <button type="button" class="fp-swatch" [class.is-on]="c === currentColor()" [style.background]="c" (click)="setColor(c)" [attr.aria-label]="c"></button>
+            }
+            <label class="fp-swatch fp-swatch--pick" [title]="'fp.custom_color' | t">
+              <ion-icon name="color-palette-outline"></ion-icon>
+              <input type="color" [value]="currentColor() || '#ffffff'" (change)="setColor(fieldValue($event))">
+            </label>
+            <button type="button" class="fp-ico" (click)="colorOpen.set(false)" [attr.aria-label]="'fp.close' | t"><ion-icon name="close-outline"></ion-icon></button>
+          </div>
+        }
+
+        @if (busy() === '3d' || busy() === 'open' || busy() === 'export') { <div class="fp-busy"><div class="st-spin"></div></div> }
+
+        <button type="button" class="fp-fab" (click)="libOpen.set(!libOpen())" [attr.aria-label]="'fp.library' | t">
+          <ion-icon [name]="libOpen() ? 'close-outline' : 'add-outline'"></ion-icon>
+        </button>
+      </div>
+
+      <!-- ── library ── -->
+      <aside class="fp-lib" [class.is-open]="libOpen()">
+        <div class="fp-lib__head">
+          <div class="fp-search">
+            <ion-icon name="search-outline"></ion-icon>
+            <input [value]="query()" (input)="query.set(fieldValue($event))" [placeholder]="'fp.search' | t" [attr.aria-label]="'fp.search' | t" autocomplete="off">
+          </div>
+          <div class="fp-cats">
+            @for (c of categories; track c) {
+              <button type="button" class="fp-cat" [class.is-on]="c === category() && !query()" (click)="category.set(c); query.set('')">{{ catName(c) }}</button>
+            }
+          </div>
+        </div>
+        <div class="fp-tiles">
+          @for (t of tiles(); track t.key) {
+            <button type="button" class="fp-tile" [class.is-on]="!!t.tool && tool() === t.tool" (pointerdown)="tileDown($event, t)" (click)="tileClick(t)" [title]="t.name | t">
+              <svg class="fp-thumb" [attr.viewBox]="thumb(t).box" aria-hidden="true">
+                @for (p of thumb(t).paths; track $index) { <path [attr.d]="p.d" [attr.class]="'k-' + p.k"/> }
+              </svg>
+              <span>{{ t.name | t }}</span>
+            </button>
+          } @empty {
+            <p class="st-hint fp-tiles__none">{{ 'fp.no_match' | t }}</p>
+          }
+        </div>
+        <p class="fp-lib__tip">{{ 'fp.lib_tip' | t }}</p>
+      </aside>
+    </div>
+  </div>
+
+  <!-- ── dialogs ── -->
+  @if (dialog(); as d) {
+    <div class="fp-modal" (click)="closeDialog()">
+      <div class="fp-modal__panel" [class.fp-modal__panel--wide]="d === 'export' || d === 'help'" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+        <header class="fp-modal__head">
+          <h2>{{ (d === 'edit' ? '' : 'fp.d.' + d) | t }}{{ d === 'edit' ? selTitle() : '' }}</h2>
+          <button type="button" class="fp-ico" (click)="closeDialog()" [attr.aria-label]="'fp.close' | t"><ion-icon name="close-outline"></ion-icon></button>
+        </header>
+
+        <div class="fp-modal__body">
+          @switch (d) {
+            @case ('edit') {
+              <div class="fp-form">
+                @for (f of formFields(); track f.key) {
+                  @switch (f.type) {
+                    @case ('check') {
+                      <label class="fp-check"><input type="checkbox" [checked]="f.value === true" (change)="setField(f.key, fieldChecked($event))"><span>{{ f.label }}</span></label>
+                    }
+                    @case ('select') {
+                      <label class="fp-row"><span>{{ f.label }}</span>
+                        <select class="fp-select" (change)="setField(f.key, fieldValue($event))">
+                          @for (o of f.options; track o.v) { <option [value]="o.v" [selected]="o.v === f.value">{{ o.label }}</option> }
+                        </select>
+                      </label>
+                    }
+                    @case ('area') {
+                      <label class="fp-row fp-row--wide"><span>{{ f.label }}</span><textarea rows="3" [value]="$any(f.value)" (change)="setField(f.key, fieldValue($event))"></textarea></label>
+                    }
+                    @default {
+                      <label class="fp-row" [class.fp-row--wide]="f.type === 'text'"><span>{{ f.label }}</span><input [value]="$any(f.value)" [placeholder]="f.hint ?? ''" (change)="setField(f.key, fieldValue($event))" autocomplete="off"></label>
+                    }
+                  }
+                }
+              </div>
+              @if (sel()?.t === 'room' || sel()?.t === 'item' || sel()?.t === 'note') {
+                <div class="st-lab fp-modal__lab">{{ 'fp.a.color' | t }}</div>
+                <div class="fp-colors fp-colors--inline">
+                  @for (c of swatches(); track c) { <button type="button" class="fp-swatch" [class.is-on]="c === currentColor()" [style.background]="c" (click)="setColor(c)" [attr.aria-label]="c"></button> }
+                  <label class="fp-swatch fp-swatch--pick"><ion-icon name="color-palette-outline"></ion-icon><input type="color" [value]="currentColor() || '#ffffff'" (change)="setColor(fieldValue($event))"></label>
+                </div>
+              }
+            }
+
+            @case ('project') {
+              <div class="fp-form">
+                <label class="fp-row fp-row--wide"><span>{{ 'fp.f.title' | t }}</span><input [value]="plan.title" (change)="setTitle($event)" maxlength="80"></label>
+                <label class="fp-row fp-row--wide"><span>{{ 'fp.f.address' | t }}</span><input [value]="plan.address" (change)="setProject('address', fieldValue($event))" maxlength="120"></label>
+                <label class="fp-row"><span>{{ 'fp.f.wallThick' | t }}</span><input [value]="len(plan.wallThick)" (change)="setProject('wallThick', fieldValue($event))"></label>
+                <label class="fp-row"><span>{{ 'fp.f.snap' | t }}</span><input [value]="len(plan.snap)" (change)="setProject('snap', fieldValue($event))"></label>
+                <label class="fp-row fp-row--wide"><span>{{ 'fp.f.note' | t }}</span><textarea rows="3" [value]="plan.note" (change)="setProject('note', fieldValue($event))"></textarea></label>
+              </div>
+              <div class="st-lab fp-modal__lab">{{ 'fp.f.wallColor' | t }}</div>
+              <div class="fp-colors fp-colors--inline">
+                <button type="button" class="fp-swatch fp-swatch--auto" [class.is-on]="!plan.wallColor" (click)="setProject('wallColor', '')" [title]="'fp.default' | t"></button>
+                @for (c of ['#1d3044', '#3d4550', '#7a6f63', '#8e8680', '#7a5236', '#000000']; track c) {
+                  <button type="button" class="fp-swatch" [class.is-on]="c === plan.wallColor" [style.background]="c" (click)="setProject('wallColor', c)" [attr.aria-label]="c"></button>
+                }
+              </div>
+              <p class="st-hint fp-modal__note">{{ 'fp.project_note' | t }}</p>
+            }
+
+            @case ('settings') {
+              <div class="fp-form">
+                <label class="fp-row"><span>{{ 'fp.s.units' | t }}</span>
+                  <select class="fp-select" (change)="set('units', $any(fieldValue($event)))">
+                    @for (u of unitsList; track u) { <option [value]="u" [selected]="u === settings().units">{{ 'fp.u.' + u | t }}</option> }
+                  </select>
+                </label>
+                <label class="fp-row"><span>{{ 'fp.s.gridSnap' | t }}</span>
+                  <select class="fp-select" (change)="setNumber('gridSnap', $event)">
+                    @for (g of [0, 1, 2.5, 5, 10, 25, 50]; track g) { <option [value]="g" [selected]="g === settings().gridSnap">{{ g ? len(g) : ('fp.off' | t) }}</option> }
+                  </select>
+                </label>
+                <label class="fp-row"><span>{{ 'fp.s.font' | t }}</span>
+                  <select class="fp-select" (change)="setNumber('font', $event)">
+                    @for (o of [[1, 'fp.s.font_1'], [1.3, 'fp.s.font_2'], [1.6, 'fp.s.font_3']]; track o[0]) { <option [value]="o[0]" [selected]="o[0] === settings().font">{{ $any(o[1]) | t }}</option> }
+                  </select>
+                </label>
+                <label class="fp-row"><span>{{ 'fp.s.step' | t }}</span>
+                  <select class="fp-select" (change)="setNumber('step', $event)">
+                    @for (g of [0.5, 1, 5, 10]; track g) { <option [value]="g" [selected]="g === settings().step">{{ len(g) }}</option> }
+                  </select>
+                </label>
+                <label class="fp-check"><input type="checkbox" [checked]="settings().grid === 'lines'" (change)="set('grid', fieldChecked($event) ? 'lines' : 'none')"><span>{{ 'fp.s.grid' | t }}</span></label>
+                <label class="fp-check"><input type="checkbox" [checked]="settings().objectSnap" (change)="set('objectSnap', fieldChecked($event))"><span>{{ 'fp.s.objectSnap' | t }}</span></label>
+              </div>
+              <div class="st-lab fp-modal__lab">{{ 'fp.s.show' | t }}</div>
+              <div class="fp-form">
+                <label class="fp-check"><input type="checkbox" [checked]="settings().dims" (change)="set('dims', fieldChecked($event))"><span>{{ 'fp.s.dims' | t }}</span></label>
+                <label class="fp-check"><input type="checkbox" [checked]="settings().labels" (change)="set('labels', fieldChecked($event))"><span>{{ 'fp.s.labels' | t }}</span></label>
+                <label class="fp-check"><input type="checkbox" [checked]="settings().names" (change)="set('names', fieldChecked($event))"><span>{{ 'fp.s.names' | t }}</span></label>
+                <label class="fp-check"><input type="checkbox" [checked]="settings().items" (change)="set('items', fieldChecked($event))"><span>{{ 'fp.s.items' | t }}</span></label>
+                <label class="fp-check"><input type="checkbox" [checked]="settings().notes" (change)="set('notes', fieldChecked($event))"><span>{{ 'fp.s.notes' | t }}</span></label>
+                <label class="fp-check"><input type="checkbox" [checked]="settings().ghost" (change)="set('ghost', fieldChecked($event))"><span>{{ 'fp.s.ghost' | t }}</span></label>
+                <label class="fp-check"><input type="checkbox" [checked]="settings().background" (change)="set('background', fieldChecked($event))"><span>{{ 'fp.s.background' | t }}</span></label>
+              </div>
+            }
+
+            @case ('floors') {
+              <div class="fp-floors">
+                @for (f of floors(); track f.id) {
+                  <div class="fp-floor" [class.is-on]="f.i === floorIndex()">
+                    <button type="button" class="fp-floor__pick" (click)="pickFloor(f.i)" [attr.aria-label]="f.name"><span class="hs-num">{{ f.i }}</span></button>
+                    <input class="fp-floor__name" [value]="f.name" (change)="renameFloor(f.i, $event)" maxlength="40" [attr.aria-label]="'fp.f.name' | t">
+                    <label class="fp-floor__h"><span>{{ 'fp.f.height' | t }}</span><input [value]="f.height" (change)="setFloorHeight(f.i, $event)"></label>
+                    <span class="fp-floor__area hs-num">{{ f.area }}</span>
+                    <button type="button" class="fp-ico" [disabled]="f.i === floors().length - 1" (click)="moveFloor(f.i, 1)" [title]="'fp.up' | t"><ion-icon name="chevron-up-outline"></ion-icon></button>
+                    <button type="button" class="fp-ico" [disabled]="f.i === 0" (click)="moveFloor(f.i, -1)" [title]="'fp.down' | t"><ion-icon name="chevron-down-outline"></ion-icon></button>
+                    <button type="button" class="fp-ico" (click)="cloneFloor(f.i)" [title]="'fp.a.clone' | t"><ion-icon name="copy-outline"></ion-icon></button>
+                    <button type="button" class="fp-ico" [disabled]="floors().length < 2" (click)="deleteFloor(f.i)" [title]="'fp.a.delete' | t"><ion-icon name="trash-outline"></ion-icon></button>
+                  </div>
+                }
+              </div>
+              <button type="button" class="st-btn fp-modal__cta" (click)="addFloor()"><ion-icon name="add-outline"></ion-icon>{{ 'fp.add_floor' | t }}</button>
+              <p class="st-hint fp-modal__note">{{ 'fp.floors_note' | t }}</p>
+            }
+
+            @case ('export') {
+              <div class="fp-files">
+                <button type="button" class="fp-file" (click)="exportAs('png')"><ion-icon name="image-outline"></ion-icon><strong>PNG</strong><small>{{ 'fp.x.png' | t }}</small></button>
+                @if (canPrint) {
+                  <button type="button" class="fp-file" (click)="exportAs('pdf')"><ion-icon name="print-outline"></ion-icon><strong>PDF</strong><small>{{ 'fp.x.pdf' | t }}</small></button>
+                }
+                <button type="button" class="fp-file" (click)="exportAs('svg')"><ion-icon name="code-slash-outline"></ion-icon><strong>SVG</strong><small>{{ 'fp.x.svg' | t }}</small></button>
+                <button type="button" class="fp-file" (click)="exportAs('dxf')"><ion-icon name="shapes-outline"></ion-icon><strong>DXF</strong><small>{{ 'fp.x.dxf' | t }}</small></button>
+                @if (canShare) { <button type="button" class="fp-file" (click)="exportAs('share')"><ion-icon name="share-social-outline"></ion-icon><strong>{{ 'fp.x.share' | t }}</strong><small>{{ 'fp.x.share_d' | t }}</small></button> }
+                <button type="button" class="fp-file" (click)="exportAs('json')"><ion-icon name="document-outline"></ion-icon><strong>{{ 'fp.x.file' | t }}</strong><small>{{ 'fp.x.file_d' | t }}</small></button>
+              </div>
+              <div class="st-lab fp-modal__lab">{{ 'fp.x.options' | t }}</div>
+              <div class="fp-form">
+                <label class="fp-row"><span>{{ 'fp.x.image_size' | t }}</span>
+                  <select class="fp-select" (change)="setNumber('imageSize', $event)">
+                    @for (g of imageSizes; track g) { <option [value]="g" [selected]="g === settings().imageSize">{{ g }} px</option> }
+                  </select>
+                </label>
+                <label class="fp-row"><span>{{ 'fp.x.paper' | t }}</span>
+                  <select class="fp-select" (change)="set('paper', fieldValue($event))">
+                    @for (p of papers; track p) { <option [value]="p" [selected]="p === settings().paper">{{ p }}</option> }
+                  </select>
+                </label>
+                <label class="fp-row"><span>{{ 'fp.x.orientation' | t }}</span>
+                  <select class="fp-select" (change)="set('orientation', $any(fieldValue($event)))">
+                    @for (o of ['auto', 'portrait', 'landscape']; track o) { <option [value]="o" [selected]="o === settings().orientation">{{ 'fp.x.' + o | t }}</option> }
+                  </select>
+                </label>
+                <label class="fp-row"><span>{{ 'fp.x.scale' | t }}</span>
+                  <select class="fp-select" (change)="setNumber('scale', $event)">
+                    @for (g of scales; track g) { <option [value]="g" [selected]="g === settings().scale">{{ g ? '1 : ' + g : ('fp.x.fit' | t) }}</option> }
+                  </select>
+                </label>
+                <label class="fp-check"><input type="checkbox" [checked]="settings().titleBlock" (change)="set('titleBlock', fieldChecked($event))"><span>{{ 'fp.x.title_block' | t }}</span></label>
+                <label class="fp-check"><input type="checkbox" [checked]="settings().mono" (change)="set('mono', fieldChecked($event))"><span>{{ 'fp.x.mono' | t }}</span></label>
+                <label class="fp-check"><input type="checkbox" [checked]="settings().exportGrid" (change)="set('exportGrid', fieldChecked($event))"><span>{{ 'fp.x.grid' | t }}</span></label>
+              </div>
+              <p class="st-hint fp-modal__note">{{ 'fp.x.note' | t }}</p>
+            }
+
+            @case ('plans') {
+              <div class="fp-plans__top">
+                <button type="button" class="st-btn st-btn--sm" (click)="newPlan()"><ion-icon name="add-outline"></ion-icon>{{ 'fp.p.new' | t }}</button>
+                <button type="button" class="st-btn st-btn--ghost st-btn--sm" (click)="openAi()"><ion-icon name="sparkles-outline"></ion-icon>{{ 'fp.a.ai' | t }}</button>
+                <button type="button" class="st-btn st-btn--ghost st-btn--sm" (click)="loadExample()"><ion-icon name="home-outline"></ion-icon>{{ 'fp.start_example' | t }}</button>
+                <button type="button" class="st-btn st-btn--ghost st-btn--sm" (click)="pickImport()"><ion-icon name="cloud-upload-outline"></ion-icon>{{ 'fp.p.import' | t }}</button>
+              </div>
+              <div class="st-lab fp-modal__lab">{{ 'fp.p.saved' | t }}</div>
+              @if (!auth.token) {
+                <div class="st-empty">
+                  <ion-icon name="save-outline"></ion-icon>
+                  <strong>{{ 'fp.p.signin_title' | t }}</strong>
+                  <span>{{ 'fp.p.signin_text' | t }}</span>
+                  <button type="button" class="st-btn st-btn--flare st-btn--sm" (click)="signIn()">{{ 'fp.p.signin' | t }}</button>
+                </div>
+              } @else if (saved() === null) {
+                <div class="fp-plans__wait"><div class="st-spin"></div></div>
+              } @else if (!saved()!.length) {
+                <p class="st-hint">{{ 'fp.p.none' | t }}</p>
+              } @else {
+                <div class="st-list">
+                  @for (p of saved()!; track p._id) {
+                    <div class="fp-plan" [class.is-on]="p._id === planId()">
+                      <button type="button" class="fp-plan__open" (click)="openSaved(p)">
+                        <strong>{{ p.title || ('fp.new_title' | t) }}</strong>
+                        <small class="hs-num">{{ p.rooms }} {{ 'fp.rooms' | t }} · {{ p.areaM2 }} m² · {{ p.updatedAt | date: 'mediumDate' }}</small>
+                      </button>
+                      <button type="button" class="fp-ico" (click)="deleteSaved(p)" [attr.aria-label]="'fp.a.delete' | t"><ion-icon name="trash-outline"></ion-icon></button>
+                    </div>
+                  }
+                </div>
+              }
+            }
+
+            @case ('ai') {
+              <p class="fp-ai__text">{{ 'fp.ai.text' | t }}</p>
+              <textarea class="fp-ai__prompt" rows="5" maxlength="1500" [value]="aiPrompt()" (input)="setAiPrompt($event)" [placeholder]="'fp.ai.placeholder' | t" [disabled]="busy() === 'ai'" [attr.aria-label]="'fp.d.ai' | t"></textarea>
+              <div class="st-lab fp-modal__lab">{{ 'fp.ai.try' | t }}</div>
+              <div class="fp-ai__examples">
+                @for (e of aiExamples; track e) {
+                  <button type="button" class="fp-ai__example" (click)="useAiExample(e)" [disabled]="busy() === 'ai'">{{ e | t }}</button>
+                }
+              </div>
+              <label class="fp-check fp-ai__check"><input type="checkbox" [checked]="aiFurnish()" (change)="aiFurnish.set(fieldChecked($event))" [disabled]="busy() === 'ai'"><span>{{ 'fp.ai.furnish' | t }}</span></label>
+              @if (aiError()) { <p class="fp-ai__error" role="alert">{{ aiError() }}</p> }
+              <div class="fp-ai__foot">
+                <button type="button" class="st-btn st-btn--flare" (click)="generate()" [disabled]="busy() === 'ai'">
+                  @if (busy() === 'ai') { <span class="st-spin fp-ai__spin"></span>{{ 'fp.ai.busy' | t }} } @else { <ion-icon name="sparkles-outline"></ion-icon>{{ 'fp.ai.go' | t }} }
+                </button>
+                @if (aiLeft() !== null) { <span class="st-hint hs-num">{{ aiLeft() }} {{ 'fp.ai.left' | t }}</span> }
+              </div>
+              <p class="st-hint fp-modal__note">{{ (busy() === 'ai' ? 'fp.ai.wait' : auth.token ? 'fp.ai.note' : 'fp.ai.signin') | t }}</p>
+            }
+
+            @case ('help') {
+              <div class="fp-help">
+                @for (h of ['ai', 'room', 'wall', 'door', 'item', 'measure', 'floors', 'trace', 'export']; track h) {
+                  <div><strong>{{ 'fp.h.' + h | t }}</strong><span>{{ 'fp.h.' + h + '_d' | t }}</span></div>
+                }
+              </div>
+              <div class="st-lab fp-modal__lab">{{ 'fp.h.keys' | t }}</div>
+              <table class="st-table">
+                @for (k of [['Ctrl Z / Ctrl Y', 'fp.k.undo'], ['Ctrl D', 'fp.k.clone'], ['Ctrl C / Ctrl V', 'fp.k.copy'], ['Del', 'fp.k.delete'], ['R / M', 'fp.k.rotate'], ['← ↑ → ↓', 'fp.k.nudge'], ['+ / − / 0', 'fp.k.zoom'], ['Enter / Esc', 'fp.k.draw'], ['Ctrl S', 'fp.k.save']]; track k[0]) {
+                  <tr><td class="hs-num">{{ k[0] }}</td><td>{{ k[1] | t }}</td></tr>
+                }
+              </table>
+            }
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <input #bgFile type="file" accept="image/png,image/jpeg,image/webp" hidden (change)="onBackground($event)">
+  <input #importFile type="file" accept=".json,application/json" hidden (change)="onImport($event)">
+</ion-content>

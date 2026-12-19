@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+  <rect width="800" height="600" fill="#e9e7e0"/>
+  <!-- photo pane -->
+  <rect x="70" y="110" width="300" height="300" fill="#fff" stroke="#0b1f33" stroke-width="4"/>
+  <polygon points="70,410 370,410 370,320 70,320" fill="#d6c09d"/>
+  <g transform="translate(118 232)">
+    <rect x="0" y="42" width="204" height="62" rx="9" fill="#57697a"/>
+    <rect x="12" y="0" width="180" height="60" rx="11" fill="#6b7e90"/>
+    <rect x="-12" y="28" width="30" height="80" rx="9" fill="#4a5b6b"/>
+    <rect x="186" y="28" width="30" height="80" rx="9" fill="#4a5b6b"/>
+  </g>
+  <rect x="94" y="214" width="252" height="146" fill="none" stroke="#e8480c" stroke-width="3" stroke-dasharray="10 7"/>
+  <!-- model pane -->
+  <rect x="430" y="110" width="300" height="300" fill="#fff" stroke="#0b1f33" stroke-width="4"/>
+  <g transform="translate(478 232)" fill="none" stroke="#0b1f33" stroke-width="2.5" stroke-linejoin="round">
+    <path d="M0 104 V46 H204 V104 Z M12 46 V0 H192 V46 M-12 108 V30 H18 M186 30 H216 V108 M18 30 V104 M186 30 V104"/>
+    <path d="M0 104 l22 -16 H226 l-22 16 M204 46 l22 -16 V88 M192 0 l22 -16 V30 M12 0 l22 -16 H214" stroke-width="1.5" stroke="#57697a"/>
+  </g>
+  <!-- match meter -->
+  <g font-family="ui-monospace, Menlo, Consolas, monospace" letter-spacing="1.5">
+    <text x="70" y="96" font-size="15" fill="#57697a">PHOTO</text>
+    <text x="430" y="96" font-size="15" fill="#57697a">3D MODEL</text>
+    <text x="70" y="470" font-size="15" fill="#57697a">MATCH</text>
+    <text x="730" y="470" font-size="22" fill="#2f7d57" text-anchor="end">96</text>
+  </g>
+  <rect x="70" y="486" width="660" height="14" fill="#d9d5cb"/>
+  <rect x="70" y="486" width="634" height="14" fill="#2f7d57"/>
+  <path d="M380 260 h40 m-12 -10 l12 10 l-12 10" fill="none" stroke="#e8480c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

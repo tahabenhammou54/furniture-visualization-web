@@ -25,9 +25,9 @@ function rand(seed: number) {
   };
 }
 
-type Surface = 'weave' | 'linen' | 'boucle' | 'leather' | 'grain' | 'marble' | 'stone' | 'cane';
+type Surface = 'weave' | 'linen' | 'boucle' | 'leather' | 'grain' | 'marble' | 'stone' | 'cane' | 'chevron';
 /** Metres covered by one repeat of each surface texture. */
-const TILE: Record<Surface, number> = { weave: 0.09, linen: 0.07, boucle: 0.16, leather: 0.22, grain: 0.75, marble: 1.3, stone: 0.5, cane: 0.07 };
+const TILE: Record<Surface, number> = { weave: 0.09, linen: 0.07, boucle: 0.16, leather: 0.22, grain: 0.75, marble: 1.3, stone: 0.5, cane: 0.07, chevron: 0.2 };
 
 const textures = new Map<Surface, THREE.Texture>();
 
@@ -57,6 +57,25 @@ function surface(kind: Surface): THREE.Texture {
       if (kind === 'linen') for (let i = 0; i < 60; i++) { // slubs
         g.fillStyle = grey(255, 0.25);
         g.fillRect(r() * size, r() * size, 20 + r() * 60, 2);
+      }
+      break;
+    }
+    case 'chevron': {
+      // dark zigzags woven into pale cloth
+      g.fillStyle = grey(246);
+      g.fillRect(0, 0, size, size);
+      const rows = 6, teeth = 4, rh = size / rows, tw = size / teeth;
+      g.strokeStyle = grey(52);
+      g.lineWidth = rh * 0.34;
+      g.lineJoin = 'miter';
+      for (let j = -1; j <= rows; j++) {
+        g.beginPath();
+        for (let i = 0; i <= teeth * 2; i++) g.lineTo((i * tw) / 2, j * rh + (i % 2 ? rh * 0.9 : rh * 0.1));
+        g.stroke();
+      }
+      for (let i = 0; i < 2600; i++) { // the weave shows through the print
+        g.fillStyle = grey(r() > 0.5 ? 255 : 0, 0.07);
+        g.fillRect(r() * size, r() * size, 6 + r() * 10, 1.5);
       }
       break;
     }
@@ -168,9 +187,9 @@ function surface(kind: Surface): THREE.Texture {
 }
 
 const SURFACE_OF: Partial<Record<ModelMaterial, Surface>> = {
-  fabric: 'weave', linen: 'linen', boucle: 'boucle', leather: 'leather', wood: 'grain', marble: 'marble', stone: 'stone', rattan: 'cane',
+  fabric: 'weave', linen: 'linen', boucle: 'boucle', leather: 'leather', wood: 'grain', marble: 'marble', stone: 'stone', rattan: 'cane', print: 'chevron',
 };
-const SOFT = new Set<ModelMaterial>(['fabric', 'boucle', 'velvet', 'linen', 'leather']);
+const SOFT = new Set<ModelMaterial>(['fabric', 'boucle', 'velvet', 'linen', 'leather', 'print']);
 
 const materials = new Map<string, THREE.Material>();
 
@@ -198,6 +217,10 @@ function material(m: ModelMaterial, hex: string): THREE.Material {
     case 'velvet':
       mat = new THREE.MeshPhysicalMaterial({ color: col.clone().multiplyScalar(0.82), roughness: 1, sheen: 1, sheenRoughness: 0.32, sheenColor: lighter(0.55) });
       break;
+    case 'print':
+      // the pattern carries the dark: the cloth itself stays pale, only tinted by the colour
+      mat = new THREE.MeshPhysicalMaterial({ color: lighter(0.82), roughness: 0.96, sheen: 0.6, sheenRoughness: 0.6, sheenColor: lighter(0.9), map: surface('chevron') });
+      break;
     case 'leather':
       mat = new THREE.MeshPhysicalMaterial({
         color: col, roughness: 0.5, clearcoat: 0.18, clearcoatRoughness: 0.55, map: surface('leather'), bumpMap: surface('leather'), bumpScale: 0.9,
@@ -217,14 +240,16 @@ function material(m: ModelMaterial, hex: string): THREE.Material {
       mat = new THREE.MeshStandardMaterial({ color: lum < 0.25 ? '#d7d9db' : col, metalness: 1, roughness: 0.09 });
       break;
     case 'brass':
-      mat = new THREE.MeshStandardMaterial({ color: lum < 0.12 ? '#b08d57' : col, metalness: 1, roughness: 0.26 });
+      // brushed, and it takes more of the room's light than the rest: indoors a mirror-bright metal has little to mirror and goes dark
+      mat = new THREE.MeshStandardMaterial({ color: lum < 0.12 ? '#b08d57' : col, metalness: 1, roughness: 0.32, envMapIntensity: 2.3 });
       break;
     case 'glass': {
       const hsl = { h: 0, s: 0, l: 0 };
       col.getHSL(hsl);
       const tinted = hsl.s > 0.25 || hsl.l < 0.45; // smoked or coloured glass
-      mat = new THREE.MeshPhysicalMaterial({
-        color: tinted ? col : lighter(0.5), roughness: 0.04, metalness: 0, transmission: tinted ? 0.55 : 0.9, thickness: 0.02, ior: 1.5,
+      // see-through by plain blending: glass that bends what is behind it makes the whole home be drawn twice a frame
+      mat = new THREE.MeshStandardMaterial({
+        color: tinted ? col : lighter(0.5), roughness: 0.04, metalness: 0,
         transparent: true, opacity: tinted ? 0.72 : 0.32, side: THREE.DoubleSide,
       });
       break;

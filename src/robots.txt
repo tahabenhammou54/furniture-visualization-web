@@ -7,6 +7,7 @@ Disallow: /tabs/profile
 Disallow: /tabs/gen/
 Disallow: /tabs/result/
 Disallow: /auth/
+Disallow: /tabs/furniture-lab
 Disallow: /*?q=
 
 # ── AI Crawlers — explicitly allowed ─────────────────

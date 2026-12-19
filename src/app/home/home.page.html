@@ -20,78 +20,80 @@
         }
       </div>
 
-      <!-- Tool quick-nav -->
-      <nav class="overflow-x-auto no-scrollbar px-5 md:px-10 pb-3" aria-label="Tools">
-        <div class="studio-nav max-w-7xl mx-auto">
-          @for (feature of features; track feature.id) {
-            <button
-              type="button"
-              class="studio-nav__btn"
-              [class.studio-nav__btn--on]="activeFeatureId() === feature.id"
-              (click)="scrollToFeature(feature.id)"
-            >
-              <ion-icon [name]="feature.icon"></ion-icon>
-              <span>{{ feature.nameKey | t }}</span>
-              @if (!feature.available) {
-                <span class="nav-soon-dot"></span>
-              }
+      <!-- Menu: the shelves of the studio -->
+      <nav class="overflow-x-auto no-scrollbar px-5 md:px-10 pb-3" [attr.aria-label]="'studio.group.all' | t">
+        <div class="studio-nav max-w-7xl mx-auto" role="tablist">
+          <button type="button" role="tab" class="studio-nav__btn" [class.studio-nav__btn--on]="activeGroup() === 'all'" [attr.aria-selected]="activeGroup() === 'all'" (click)="showGroup('all')">
+            <ion-icon name="grid-outline"></ion-icon>
+            <span>{{ 'studio.group.all' | t }}</span>
+            <span class="studio-nav__count hs-num">{{ features.length }}</span>
+          </button>
+          @for (g of menu(); track g.id) {
+            <button type="button" role="tab" class="studio-nav__btn" [class.studio-nav__btn--on]="activeGroup() === g.id" [attr.aria-selected]="activeGroup() === g.id" (click)="showGroup(g.id)">
+              <ion-icon [name]="g.icon"></ion-icon>
+              <span>{{ 'studio.group.' + g.id | t }}</span>
+              <span class="studio-nav__count hs-num">{{ g.count }}</span>
             </button>
           }
         </div>
       </nav>
     </header>
 
-    <!-- ── Tool sheets ── -->
+    <!-- ── Tool sheets, one shelf after the other ── -->
     <div class="max-w-7xl mx-auto px-4 md:px-8 pt-6 pb-8">
-      <div class="hs-lab hs-rule mb-4"><span><b class="studio-idx">01</b> {{ 'studio.subtitle' | t }}</span></div>
-      <div class="gallery-grid">
-
-        @for (feature of features; track feature.id; let i = $index) {
-          <article
-            [id]="'feature-' + feature.id"
-            class="gallery-card hs-tick"
-            [class.gallery-card--clickable]="feature.available"
-            [class.gallery-card--unavailable]="!feature.available"
-            (click)="navigate(feature)"
-            [attr.role]="feature.available ? 'button' : null"
-            [attr.tabindex]="feature.available ? 0 : null"
-            (keydown.enter)="feature.available && navigate(feature)"
-          >
-            <div class="gallery-card__media">
-              <img
-                [src]="feature.image"
-                [alt]="feature.nameKey | t"
-                class="gallery-card__img"
-                loading="lazy"
-              />
-              <span class="gallery-card__tag">
-                <ion-icon [name]="feature.icon"></ion-icon>
-                <span>{{ feature.tagKey | t }}</span>
-              </span>
-
-              @if (!feature.available) {
-                <div class="gallery-card__soon">
-                  <span class="gallery-card__soon-pill">
-                    <ion-icon name="time-outline"></ion-icon>
-                    {{ 'studio.coming_soon' | t }}
+      @for (section of sections(); track section.id; let s = $index) {
+        <section class="studio-shelf" [attr.aria-labelledby]="'shelf-' + section.id">
+          <div class="hs-lab hs-rule mb-2"><span [id]="'shelf-' + section.id"><b class="studio-idx">{{ (s + 1).toString().padStart(2, '0') }}</b> {{ 'studio.group.' + section.id | t }}</span></div>
+          <p class="studio-shelf__text">{{ 'studio.group.' + section.id + '_d' | t }}</p>
+          <div class="gallery-grid" [class]="'gallery-grid gallery-grid--' + (section.tools.length > 4 ? 'n' : section.tools.length)">
+            @for (tool of section.tools; track tool.feature.id) {
+              @let feature = tool.feature;
+              <article
+                [id]="'feature-' + feature.id"
+                class="gallery-card hs-tick"
+                [class.gallery-card--clickable]="feature.available"
+                [class.gallery-card--unavailable]="!feature.available"
+                (click)="navigate(feature)"
+                [attr.role]="feature.available ? 'button' : null"
+                [attr.tabindex]="feature.available ? 0 : null"
+                (keydown.enter)="feature.available && navigate(feature)"
+              >
+                <div class="gallery-card__media">
+                  <img
+                    [src]="feature.image"
+                    [alt]="feature.nameKey | t"
+                    class="gallery-card__img"
+                    loading="lazy"
+                  />
+                  <span class="gallery-card__tag">
+                    <ion-icon [name]="feature.icon"></ion-icon>
+                    <span>{{ feature.tagKey | t }}</span>
                   </span>
+    
+                  @if (!feature.available) {
+                    <div class="gallery-card__soon">
+                      <span class="gallery-card__soon-pill">
+                        <ion-icon name="time-outline"></ion-icon>
+                        {{ 'studio.coming_soon' | t }}
+                      </span>
+                    </div>
+                  }
                 </div>
-              }
-            </div>
-
-            <div class="gallery-card__block">
-              <span class="gallery-card__no hs-num">T-{{ (i + 1).toString().padStart(2, '0') }}</span>
-              <h3 class="gallery-card__name">{{ feature.nameKey | t }}</h3>
-              @if (feature.available) {
-                <span class="gallery-card__launch" aria-hidden="true">
-                  <ion-icon name="arrow-forward-outline"></ion-icon>
-                </span>
-              }
-            </div>
-          </article>
-        }
-
-      </div>
+    
+                <div class="gallery-card__block">
+                  <span class="gallery-card__no hs-num">T-{{ tool.no }}</span>
+                  <h3 class="gallery-card__name">{{ feature.nameKey | t }}</h3>
+                  @if (feature.available) {
+                    <span class="gallery-card__launch" aria-hidden="true">
+                      <ion-icon name="arrow-forward-outline"></ion-icon>
+                    </span>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+        </section>
+      }
     </div>
 
     <div class="h-8"></div>

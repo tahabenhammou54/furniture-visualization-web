@@ -12,7 +12,7 @@ import {
   arrowUndoOutline, arrowRedoOutline, trashOutline, copyOutline, colorPaletteOutline, bookmarkOutline, scanOutline,
   reorderTwoOutline, locateOutline, brushOutline, returnUpBackOutline, returnUpForwardOutline,
   walkOutline, gitCompareOutline, imagesOutline, imageOutline, checkmarkOutline, bedOutline, cutOutline, footstepsOutline,
-  flagOutline,
+  flagOutline, arrowUpOutline, arrowDownOutline, arrowForwardOutline, chevronUpOutline, chevronDownOutline, leafOutline,
 } from 'ionicons/icons';
 import { ApartmentService } from '../services/apartment.service';
 import { AuthService } from '../services/auth.service';
@@ -20,9 +20,10 @@ import { ToastService } from '../services/toast.service';
 import { Apartment, ApartmentDesign, ApartmentMedia, ApartmentSpec, AptDetected, AptFurniture, AptRoom, FloorId, FurnitureId } from '../models/apartment.model';
 import { accentDesign, paletteOf, PALETTES, presetOf, PRESETS, styleDesign, StyleExtra, StylePreset } from './apartment-styles';
 import { ApartmentEngine, AptView, TimeOfDay } from './apartment-engine';
-import { APT_CATALOG, CATEGORIES, CatalogPiece, familyOf, FLOORS, PIECE_COLORS, pieceOf, WALL_PAINTS } from './apartment-catalog';
+import { APT_CATALOG, CATEGORIES, CatalogPiece, familyOf, FLOORS, isFrame, isScreen, PIECE_COLORS, pieceOf, WALL_PAINTS } from './apartment-catalog';
 import { renderThumbs } from './piece-thumbs';
 import { CAN_FULLSCREEN, saveFile, TOUCH } from './platform';
+import { WalkStickComponent } from './walk-stick.component';
 
 interface SavedVersion { name: string; savedAt: string; design: ApartmentDesign }
 /** The pieces the plan draws in one room, by kind; `missing` are the ones not standing where they are drawn. */
@@ -31,7 +32,7 @@ interface PlanRoom { id: string; name: string; kinds: { kind: FurnitureId; name:
 @Component({
   selector: 'app-apartment-viewer',
   standalone: true,
-  imports: [CommonModule, FormsModule, IonContent, IonIcon],
+  imports: [CommonModule, FormsModule, IonContent, IonIcon, WalkStickComponent],
   templateUrl: './apartment-viewer.page.html',
   styleUrls: ['./apartment-viewer.page.scss'],
 })
@@ -77,6 +78,21 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
   fullscreen = signal(false);
   /** Fingers instead of a mouse and keys: the help and hints name touch gestures. */
   readonly touch = TOUCH;
+  /** Walk-in view: whoever walks is in the garden, not in a room. */
+  outside = signal(false);
+  /** How far one press of a Move arrow takes the selected piece (m). */
+  nudgeStep = signal(0.05);
+  readonly nudgeSteps = [{ m: 0.01, name: '1 cm' }, { m: 0.05, name: '5 cm' }, { m: 0.25, name: '25 cm' }];
+  /** The Move arrows, row by row: to the side and away as seen on screen; up and down for what hangs on a wall. */
+  readonly moves = [
+    { icon: 'chevron-up-outline', label: 'Higher', side: 0, away: 0, up: 1 },
+    { icon: 'arrow-up-outline', label: 'Away', side: 0, away: 1, up: 0 },
+    { icon: 'chevron-down-outline', label: 'Lower', side: 0, away: 0, up: -1 },
+    { icon: 'arrow-back-outline', label: 'Left', side: -1, away: 0, up: 0 },
+    { icon: 'arrow-down-outline', label: 'Nearer', side: 0, away: -1, up: 0 },
+    { icon: 'arrow-forward-outline', label: 'Right', side: 1, away: 0, up: 0 },
+  ];
+  private nudgeTimer: ReturnType<typeof setTimeout> | null = null;
   readonly canFullscreen = CAN_FULLSCREEN;
   presenting = signal(false);
   /** A spec loaded from a JSON file replaces the server one locally (not saved). */
@@ -118,6 +134,8 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
   scanning = signal(false);
   /** Pictures of the pieces found in the photos, by AptDetected.id. */
   thumbs = signal<Record<string, string>>({});
+  /** Pictures of the catalogue's pieces by kind, made a category at a time. */
+  catalogThumbs = signal<Record<string, string>>({});
   /** Everything found; undefined on a tour built before furniture was read. */
   found = computed(() => this.spec()?.detected);
   photoFinds = computed<AptDetected[]>(() => (this.found() ?? []).filter((d) => d.source === 'photo' && !!pieceOf(d.kind)));
@@ -188,7 +206,20 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
       arrowUndoOutline, arrowRedoOutline, trashOutline, copyOutline, colorPaletteOutline, bookmarkOutline, scanOutline,
       reorderTwoOutline, locateOutline, brushOutline, returnUpBackOutline, returnUpForwardOutline,
       walkOutline, gitCompareOutline, imagesOutline, imageOutline, checkmarkOutline, bedOutline, cutOutline, footstepsOutline,
-      flagOutline,
+      flagOutline, arrowUpOutline, arrowDownOutline, arrowForwardOutline, chevronUpOutline, chevronDownOutline, leafOutline,
+    });
+    // pictures of the catalogue's pieces, a category at a time, the first time it is shown
+    effect(() => {
+      const list = this.catalog();
+      if (!this.editing() || this.tab() !== 'furniture') return;
+      const have = untracked(this.catalogThumbs);
+      const todo = list.filter((p) => !have[p.kind]);
+      if (!todo.length) return;
+      setTimeout(() => {
+        if (this.destroyed) return;
+        const made = renderThumbs(todo.map((p) => ({ id: p.kind, source: 'plan' as const, room: null, kind: p.kind, name: p.name, color: p.color, size: p.size, count: 1 })), {}, 120);
+        this.catalogThumbs.update((t) => ({ ...t, ...made }));
+      });
     });
     // pictures of the pieces found in the photos, made the first time the studio shows them
     effect(() => {
@@ -210,6 +241,7 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
 
   ngOnDestroy() {
     this.destroyed = true;
+    this.nudgeStop();
     if (this.poll) clearInterval(this.poll);
     if (this.saveTimer) { clearTimeout(this.saveTimer); this.flushSave(); }
     document.removeEventListener('fullscreenchange', this.onFs);
@@ -217,7 +249,20 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
     this.engine?.dispose();
   }
 
+  /** The sample home that ships with the app: nothing is read from the account and nothing is saved. */
+  private async loadShowcase() {
+    try {
+      const spec = (await (await fetch('assets/home-tour/showcase.json')).json()) as ApartmentSpec;
+      this.localSpec.set(true);
+      this.apt.set({ _id: 'showcase', name: spec.name, status: 'ready', stage: null, progress: 1, error: null, photoCount: 0, areaM2: null, spec, created_at: '', updated_at: '' });
+      this.show(spec, null);
+    } catch {
+      this.error.set('The sample home could not be loaded.');
+    }
+  }
+
   private async load() {
+    if (this.id === 'showcase') { await this.loadShowcase(); return; }
     try {
       const a = await firstValueFrom(this.api.get(this.id));
       this.apt.set(a);
@@ -248,9 +293,12 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
       onPieceClick: inZone((id) => { if (!this.editing()) this.toggleEdit(); this.engine?.select(id); }),
       onChange: inZone((d) => this.onDesignChange(d)),
       onMessage: inZone((m) => this.toast.warning(m)),
+      onOutsideChange: inZone((out) => this.outside.set(out)),
     }, design);
+    this.engine.nudgeStep = this.nudgeStep();
     this.view.set('dollhouse');
     this.activeRoom.set(null);
+    this.outside.set(false);
     this.selected.set(null);
     this.time.set(this.engine.time);
     this.paintRoom.set(this.rooms()[0]?.id ?? spec.rooms[0]?.id ?? '');
@@ -276,6 +324,16 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
     this.engine.enterRoom(roomId);
     this.view.set('room');
   }
+
+  /** The walk-in view from the garden, in front of the entrance. */
+  goOutside() {
+    if (!this.engine) return;
+    this.engine.goOutside();
+    this.view.set('room');
+  }
+
+  /** The on-screen stick (touch screens). Called many times a second, outside Angular's zone. */
+  onStick(to: [number, number]) { this.engine?.setStick(to[0], to[1]); }
 
   toggleOverlay() {
     const on = !this.overlay();
@@ -493,6 +551,12 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
   addFound(d: AptDetected | undefined) { if (d) this.engine?.addDetected(d); }
   useLook(d: AptDetected) { this.engine?.applyDetected(d); }
   kindName(kind: FurnitureId): string { return pieceOf(kind)?.name ?? 'Piece'; }
+  /** Can this piece show an image of the user's: 'frame' (art), 'screen' (a TV) or ''. */
+  imageOn(kind: FurnitureId): 'frame' | 'screen' | '' { return isFrame(kind) ? 'frame' : isScreen(kind) ? 'screen' : ''; }
+  /** Where the piece goes, for the catalogue's small print. */
+  placeNote(p: CatalogPiece): string {
+    return p.layer === 'wall' ? 'on a wall' : p.layer === 'ceiling' ? 'from the ceiling' : p.layer === 'top' ? 'on a table or unit' : '';
+  }
 
   /** Furnishes the home again as the plan draws it and the photos show it, keeping walls and floors. */
   async refurnish() {
@@ -516,6 +580,27 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
 
   add(kind: FurnitureId) { this.engine?.addPiece(kind); }
   rotate(deg: number) { this.engine?.rotateSelected(deg); }
+
+  // ── moving the selected piece a step at a time, along one axis ──
+  setNudgeStep(m: number) {
+    this.nudgeStep.set(m);
+    if (this.engine) this.engine.nudgeStep = m;
+  }
+  nudge(side: number, away: number, up = 0, quiet = false): boolean {
+    return !!this.engine?.nudgeSelected(side, away, up, this.nudgeStep(), quiet);
+  }
+  /** An arrow was pressed: one step now, then step after step for as long as it is held. */
+  nudgeHold(ev: Event, side: number, away: number, up = 0) {
+    ev.preventDefault();
+    this.nudgeStop();
+    if (!this.nudge(side, away, up)) return;
+    const again = () => { this.nudgeTimer = this.nudge(side, away, up, true) ? setTimeout(again, 90) : null; };
+    this.nudgeTimer = setTimeout(again, 380);
+  }
+  nudgeStop() {
+    if (this.nudgeTimer) clearTimeout(this.nudgeTimer);
+    this.nudgeTimer = null;
+  }
   resize(f: number) { this.engine?.scaleSelected(f); }
   recolor(hex: string) { this.engine?.colorSelected(hex); }
   replace(kind: FurnitureId) { this.engine?.replaceSelected(kind); }

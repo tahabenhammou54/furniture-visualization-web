@@ -881,6 +881,14 @@ const EXTERIOR_ROLE_BRIEF: Record<PaletteRole, string> = {
   trim: 'window frames, railings, gutters and trims',
 };
 
+/** A garden job keeps the building as it is, so the palette goes on the garden. */
+const GARDEN_ROLE_BRIEF: Record<PaletteRole, string> = {
+  walls: 'paving, paths and other large hard surfaces of the garden (about 60%)',
+  furniture: 'outdoor furniture, cushions and parasols (about 25-30%)',
+  accent: 'flowers, planters and garden accents (about 10%)',
+  trim: 'garden lighting, edging and small details',
+};
+
 const ROLE_BRIEF: Record<PaletteRole, string> = {
   walls: 'walls, ceiling and other large surfaces (about 60%)',
   furniture: 'main furniture, upholstery and rugs (about 25-30%)',
@@ -889,13 +897,15 @@ const ROLE_BRIEF: Record<PaletteRole, string> = {
 };
 
 /** Turns a palette choice into an explicit colour brief for the image model. */
-export function buildPalettePrompt(choice: PaletteChoice, context: 'interior' | 'exterior' = 'interior'): string | undefined {
-  const brief = context === 'exterior' ? EXTERIOR_ROLE_BRIEF : ROLE_BRIEF;
+export function buildPalettePrompt(choice: PaletteChoice, context: 'interior' | 'exterior' | 'garden' = 'interior'): string | undefined {
+  const brief = context === 'garden' ? GARDEN_ROLE_BRIEF : context === 'exterior' ? EXTERIOR_ROLE_BRIEF : ROLE_BRIEF;
   switch (choice.kind) {
     case 'none':
     case 'keep':
       return choice.kind === 'keep'
-        ? (context === 'exterior'
+        ? (context === 'garden'
+          ? 'COLOUR PALETTE: keep the existing colours of the building and the garden as they are; only apply the chosen style through planting, materials and details.'
+          : context === 'exterior'
           ? 'COLOUR PALETTE: keep the existing colours of the building as they are; only apply the chosen style through materials, landscaping and details.'
           : 'COLOUR PALETTE: keep the existing colours of the room surfaces as they are; only apply the chosen style through furniture, materials and decor.')
         : undefined;

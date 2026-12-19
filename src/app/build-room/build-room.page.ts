@@ -1,7 +1,7 @@
-import { Component, OnDestroy, ViewChild, computed, effect, signal } from '@angular/core';
+import { Component, ViewChild, computed, effect, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { IonContent, IonIcon } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
@@ -20,9 +20,7 @@ import { GenerateResponse, PresetRoom, BuildRoomApiRequest, RoomAnalysis } from 
 import {
   RoomStyle, RoomType, ROOM_TYPE_OPTIONS, SelectedFurnitureItem, PaletteChoice, NO_PALETTE, buildPalettePrompt,
 } from '../models/build-room.model';
-import {
-  EMPTY_SKETCH, SketchFidelity, SketchState, composeSketch, describeLayout, renderItemReference,
-} from '../models/sketch.model';
+import { SketchFidelity } from '../models/sketch.model';
 import { PhotoPickerComponent } from '../components/photo-picker/photo-picker.component';
 import { RoomGalleryComponent } from '../components/room-gallery/room-gallery.component';
 import { StyleSelectorComponent } from '../components/style-selector/style-selector.component';
@@ -30,11 +28,10 @@ import { FurnitureMultiUploadComponent } from '../components/furniture-multi-upl
 import { ResultActionsComponent } from '../components/result-actions/result-actions.component';
 import { AiLoaderComponent } from '../components/ai-loader/ai-loader.component';
 import { PalettePickerComponent } from '../components/palette-picker/palette-picker.component';
-import { SketchComposerComponent } from '../components/sketch-composer/sketch-composer.component';
 import { resizeImage, urlToFile } from '../utils/image.utils';
 import { TranslatePipe } from '../pipes/translate.pipe';
 
-type RoomInputMode = 'upload' | 'gallery' | 'sketch';
+type RoomInputMode = 'upload' | 'gallery';
 type Lighting = 'keep' | 'daylight' | 'golden' | 'evening';
 
 export interface WizardStep { id: 'space' | 'type' | 'furniture' | 'style' | 'palette' | 'result'; labelKey: string; required: boolean; }
@@ -45,15 +42,15 @@ const MAX_FURNITURE = 5;
   selector: 'app-build-room',
   standalone: true,
   imports: [
-    CommonModule, FormsModule, IonContent, IonIcon,
+    CommonModule, FormsModule, IonContent, IonIcon, RouterLink,
     PhotoPickerComponent, RoomGalleryComponent, StyleSelectorComponent,
-    FurnitureMultiUploadComponent, ResultActionsComponent, PalettePickerComponent, SketchComposerComponent,
+    FurnitureMultiUploadComponent, ResultActionsComponent, PalettePickerComponent,
     AiLoaderComponent, TranslatePipe,
   ],
   templateUrl: './build-room.page.html',
   styleUrls: ['./build-room.page.scss'],
 })
-export class BuildRoomPage implements OnDestroy {
+export class BuildRoomPage {
   @ViewChild(IonContent, { static: false }) private content!: IonContent;
 
   readonly roomTypeOptions = ROOM_TYPE_OPTIONS;
@@ -86,7 +83,6 @@ export class BuildRoomPage implements OnDestroy {
   presetFile     = signal<File | null>(null);
   selectedRoomId = signal<string | null>(null);
   isFetchingRoom = signal<boolean>(false);
-  sketch         = signal<SketchState>(EMPTY_SKETCH);
 
   // ── Choices ──────────────────────────────────────────────
   selectedRoomType = signal<RoomType | null>(null);
@@ -111,22 +107,11 @@ export class BuildRoomPage implements OnDestroy {
   sliderPos        = signal<number>(50);
   roomPreviewUrl   = signal<string>('');
 
-  private ownedUrls = new Set<string>();
-
   // ── Derived ──────────────────────────────────────────────
   /** The clean room photo for the active mode. */
-  roomFile = computed<File | null>(() => {
-    switch (this.roomInputMode()) {
-      case 'upload': return this.uploadFile();
-      case 'gallery': return this.presetFile();
-      default: return this.sketch().bg?.file ?? null;
-    }
-  });
+  roomFile = computed<File | null>(() => (this.roomInputMode() === 'upload' ? this.uploadFile() : this.presetFile()));
 
-  isSketch      = computed(() => this.roomInputMode() === 'sketch');
-  sketchPieces  = computed(() => this.sketch().items.length);
-  usesSketch    = computed(() => this.isSketch() && this.sketchPieces() > 0);
-  pieceCount    = computed(() => (this.usesSketch() ? this.sketchPieces() : this.furnitureItems().length));
+  pieceCount    = computed(() => this.furnitureItems().length);
 
   isResultStep     = computed(() => this.currentStep() === this.steps.length - 1);
   isLastWizardStep = computed(() => this.currentStep() === this.steps.length - 2);
@@ -135,9 +120,7 @@ export class BuildRoomPage implements OnDestroy {
   /** Whether step i is complete enough to move past it. */
   canPass = (i: number): boolean => {
     switch (this.steps[i]?.id) {
-      case 'space':
-        if (this.isFetchingRoom()) return false;
-        return !(this.usesSketch() && !this.sketch().bg); // a sketch needs its room photo
+      case 'space': return !this.isFetchingRoom();
       case 'type': return this.selectedRoomType() !== null;
       case 'furniture': return this.pieceCount() > 0 || this.autoComplete();
       case 'style': return this.selectedStyle() !== null;
@@ -148,7 +131,7 @@ export class BuildRoomPage implements OnDestroy {
   /** Whether the user has put something into an optional step (Continue vs Skip). */
   hasValue = (i: number): boolean => {
     switch (this.steps[i]?.id) {
-      case 'space': return this.roomFile() !== null || this.sketchPieces() > 0;
+      case 'space': return this.roomFile() !== null;
       case 'furniture': return this.pieceCount() > 0;
       case 'palette': return this.palette().kind !== 'none';
       default: return true;
@@ -162,7 +145,7 @@ export class BuildRoomPage implements OnDestroy {
     const i = this.currentStep();
     if (this.canPass(i)) return null;
     switch (this.steps[i].id) {
-      case 'space': return this.isFetchingRoom() ? 'build.loading_room' : 'sketch.need_room';
+      case 'space': return 'build.loading_room';
       case 'furniture': return 'build.need_piece';
       default: return 'wizard.required_hint';
     }
@@ -196,9 +179,7 @@ export class BuildRoomPage implements OnDestroy {
     // Before/after preview URL for the active room photo (revoked when it changes).
     effect((onCleanup) => {
       const f = this.roomFile();
-      const bg = this.sketch().bg;
       if (!f) { this.roomPreviewUrl.set(''); return; }
-      if (bg && bg.file === f) { this.roomPreviewUrl.set(bg.url); return; } // owned by the sketch
       const url = URL.createObjectURL(f);
       this.roomPreviewUrl.set(url);
       onCleanup(() => URL.revokeObjectURL(url));
@@ -209,11 +190,6 @@ export class BuildRoomPage implements OnDestroy {
       const f = this.roomFile();
       if (f && f !== this.analyzedFile) this.analyzeRoom(f);
     });
-  }
-
-  ngOnDestroy(): void {
-    this.ownedUrls.forEach((u) => URL.revokeObjectURL(u));
-    this.ownedUrls.clear();
   }
 
   // ── Navigation ───────────────────────────────────────────
@@ -258,7 +234,6 @@ export class BuildRoomPage implements OnDestroy {
     this.uploadFile.set(null);
     this.presetFile.set(null);
     this.selectedRoomId.set(null);
-    this.sketch.set(EMPTY_SKETCH);
     this.selectedRoomType.set(null);
     this.roomTypeTouched.set(false);
     this.furnitureItems.set([]);
@@ -271,9 +246,6 @@ export class BuildRoomPage implements OnDestroy {
     this.analysis.set(null);
     this.analyzedFile = null;
     this.maxReached.set(0);
-    // Sketch images are no longer referenced by anything once the sketch is cleared.
-    this.ownedUrls.forEach((u) => URL.revokeObjectURL(u));
-    this.ownedUrls.clear();
     this.stepDirection.set('back');
     this.currentStep.set(0);
     this.content?.scrollToTop(300);
@@ -300,9 +272,6 @@ export class BuildRoomPage implements OnDestroy {
       this.isFetchingRoom.set(false);
     }
   }
-
-  onSketchChange(s: SketchState): void { this.sketch.set(s); }
-  trackUrls(urls: string[]): void { urls.forEach((u) => this.ownedUrls.add(u)); }
 
   private async analyzeRoom(file: File): Promise<void> {
     this.analyzedFile = file;
@@ -334,7 +303,6 @@ export class BuildRoomPage implements OnDestroy {
   onFurnitureItemsChanged(items: SelectedFurnitureItem[]): void { this.furnitureItems.set(items); }
   onStyleSelected(style: RoomStyle): void { this.selectedStyle.set(style); }
   onPaletteChange(p: PaletteChoice): void { this.palette.set(p); }
-  sketchThumb(assetId: string): string { return this.sketch().assets.find((a) => a.id === assetId)?.url ?? ''; }
 
   // ── Generate ─────────────────────────────────────────────
   onGenerateAndAdvance(): void {
@@ -357,23 +325,9 @@ export class BuildRoomPage implements OnDestroy {
     this.generationResult.set(null);
 
     try {
-      let roomImage: File | undefined;
-      let sketchBackground: File | undefined;
-      let sketchLayout: string | undefined;
-      let furnitureFiles: File[];
-
-      if (this.usesSketch()) {
-        const s = this.sketch();
-        roomImage = await composeSketch(s, 1600);
-        sketchBackground = s.bg ? await this.shrink(s.bg.file, 1600) : undefined;
-        const refs = await Promise.all(s.items.map((it) => renderItemReference(s, it, 1024)));
-        furnitureFiles = refs.filter((f): f is File => !!f);
-        sketchLayout = JSON.stringify(describeLayout(s));
-      } else {
-        const room = this.roomFile();
-        roomImage = room ? await this.shrink(room, 1920) : undefined;
-        furnitureFiles = await Promise.all(this.furnitureItems().map((it) => this.shrink(it.file, 1280)));
-      }
+      const room = this.roomFile();
+      const roomImage = room ? await this.shrink(room, 1920) : undefined;
+      const furnitureFiles = await Promise.all(this.furnitureItems().map((it) => this.shrink(it.file, 1280)));
 
       const note = this.notes().trim();
       const prompt = [buildPalettePrompt(this.palette()), note ? `CLIENT NOTES: ${note.slice(0, 500)}` : '']
@@ -389,9 +343,6 @@ export class BuildRoomPage implements OnDestroy {
         autoComplete: this.autoComplete(),
         prompt,
         userId: this.auth.currentUser?._id || 'anonymous',
-        fromSketch: this.usesSketch() || undefined,
-        sketchBackground,
-        sketchLayout,
         fidelity: this.pieceCount() > 0 ? this.fidelity() : undefined,
         lighting: this.lighting(),
       };

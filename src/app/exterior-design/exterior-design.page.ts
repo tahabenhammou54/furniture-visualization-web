@@ -1,7 +1,7 @@
 import { Component, computed, effect, signal, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { IonContent, IonIcon } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
@@ -104,12 +104,18 @@ export class ExteriorDesignPage {
   sliderPos        = signal<number>(50);
 
   // ── Computed ─────────────────────────────────────────────
+  /** Garden mode (opened from the Garden card): the building type is fixed and its step is skipped. */
+  garden = signal<boolean>(false);
+  /** The steps the bar shows, each with its index in `steps`. */
+  barSteps = computed(() => this.steps.map((s, i) => ({ ...s, i })).filter((s) => !(this.garden() && s.id === 'building')));
+
   isResultStep     = computed(() => this.currentStep() === this.steps.length - 1);
   isLastWizardStep = computed(() => this.currentStep() === this.steps.length - 2);
 
-  progressPercent = computed(() =>
-    (this.currentStep() / (this.steps.length - 1)) * 100
-  );
+  progressPercent = computed(() => {
+    const bar = this.barSteps(), at = Math.max(0, bar.findIndex((s) => s.i === this.currentStep()));
+    return (at / (bar.length - 1)) * 100;
+  });
 
   canGoNext = computed(() => {
     const s = this.currentStep();
@@ -144,8 +150,20 @@ export class ExteriorDesignPage {
     private toast: ToastService,
     private router: Router,
     private authModal: AuthModalService,
+    route: ActivatedRoute,
   ) {
     addIcons({ sparklesOutline, flashOutline, arrowBackOutline, chevronForwardOutline, chevronBackOutline, checkmarkOutline, businessOutline, cameraOutline, diamondOutline, homeOutline, storefrontOutline, albumsOutline, cubeOutline, leafOutline, informationCircleOutline });
+
+    // ?mode=garden comes from the Garden card; the same page instance is reused when switching cards
+    route.queryParamMap.subscribe((q) => {
+      const garden = q.get('mode') === 'garden';
+      if (garden === this.garden()) return;
+      this.garden.set(garden);
+      this.selectedBuildingType.set(garden ? 'garden' : null);
+      this.selectedStyle.set(null);
+      this.generationResult.set(null);
+      this.currentStep.set(0);
+    });
 
     // Preview URL for the current photo; the previous one is revoked when it changes.
     effect((onCleanup) => {
@@ -161,7 +179,7 @@ export class ExteriorDesignPage {
   goNext(): void {
     if (this.currentStep() < this.steps.length - 1 && this.canGoNext()) {
       this.stepDirection.set('forward');
-      this.currentStep.update(s => s + 1);
+      this.currentStep.update(s => (this.garden() && s === 0 ? 2 : s + 1));
       this.content?.scrollToTop(300);
     }
   }
@@ -169,7 +187,7 @@ export class ExteriorDesignPage {
   goBack(): void {
     if (this.currentStep() > 0) {
       this.stepDirection.set('back');
-      this.currentStep.update(s => s - 1);
+      this.currentStep.update(s => (this.garden() && s === 2 ? 0 : s - 1));
       this.content?.scrollToTop(300);
     }
   }
@@ -187,7 +205,7 @@ export class ExteriorDesignPage {
     this.uploadFile.set(null);
     this.presetFile.set(null);
     this.selectedPhotoId.set(null);
-    this.selectedBuildingType.set(null);
+    this.selectedBuildingType.set(this.garden() ? 'garden' : null);
     this.selectedStyle.set(null);
     this.palette.set(NO_PALETTE);
     this.stepDirection.set('back');
@@ -242,7 +260,11 @@ export class ExteriorDesignPage {
 
     try {
       const colorNote = this._buildColorPalettePrompt();
-      const exteriorPromptContext = `Exterior architecture redesign of a ${buildingLabel}. Focus on façade, materials, landscaping, and curb appeal.${colorNote ? ' ' + colorNote : ''}`.trim();
+      // A garden job leaves the house alone: the same brief as a façade redesign repaints the building.
+      const focus = buildingType === 'garden'
+        ? 'Garden and landscape redesign. Keep every building in the photo exactly as it is: same walls, cladding colour, roof, windows and doors. Redesign only the ground around it: planting, lawn, paths, paving, water, outdoor furniture and garden lighting.'
+        : `Exterior architecture redesign of a ${buildingLabel}. Focus on façade, materials, landscaping, and curb appeal.`;
+      const exteriorPromptContext = `${focus}${colorNote ? ' ' + colorNote : ''}`.trim();
 
       const req: BuildRoomApiRequest = {
         roomImage: this.photoFile() ? await this._compressPhoto(this.photoFile()!) : undefined,
@@ -278,7 +300,7 @@ export class ExteriorDesignPage {
   onRegenerate(): void { this.generationResult.set(null); this.onGenerate(); }
 
   private _buildColorPalettePrompt(): string | undefined {
-    return buildPalettePrompt(this.palette(), 'exterior');
+    return buildPalettePrompt(this.palette(), this.garden() || this.selectedBuildingType() === 'garden' ? 'garden' : 'exterior');
   }
 
   private async _compressPhoto(file: File): Promise<File> {

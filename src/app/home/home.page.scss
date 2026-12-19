@@ -54,6 +54,16 @@
     &--on, &--on:hover { background: var(--hs-ink-1); color: var(--hs-cloth); }
     &--on ion-icon { color: var(--hs-flare-rev); }
   }
+
+  // how many tools are on the shelf
+  &__count { font-size: 9.5px; letter-spacing: 0; opacity: 0.6; }
+}
+
+// ── A shelf: its heading, one line on what it is for, its tools ──
+.studio-shelf {
+  & + & { margin-top: 34px; }
+  &__text { margin: 0 0 14px; font-size: 13.5px; line-height: 1.5; color: var(--hs-ink-2); max-width: 62ch; }
+  @media (max-width: 767px) { & + & { margin-top: 24px; } &__text { font-size: 12.5px; margin-bottom: 10px; } }
 }
 
 .nav-soon-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--hs-ink-3); flex-shrink: 0; }
@@ -83,11 +93,16 @@
   outline: none;
   transition: transform 0.35s var(--hs-ease), box-shadow 0.35s var(--hs-ease);
 
-  // Alternating editorial layout: 2+1, 1+2
+  // Alternating editorial layout: 2+1, 1+2 (a shelf of one or three tools keeps them the same size)
   &:nth-child(4n+1) { grid-column: span 2; }
   &:nth-child(4n+2) { grid-column: span 1; }
   &:nth-child(4n+3) { grid-column: span 1; }
   &:nth-child(4n+4) { grid-column: span 2; }
+  .gallery-grid--1 &, .gallery-grid--3 & { grid-column: span 1; }
+  @media (max-width: 767px) {
+    .gallery-grid--1 &, .gallery-grid--3 &:nth-child(3) { grid-column: span 2; }
+    .gallery-grid--2 & { grid-column: span 1; }   // two tools side by side, not one wide and one alone
+  }
 
   &__media { position: relative; flex: 1; min-height: 0; overflow: hidden; border-bottom: 1px solid var(--hs-line); background: var(--hs-cloth-2); }
 

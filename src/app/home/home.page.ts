@@ -18,12 +18,19 @@ import {
   timeOutline,
   lockClosedOutline,
   cubeOutline,
+  mapOutline,
+  flaskOutline,
 } from 'ionicons/icons';
 import { AuthService } from '../services/auth.service';
+import { FurnitureLabService } from '../services/furniture-lab.service';
 import { TranslatePipe } from '../pipes/translate.pipe';
+
+/** The shelves of the studio: what each tool is for. */
+export type FeatureGroup = 'plan' | 'design' | 'edit' | 'surface' | 'team';
 
 export interface StudioFeature {
   id: string;
+  group: FeatureGroup;
   nameKey: string;
   descKey: string;
   highlights: string[];
@@ -33,6 +40,8 @@ export interface StudioFeature {
   gradientTo: string;
   image: string;
   route: string | null;
+  /** Query parameters for the route (Garden opens the exterior page in garden mode). */
+  query?: Record<string, string>;
   available: boolean;
 }
 
@@ -46,11 +55,36 @@ export interface StudioFeature {
 export class HomePage {
   @ViewChild(IonContent, { static: false }) private content!: IonContent;
 
-  activeFeatureId = signal<string>('hometour');
+  /** The menu: one shelf of tools at a time, or all of them. */
+  readonly groups: { id: FeatureGroup; icon: string }[] = [
+    { id: 'plan', icon: 'cube-outline' },
+    { id: 'design', icon: 'home-outline' },
+    { id: 'edit', icon: 'sparkles-outline' },
+    { id: 'surface', icon: 'color-palette-outline' },
+    { id: 'team', icon: 'flask-outline' },
+  ];
+  activeGroup = signal<FeatureGroup | 'all'>('all');
 
-  readonly features: StudioFeature[] = [
+  /** The team's test bench: listed only for accounts the server lets into it. */
+  private static readonly LAB: StudioFeature = {
+    id: 'lab',
+    group: 'team',
+    nameKey: 'studio.lab.name',
+    descKey: 'studio.lab.desc',
+    highlights: ['studio.lab.h1', 'studio.lab.h2', 'studio.lab.h3'],
+    tagKey: 'studio.tag.lab',
+    icon: 'flask-outline',
+    gradientFrom: '#0b1f33',
+    gradientTo: '#57697a',
+    image: 'assets/features/furniture-lab.svg',
+    route: '/tabs/furniture-lab',
+    available: true,
+  };
+
+  features: StudioFeature[] = [
     {
       id: 'hometour',
+      group: 'plan',
       nameKey: 'studio.hometour.name',
       descKey: 'studio.hometour.desc',
       highlights: ['studio.hometour.h1', 'studio.hometour.h2', 'studio.hometour.h3'],
@@ -58,12 +92,27 @@ export class HomePage {
       icon: 'cube-outline',
       gradientFrom: '#2E6B55',
       gradientTo: '#174D3C',
-      image: 'assets/features/home-tour.svg',
+      image: 'assets/features/home-tour.webp',
       route: '/tabs/home-tour',
       available: true,
     },
     {
+      id: 'floorplan',
+      group: 'plan',
+      nameKey: 'studio.floorplan.name',
+      descKey: 'studio.floorplan.desc',
+      highlights: ['studio.floorplan.h1', 'studio.floorplan.h2', 'studio.floorplan.h3'],
+      tagKey: 'studio.tag.architecture',
+      icon: 'map-outline',
+      gradientFrom: '#0b1f33',
+      gradientTo: '#174D3C',
+      image: 'assets/features/floor-plan.webp',
+      route: '/tabs/floor-plan',
+      available: true,
+    },
+    {
       id: 'interior',
+      group: 'design',
       nameKey: 'studio.interior.name',
       descKey: 'studio.interior.desc',
       highlights: ['studio.interior.h1', 'studio.interior.h2', 'studio.interior.h3'],
@@ -76,7 +125,22 @@ export class HomePage {
       available: true,
     },
     {
+      id: 'sketch',
+      group: 'design',
+      nameKey: 'studio.sketch.name',
+      descKey: 'studio.sketch.desc',
+      highlights: ['studio.sketch.h1', 'studio.sketch.h2', 'studio.sketch.h3'],
+      tagKey: 'studio.tag.sketch',
+      icon: 'layers-outline',
+      gradientFrom: '#e8480c',
+      gradientTo: '#0b1f33',
+      image: 'assets/features/sketch.webp',
+      route: '/tabs/sketch',
+      available: true,
+    },
+    {
       id: 'exterior',
+      group: 'design',
       nameKey: 'studio.exterior.name',
       descKey: 'studio.exterior.desc',
       highlights: ['studio.exterior.h1', 'studio.exterior.h2', 'studio.exterior.h3'],
@@ -90,6 +154,7 @@ export class HomePage {
     },
     {
       id: 'garden',
+      group: 'design',
       nameKey: 'studio.garden.name',
       descKey: 'studio.garden.desc',
       highlights: ['studio.garden.h1', 'studio.garden.h2', 'studio.garden.h3'],
@@ -99,10 +164,12 @@ export class HomePage {
       gradientTo: '#14532D',
       image: 'assets/features/garden.webp',
       route: '/tabs/exterior-design',
+      query: { mode: 'garden' },
       available: true,
     },
     {
       id: 'replace',
+      group: 'edit',
       nameKey: 'studio.replace.name',
       descKey: 'studio.replace.desc',
       highlights: ['studio.replace.h1', 'studio.replace.h2', 'studio.replace.h3'],
@@ -116,6 +183,7 @@ export class HomePage {
     },
     {
       id: 'cleanup',
+      group: 'edit',
       nameKey: 'studio.cleanup.name',
       descKey: 'studio.cleanup.desc',
       highlights: ['studio.cleanup.h1', 'studio.cleanup.h2', 'studio.cleanup.h3'],
@@ -129,6 +197,7 @@ export class HomePage {
     },
     {
       id: 'style',
+      group: 'edit',
       nameKey: 'studio.style.name',
       descKey: 'studio.style.desc',
       highlights: ['studio.style.h1', 'studio.style.h2', 'studio.style.h3'],
@@ -143,6 +212,7 @@ export class HomePage {
 
     {
       id: 'walls',
+      group: 'surface',
       nameKey: 'studio.walls.name',
       descKey: 'studio.walls.desc',
       highlights: ['studio.walls.h1', 'studio.walls.h2', 'studio.walls.h3'],
@@ -156,6 +226,7 @@ export class HomePage {
     },
     {
       id: 'flooring',
+      group: 'surface',
       nameKey: 'studio.flooring.name',
       descKey: 'studio.flooring.desc',
       highlights: ['studio.flooring.h1', 'studio.flooring.h2', 'studio.flooring.h3'],
@@ -178,22 +249,48 @@ export class HomePage {
     return this.auth.currentUser?.avatar;
   }
 
-  constructor(public auth: AuthService, private router: Router) {
+  constructor(public auth: AuthService, private router: Router, private lab: FurnitureLabService) {
     addIcons({
       layersOutline, flashOutline, homeOutline, businessOutline, leafOutline,
       swapHorizontalOutline, colorPaletteOutline, constructOutline, gridOutline,
-      sparklesOutline, arrowForwardOutline, timeOutline, lockClosedOutline, cubeOutline,
+      sparklesOutline, arrowForwardOutline, timeOutline, lockClosedOutline, cubeOutline, mapOutline, flaskOutline,
     });
   }
 
-  async scrollToFeature(id: string): Promise<void> {
-    this.activeFeatureId.set(id);
-    await new Promise(r => setTimeout(r, 50));
-    const el = document.getElementById(`feature-${id}`);
-    if (!el || !this.content) return;
-    const scrollEl = await this.content.getScrollElement();
-    const top = el.getBoundingClientRect().top + scrollEl.scrollTop - 148;
-    this.content.scrollToPoint(0, Math.max(0, top), 420);
+  /** Each time the studio is shown: the lab card is there only for a signed-in account the server lets in. */
+  ionViewWillEnter(): void {
+    if (!this.auth.token) { this.showLab(false); return; }
+    this.lab.access().subscribe({ next: (a) => this.showLab(a.allowed), error: () => this.showLab(false) });
+  }
+
+  private showLab(on: boolean): void {
+    const has = this.features.some((f) => f.id === 'lab');
+    if (on && !has) this.features = [...this.features, HomePage.LAB];
+    else if (!on && has) {
+      this.features = this.features.filter((f) => f.id !== 'lab');
+      if (this.activeGroup() === 'team') this.activeGroup.set('all');
+    }
+  }
+
+  /** The shelves that have a tool on them, each with how many. */
+  menu(): { id: FeatureGroup; icon: string; count: number }[] {
+    return this.groups.map((g) => ({ ...g, count: this.features.filter((f) => f.group === g.id).length })).filter((g) => g.count > 0);
+  }
+
+  /** What the page shows: every shelf, or the chosen one. Tools keep their sheet number whatever is shown. */
+  sections(): { id: FeatureGroup; icon: string; tools: { feature: StudioFeature; no: string }[] }[] {
+    const on = this.activeGroup();
+    return this.menu()
+      .filter((g) => on === 'all' || g.id === on)
+      .map((g) => ({
+        id: g.id, icon: g.icon,
+        tools: this.features.filter((f) => f.group === g.id).map((feature) => ({ feature, no: String(this.features.indexOf(feature) + 1).padStart(2, '0') })),
+      }));
+  }
+
+  showGroup(id: FeatureGroup | 'all'): void {
+    this.activeGroup.set(id);
+    this.content?.scrollToTop(260);
   }
 
   get hasCredits(): boolean {
@@ -207,7 +304,7 @@ export class HomePage {
 
   navigate(feature: StudioFeature): void {
     if (!feature.available || !feature.route) return;
-    this.router.navigate([feature.route]);
+    this.router.navigate([feature.route], feature.query ? { queryParams: feature.query } : {});
   }
 
   goToProfile(): void {

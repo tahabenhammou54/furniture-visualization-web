@@ -1,0 +1,11 @@
+oak-floor.jpg, oak-floor-normal.jpg, oak-floor-rough.jpg
+  From "Laminate Floor 02" by Charlotte Baglioni and Dario Barresi, Poly Haven.
+  https://polyhaven.com/a/laminate_floor_02
+
+garden-sky.jpg, garden-sky-small.jpg, lawn.jpg
+  From the panorama "Noon Grass" by Greg Zaal, Poly Haven: its upper 70%, and a square of its lawn
+  seen from straight above and made to repeat.
+  https://polyhaven.com/a/noon_grass
+
+All released under CC0 1.0 (public domain): https://creativecommons.org/publicdomain/zero/1.0/
+Resized and recompressed for the app.

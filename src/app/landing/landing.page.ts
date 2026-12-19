@@ -95,15 +95,16 @@ export class LandingPage implements AfterViewInit, OnDestroy {
     { label: 'For interior designers', href: '/interior-designers' },
     { label: 'For architects', href: '/architects' },
     { label: 'Furniture visualizer', href: '/furniture-visualizer' },
+    { label: 'Free floor plan maker', href: '/floor-plan-maker' },
   ];
 
   readonly tools = [
-    { code: 'T-01', title: 'Interior design', desc: 'Any room, any style: pick one of 20+ looks or describe it in your own words.', img: 'assets/features/interior.webp' },
-    { code: 'T-02', title: 'Furniture preview', desc: 'Drop a product photo into your room and see it at the right scale before you buy.', img: 'assets/features/preview.webp' },
-    { code: 'T-03', title: 'Object removal', desc: 'Brush over clutter, cables or old furniture and get a clean, empty room back.', img: 'assets/features/cleanup.webp' },
-    { code: 'T-04', title: 'Walls & flooring', desc: 'Paint, plaster, tile, wood or marble: new surfaces on the room you already have.', img: 'assets/features/wall.webp' },
-    { code: 'T-05', title: 'Exterior design', desc: 'Restyle a facade, its materials and its lighting from one street photo.', img: 'assets/features/exterior.webp' },
-    { code: 'T-06', title: 'Garden design', desc: 'Plant beds, paths, decks and outdoor lounges laid onto your own garden.', img: 'assets/features/garden.webp' },
+    { code: 'T-01', title: 'Interior design', desc: 'Any room, any style: pick one of 20+ looks or describe it in your own words.', img: 'assets/features/interior.webp', page: '/ai-interior-design' },
+    { code: 'T-02', title: 'Furniture preview', desc: 'Drop a product photo into your room and see it at the right scale before you buy.', img: 'assets/features/preview.webp', page: '/furniture-visualizer' },
+    { code: 'T-03', title: 'Object removal', desc: 'Brush over clutter, cables or old furniture and get a clean, empty room back.', img: 'assets/features/cleanup.webp', page: '/remove-objects-from-room-photo' },
+    { code: 'T-04', title: 'Walls & flooring', desc: 'Paint, plaster, tile, wood or marble: new surfaces on the room you already have.', img: 'assets/features/wall.webp', page: '/wall-paint-visualizer' },
+    { code: 'T-05', title: 'Exterior design', desc: 'Restyle a facade, its materials and its lighting from one street photo.', img: 'assets/features/exterior.webp', page: '/ai-exterior-design' },
+    { code: 'T-06', title: 'Garden design', desc: 'Plant beds, paths, decks and outdoor lounges laid onto your own garden.', img: 'assets/features/garden.webp', page: '/ai-landscape-design' },
   ];
 
   /* ── 02 3D tour ── */

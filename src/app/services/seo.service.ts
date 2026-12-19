@@ -45,6 +45,16 @@ const ROUTE_META: Record<string, SeoConfig> = {
     canonical: `${BASE_URL}/tabs/build-room`,
     ogImage: `${BASE_URL}/assets/features/interior.webp`,
   },
+  '/tabs/sketch': {
+    title: 'Sketch & Place — Arrange Your Own Furniture on a Room Photo | HomeSketch AI',
+    description: 'Paste photos of your own furniture onto a photo of your room, move and resize each piece, and get a photorealistic AI render with everything exactly where you put it.',
+    canonical: `${BASE_URL}/tabs/sketch`,
+  },
+  '/tabs/floor-plan': {
+    title: 'Free Floor Plan Maker — Draw Floor Plans Online to Scale | HomeSketch AI',
+    description: 'Draw a floor plan to scale in your browser: rooms, walls, doors, windows, stairs and 130+ furniture symbols, with automatic dimensions and areas, several floors and a 3D view. Export PNG, PDF, SVG or DXF.',
+    canonical: `${BASE_URL}/tabs/floor-plan`,
+  },
   '/tabs/exterior-design': {
     title: 'AI Exterior & Garden Design — Redesign Your Home Facade | HomeSketch AI',
     description: 'Redesign your home exterior, facade, driveway, and garden with AI. Visualize new exterior styles, landscaping, and curb appeal instantly. Upload a photo and transform it.',
@@ -117,14 +127,37 @@ const ROUTE_META: Record<string, SeoConfig> = {
   },
 };
 
+/** Garden Design is the exterior page opened with ?mode=garden (the Garden card on the studio). */
+const GARDEN_META: SeoConfig = {
+  title: 'AI Garden & Landscape Design From a Photo | HomeSketch AI',
+  description: 'Upload a photo of your garden or yard and see it redesigned with AI: planting, lawn, paths, patio and lighting. The house in the photo stays as it is.',
+  canonical: `${BASE_URL}/ai-landscape-design`,
+  ogImage: `${BASE_URL}/assets/features/garden.webp`,
+};
+
+/** The sample home anyone can walk through. */
+const SHOWCASE_META: SeoConfig = {
+  title: 'Sample Home in 3D — Walk Through It | HomeSketch AI',
+  description: 'Walk through a sample home built by HomeSketch AI from a floor plan and room photos: furnished rooms, real dimensions, daylight. No sign-up needed.',
+  canonical: `${BASE_URL}/tabs/home-tour/showcase`,
+};
+
+/** A person's own pages (a saved tour, the team lab, password reset): never in search. */
+const PRIVATE_META: SeoConfig = {
+  title: 'HomeSketch AI',
+  description: 'HomeSketch AI',
+  noindex: true,
+};
+
 @Injectable({ providedIn: 'root' })
 export class SeoService {
   private meta  = inject(Meta);
   private titleSvc = inject(Title);
   private doc   = inject(DOCUMENT);
 
-  update(route: string): void {
-    const cfg = ROUTE_META[route] ?? ROUTE_META['/'];
+  /** `route` is the path; `url` the whole address, for pages a query changes (Garden). */
+  update(route: string, url = route): void {
+    const cfg = this.configFor(route, url);
     this.setTitle(cfg.title);
     this.setDescription(cfg.description);
     this.setOg(cfg);
@@ -133,6 +166,14 @@ export class SeoService {
     const canonical = cfg.canonical ?? (cfg.noindex ? undefined : `${BASE_URL}${route}`);
     this.setCanonical(canonical);
     this.setRobots(cfg.noindex);
+  }
+
+  private configFor(route: string, url: string): SeoConfig {
+    if (route === '/tabs/exterior-design' && /[?&]mode=garden(&|$)/.test(url)) return GARDEN_META;
+    if (ROUTE_META[route]) return ROUTE_META[route];
+    if (route === '/tabs/home-tour/showcase') return SHOWCASE_META;
+    if (route.startsWith('/tabs/home-tour/') || route.startsWith('/tabs/furniture-lab') || route.startsWith('/auth/')) return PRIVATE_META;
+    return ROUTE_META['/'];
   }
 
   /** Inject landing-page JSON-LD schema (called once from LandingPage) */

@@ -7,8 +7,9 @@ HomeSketch AI is a web and Android application that uses AI to help homeowners, 
 ## Features
 
 - **AI Interior Design**: Upload a room photo (or a preset room), choose from 20+ styles or describe your own, and get a photorealistic redesign that keeps the room's architecture and camera angle. Advanced controls: room type detection, up to 8 of your own furniture pieces or catalogue items, colour palettes, lighting (keep, daylight, golden hour, evening) and fidelity (exact, balanced, creative).
-- **Sketch mode**: Place furniture cut-outs on the room photo, resize and rotate them, and the render follows the layout. Product backgrounds are removed automatically.
+- **Sketch & Place**: Paste photos of your own furniture onto a photo of your room, move, resize and rotate each piece, and the render follows your layout. Product backgrounds are removed automatically.
 - **3D Home Tour (experimental)**: Upload a floor plan and up to 12 room photos; the AI reads rooms, walls, doors and printed dimensions and builds the whole home in 3D. Orbit it or walk through it, switch layout presets and colour palettes, compare two layouts side by side. The same plan and photos give the same home every time.
+- **Floor Plan Maker**: A free drawing tool for floor plans to scale. Add ready-made or hand-drawn rooms, walls, doors, windows, stairs and 130+ furniture, kitchen, bathroom, office, outdoor, electrical and fire-safety symbols; get automatic dimension chains and room areas, several floors, a 3D view, and export as PNG, PDF, SVG or DXF (CAD). Works without an account; signed-in users can save plans.
 - **Furniture Replacement**: Upload a room photo and a furniture image. The AI places the new furniture naturally into the room with realistic lighting and shadows.
 - **AI Object Removal**: Paint over any unwanted object in a room photo and the AI removes it seamlessly, reconstructing the background behind it.
 - **Style Transfer**: Select any object in your room (sofa, table, rug, etc.) and replace it with a new style, material, or design using AI.
@@ -27,8 +28,19 @@ HomeSketch AI is free to start: one free design per day, no card required. Paid 
 - Virtual staging for real estate: https://www.homesketchai.com/virtual-staging
 - Interior designers: https://www.homesketchai.com/interior-designers
 - Architects: https://www.homesketchai.com/architects
-- Floor plan to 3D home tour: https://www.homesketchai.com/3d-home-tour
+- Floor plan to 3D home tour: https://www.homesketchai.com/3d-home-tour (free sample home, no account: https://www.homesketchai.com/tabs/home-tour/showcase)
 - Furniture visualizer: https://www.homesketchai.com/furniture-visualizer
+
+## Tools, one page each
+
+- Free floor plan maker (draw to scale, AI plan from a sentence, several floors, 3D view, DXF export): https://www.homesketchai.com/floor-plan-maker
+- Arrange your own furniture on a room photo (Sketch & Place): https://www.homesketchai.com/furniture-arrangement
+- Flooring visualizer (any floor material on your own room photo): https://www.homesketchai.com/flooring-visualizer
+- Wall paint and wallpaper visualizer: https://www.homesketchai.com/wall-paint-visualizer
+- AI exterior home design from a photo: https://www.homesketchai.com/ai-exterior-design
+- AI garden and landscape design (the house stays as it is): https://www.homesketchai.com/ai-landscape-design
+- Remove objects from a room photo: https://www.homesketchai.com/remove-objects-from-room-photo
+- Change one object in a room photo: https://www.homesketchai.com/change-furniture-in-photo
 
 ## Links
 
@@ -40,6 +52,10 @@ HomeSketch AI is free to start: one free design per day, no card required. Paid 
 - Wall Redesign: https://www.homesketchai.com/tabs/walls
 - Flooring Visualizer: https://www.homesketchai.com/tabs/flooring
 - Exterior Design: https://www.homesketchai.com/tabs/exterior-design
+- Garden Design: https://www.homesketchai.com/tabs/exterior-design?mode=garden
+- Floor Plan Maker: https://www.homesketchai.com/tabs/floor-plan
+- 3D Home Tour: https://www.homesketchai.com/tabs/home-tour
+- Sketch & Place: https://www.homesketchai.com/tabs/sketch
 - Pricing: https://www.homesketchai.com/pricing
 - Privacy Policy: https://www.homesketchai.com/privacy
 - Terms of Service: https://www.homesketchai.com/terms

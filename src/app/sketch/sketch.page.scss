@@ -1,0 +1,9 @@
+// Sketch & Place: everything else comes from the Interior Design wizard sheet.
+.sketch-recap {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding: 10px 12px;
+  border: 1px solid var(--hs-line); border-radius: var(--hs-r); background: var(--hs-panel);
+  font-size: 12.5px; color: var(--hs-ink-2);
+  img { width: 56px; height: 42px; object-fit: cover; border-radius: 2px; }
+  strong { color: var(--hs-ink-1); font-weight: 600; }
+}
+.sketch-recap__grow { flex: 1; min-width: 120px; }

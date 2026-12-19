@@ -74,6 +74,7 @@ button[disabled] { opacity: 0.35; cursor: default; }
   em { font-style: normal; font-weight: 500; font-size: 11.5px; color: var(--cream-dim); }
   &:hover { background: var(--night-hover); }
   &.on { background: var(--cream); color: var(--forest); em { color: rgba(11, 31, 51, 0.6); } }
+  ion-icon { font-size: 15px; }
 }
 .photo-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
 
@@ -356,6 +357,11 @@ kbd {
   &:hover { box-shadow: inset 0 0 0 1px #cfccc2; .piece-add { background: var(--amber); color: var(--amber-ink); } }
 }
 .piece-dot { width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
+// with a picture of the piece
+.piece-dot--img {
+  width: 44px; height: 44px; border-radius: 4px; background: #f2f0ea; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden;
+  img { width: 100%; height: 100%; object-fit: contain; display: block; }
+}
 .piece-text {
   display: grid; min-width: 0; flex: 1 1 auto;
   strong { font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -414,6 +420,11 @@ kbd {
   ion-icon { font-size: 18px; color: var(--forest); }
   &:hover { box-shadow: inset 0 0 0 1.5px var(--amber); }
 }
+
+// the Move arrows: held down they repeat, so a long press must not select text, scroll or open a menu
+.tile--hold { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; &:active { background: var(--cream); } }
+.steps { display: flex; align-items: center; gap: 6px; margin-top: 8px; span { font-size: 12px; font-weight: 600; color: var(--muted); margin-right: auto; } }
+.steps-note { font-size: 11.5px; color: var(--muted); margin: 6px 0 0; line-height: 1.4; }
 
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .sw {

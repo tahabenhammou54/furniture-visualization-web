@@ -121,10 +121,10 @@ export const PRESETS: StylePreset[] = [
 
 /** Just the accent of a palette (armchairs, ottomans, art, rugs), for a design with no preset applied. */
 export function accentDesign(current: ApartmentDesign, palette: Palette): ApartmentDesign {
-  const accent: FurnitureId[] = ['armchair', 'ottoman', 'picture-frame'];
+  const accent: FurnitureId[] = ['armchair', 'ottoman', 'picture-frame', 'art-wide', 'art-set', 'bean-bag'];
   return {
     ...current,
-    furniture: current.furniture.map((f) => ({ ...f, size: [...f.size] as [number, number, number], color: accent.includes(f.kind) ? palette.accent : f.kind === 'rug' ? palette.rug : f.color })),
+    furniture: current.furniture.map((f) => ({ ...f, size: [...f.size] as [number, number, number], color: accent.includes(f.kind) ? palette.accent : f.kind === 'rug' || f.kind === 'rug-round' ? palette.rug : f.color })),
   };
 }
 
@@ -140,8 +140,11 @@ const KEEP_FLOOR: RoomType[] = ['bathroom', 'laundry', 'balcony'];
 function colorFor(kind: FurnitureId, p: StylePreset, pal: Palette): string | null {
   switch (kind) {
     case 'sofa-3': case 'sofa-l': return p.sofa;
-    case 'armchair': case 'ottoman': case 'picture-frame': return pal.accent;
-    case 'rug': return pal.rug;
+    case 'armchair': case 'ottoman': case 'picture-frame': case 'art-wide': case 'art-set': case 'bean-bag': return pal.accent;
+    case 'rug': case 'rug-round': return pal.rug;
+    case 'side-table': case 'console-table': case 'shoe-rack': case 'coat-rack': case 'wall-shelf': case 'bar-stool': return p.wood;
+    case 'sideboard': return p.storage;
+    case 'pendant-lamp': case 'wall-lamp': case 'mirror-round': case 'floor-mirror': return p.lamp;
     case 'chair': case 'stool': case 'bench': case 'coffee-table': case 'dining-table': case 'round-table':
     case 'desk': case 'nightstand': case 'bookshelf': return p.wood;
     case 'wardrobe': case 'tv-unit': case 'dresser': return p.storage;

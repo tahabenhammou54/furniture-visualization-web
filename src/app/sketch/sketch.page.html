@@ -1,0 +1,276 @@
+<ion-content [fullscreen]="true" class="ion-no-padding">
+  <div class="min-h-full pb-16">
+
+    <!-- ── Sticky Header ── -->
+    <div class="wz-head">
+      <div class="max-w-6xl mx-auto flex items-center gap-3 px-5 md:px-10 pt-4 pb-2.5 title-p">
+        <button type="button" class="back-btn" (click)="goToStudio()" aria-label="Back to studio">
+          <ion-icon name="arrow-back-outline"></ion-icon>
+        </button>
+        <div class="flex-1 min-w-0">
+          <h1 class="page-title truncate">{{ 'sketchpage.title' | t }}</h1>
+          <p class="page-subtitle truncate">{{ 'sketchpage.subtitle' | t }}</p>
+        </div>
+        @if (auth.currentUser) {
+          @if (auth.isPro()) {
+            <div class="credits-chip credits-chip--pro">
+              <ion-icon name="star-outline" class="text-xs shrink-0"></ion-icon>
+              <span class="leading-none">PRO</span>
+            </div>
+          } @else {
+            <div class="credits-chip">
+              <ion-icon name="flash-outline" class="text-xs shrink-0"></ion-icon>
+              <span class="leading-none hs-num">{{ auth.dailyRemaining() }}/{{ auth.dailyLimit() }}</span>
+            </div>
+          }
+        }
+      </div>
+
+      <!-- Step Indicator -->
+      <div class="max-w-6xl mx-auto px-5 md:px-10 pb-3.5">
+        <div class="step-bar">
+          @for (step of steps; track step.id; let i = $index) {
+            <button type="button" class="step-node"
+                    [disabled]="!canJumpTo(i)"
+                    [attr.aria-current]="i === currentStep() ? 'step' : null"
+                    (click)="goToStep(i)">
+              <div class="step-circle"
+                   [class.step-circle--done]="i < currentStep() || (i <= maxReached() && i !== currentStep() && canPass(i) && hasValue(i))"
+                   [class.step-circle--active]="i === currentStep()">
+                @if (i !== currentStep() && i <= maxReached() && canPass(i) && hasValue(i) && i < steps.length - 1) {
+                  <ion-icon name="checkmark-outline" class="text-xs"></ion-icon>
+                } @else {
+                  {{ i + 1 }}
+                }
+              </div>
+              <span class="step-label" [class.step-label--active]="i === currentStep()">{{ step.labelKey | t }}</span>
+            </button>
+            @if (i < steps.length - 1) {
+              <div class="step-connector" [class.step-connector--done]="i < currentStep()"></div>
+            }
+          }
+        </div>
+        <div class="step-progress-track">
+          <div class="step-progress-fill" [style.width]="progressPercent() + '%'"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Main Content ── -->
+    <div class="max-w-6xl mx-auto px-5 md:px-10 pt-8">
+      <div class="wizard-body">
+
+        <!-- STEP 1: the sketch -->
+        @if (currentStep() === 0) {
+          <div class="step-panel" [attr.data-dir]="stepDirection()">
+            <div class="step-section-header">
+              <h2 class="step-section-title">{{ 'sketchpage.step_sketch' | t }}</h2>
+              <span class="required-tag">{{ 'required' | t }}</span>
+            </div>
+            <p class="hint-text mt-2 mb-4">{{ 'sketch.intro' | t }}</p>
+            <app-sketch-composer [state]="sketch()" (stateChange)="onSketchChange($event)" (urlsCreated)="trackUrls($event)" />
+          </div>
+        }
+
+        <!-- STEP 2: Room Type -->
+        @if (currentStep() === 1) {
+          <div class="step-panel" [attr.data-dir]="stepDirection()">
+            <div class="step-section-header">
+              <h2 class="step-section-title">{{ 'build.room_type' | t }}</h2>
+              <span class="required-tag">{{ 'required' | t }}</span>
+            </div>
+            @if (analysis()?.roomType && roomFile()) {
+              <p class="hint-text mt-2">{{ 'build.detected_hint' | t }}</p>
+            }
+            <div class="type-grid mt-4">
+              @for (opt of roomTypeOptions; track opt.id) {
+                <button type="button" class="type-chip"
+                        [class.type-chip--active]="selectedRoomType() === opt.id"
+                        [attr.aria-pressed]="selectedRoomType() === opt.id"
+                        (click)="selectRoomType(opt.id)">
+                  <ion-icon [name]="opt.icon" class="type-chip__icon"></ion-icon>
+                  <span>{{ opt.label }}</span>
+                  @if (isDetected(opt.id)) { <span class="type-chip__tag">{{ 'build.detected' | t }}</span> }
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- STEP 3: Style -->
+        @if (currentStep() === 2) {
+          <div class="step-panel" [attr.data-dir]="stepDirection()">
+            <div class="step-section-header">
+              <h2 class="step-section-title">{{ 'build.interior_style' | t }}</h2>
+              <span class="required-tag">{{ 'required' | t }}</span>
+            </div>
+            <p class="hint-text mt-2 mb-4">{{ 'build.style_hint' | t }}</p>
+            <app-style-selector [selectedStyleId]="selectedStyle()?.id ?? null" (styleSelected)="onStyleSelected($event)" />
+          </div>
+        }
+
+        <!-- STEP 4: Finish -->
+        @if (currentStep() === 3) {
+          <div class="step-panel" [attr.data-dir]="stepDirection()">
+            <div class="step-section-header">
+              <h2 class="step-section-title">{{ 'sketchpage.step_finish' | t }}</h2>
+              <span class="optional-tag">{{ 'optional' | t }}</span>
+            </div>
+
+            <p class="hint-text mt-2 mb-3">{{ 'build.sketch_pieces_hint' | t }}</p>
+            <ol class="sketch-summary">
+              @for (it of sketch().items; track it.id; let i = $index) {
+                <li>
+                  <img [src]="sketchThumb(it.assetId)" alt="" />
+                  <span class="sketch-summary__no">{{ i + 1 }}</span>
+                  <span class="sketch-summary__name">{{ it.name }}</span>
+                </li>
+              }
+            </ol>
+            <button type="button" class="link-btn mt-3" (click)="goToStep(0)">
+              <ion-icon name="create-outline"></ion-icon>{{ 'build.edit_sketch' | t }}
+            </button>
+
+            <div class="adv hs-tick">
+              <div class="adv__head">
+                <ion-icon name="options-outline"></ion-icon>
+                <span class="hs-lab">{{ 'build.render_controls' | t }}</span>
+              </div>
+
+              <div class="adv__row">
+                <span class="adv__label">{{ 'build.placement' | t }}</span>
+                <div class="seg">
+                  @for (f of fidelityOptions; track f) {
+                    <button type="button" class="seg__btn" [class.is-on]="fidelity() === f" (click)="fidelity.set(f)">{{ ('build.fid_' + f) | t }}</button>
+                  }
+                </div>
+                <p class="adv__desc">{{ ('build.fid_' + fidelity() + '_desc') | t }}</p>
+              </div>
+
+              <div class="adv__row">
+                <span class="adv__label">{{ 'build.lighting' | t }}</span>
+                <div class="seg">
+                  @for (l of lightingOptions; track l.id) {
+                    <button type="button" class="seg__btn" [class.is-on]="lighting() === l.id" (click)="lighting.set(l.id)">
+                      <ion-icon [name]="l.icon"></ion-icon>{{ ('build.light_' + l.id) | t }}
+                    </button>
+                  }
+                </div>
+              </div>
+
+              <label class="adv__row">
+                <span class="adv__label">{{ 'build.notes' | t }}</span>
+                <textarea class="wizard-textarea" rows="2" maxlength="500" [placeholder]="'build.notes_placeholder' | t"
+                          [ngModel]="notes()" (ngModelChange)="notes.set($event)"></textarea>
+              </label>
+            </div>
+
+            <label class="switch-row mt-5">
+              <span class="switch-row__text">
+                <strong>{{ 'build.fill_room' | t }}</strong>
+                <span>{{ 'build.fill_room_desc' | t }}</span>
+              </span>
+              <input type="checkbox" class="switch" [checked]="autoComplete()" (change)="autoComplete.set($any($event.target).checked)" />
+            </label>
+
+            <div class="step-section-header mt-8">
+              <h2 class="step-section-title">{{ 'palette.title' | t }}</h2>
+              <span class="optional-tag">{{ 'optional' | t }}</span>
+            </div>
+            <p class="hint-text mt-2 mb-4">{{ 'palette.hint' | t }}</p>
+            <app-palette-picker [value]="palette()" (valueChange)="onPaletteChange($event)" />
+          </div>
+        }
+
+        <!-- STEP 5: Result -->
+        @if (isResultStep()) {
+          <div class="step-panel" [attr.data-dir]="stepDirection()">
+            @if (isGenerating()) {
+              <app-ai-loader [isLoading]="true" [inline]="true" [imageUrl]="roomPreviewUrl()" />
+            } @else if (generationResult()) {
+              <div class="result-reveal">
+                <div class="flex items-center justify-between mb-3">
+                  <h2 class="step-section-title">{{ 'sketchpage.step_result' | t }}</h2>
+                  <button type="button" class="link-btn" (click)="goToHistory()">{{ 'view_history' | t }}</button>
+                </div>
+                <div class="result-gallery" #galleryRef (pointerdown)="startSliderDrag($event, galleryRef)">
+                  <img class="gallery-img" [src]="generationResult()!.imageUrl" alt="AI render of the sketch" draggable="false" />
+                  @if (roomPreviewUrl()) {
+                    <img class="gallery-img" [src]="roomPreviewUrl()" alt="Before" draggable="false"
+                         [style.clip-path]="'inset(0 ' + (100 - sliderPos()) + '% 0 0)'" />
+                    <div class="gallery-divider" [style.left]="sliderPos() + '%'">
+                      <div class="gallery-handle">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                          <polyline points="15 18 21 12 15 6"></polyline><polyline points="9 6 3 12 9 18"></polyline>
+                        </svg>
+                      </div>
+                    </div>
+                    <span class="gallery-label gallery-label-before">{{ 'before' | t }}</span>
+                    <span class="gallery-label gallery-label-after">{{ 'after' | t }}</span>
+                  }
+                </div>
+                <div class="mt-4">
+                  <app-result-actions [imageUrl]="generationResult()!.imageUrl" [generationId]="generationResult()!.id"
+                    [showRegenerate]="true" (regenerate)="onRegenerate()" />
+                </div>
+                <div class="sketch-recap">
+                  <span class="sketch-recap__grow"><strong>{{ pieceCount() }}</strong> {{ 'sketchpage.pieces_placed' | t }}</span>
+                  <button type="button" class="link-btn" (click)="onEditSketch()">
+                    <ion-icon name="create-outline"></ion-icon>{{ 'sketchpage.move_pieces' | t }}
+                  </button>
+                </div>
+              </div>
+            } @else {
+              <div class="result-placeholder">
+                <div class="placeholder-icon placeholder-icon--error">
+                  <ion-icon name="alert-circle-outline" class="text-3xl"></ion-icon>
+                </div>
+                <h3 class="placeholder-title">{{ 'gen.failed_title' | t }}</h3>
+                <p class="placeholder-desc">{{ 'gen.failed_desc' | t }}</p>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Navigation -->
+      @if (!isResultStep()) {
+        @if (blockReason(); as reason) {
+          <p class="block-hint"><ion-icon name="information-circle-outline"></ion-icon>{{ reason | t }}</p>
+        }
+        <div class="step-nav" [class.step-nav--first]="currentStep() === 0">
+          @if (currentStep() > 0) {
+            <button type="button" class="nav-back-btn" (click)="goBack()">
+              <ion-icon name="chevron-back-outline"></ion-icon>
+              {{ 'wizard.back' | t }}
+            </button>
+          }
+          @if (!isLastWizardStep()) {
+            <button type="button" class="nav-next-btn" [disabled]="!canGoNext()" (click)="goNext()">
+              {{ 'wizard.continue' | t }}
+              <ion-icon name="chevron-forward-outline"></ion-icon>
+            </button>
+          } @else {
+            <button type="button" class="generate-btn" [disabled]="!canGenerate()" (click)="onGenerateAndAdvance()">
+              <ion-icon name="sparkles-outline" class="text-lg"></ion-icon>
+              {{ 'sketchpage.render' | t }}
+            </button>
+          }
+        </div>
+      } @else if (!isGenerating()) {
+        <div class="step-nav">
+          <button type="button" class="nav-back-btn" (click)="onNewSketch()">
+            <ion-icon name="chevron-back-outline"></ion-icon>
+            {{ 'sketchpage.new_sketch' | t }}
+          </button>
+          @if (!generationResult()) {
+            <button type="button" class="generate-btn" (click)="onGenerate()">
+              <ion-icon name="sparkles-outline" class="text-lg"></ion-icon>
+              {{ 'try_again' | t }}
+            </button>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</ion-content>

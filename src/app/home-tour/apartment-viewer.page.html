@@ -26,6 +26,21 @@
             </div>
             @if (p.model && p.name) { <p class="piece-note"><ion-icon name="camera-outline"></ion-icon>Built from your photo: {{ p.name }}</p> }
 
+            <div class="label">Move</div>
+            <div class="tiles">
+              @for (m of moves; track m.label) {
+                @if (!m.up || selectedPiece()?.layer === 'wall') {
+                  <button type="button" class="tile tile--hold" (pointerdown)="nudgeHold($event, m.side, m.away, m.up)" (pointerup)="nudgeStop()" (pointerleave)="nudgeStop()"
+                    (pointercancel)="nudgeStop()" (click)="$event.detail === 0 && nudge(m.side, m.away, m.up)" (contextmenu)="$event.preventDefault()"><ion-icon [name]="m.icon"></ion-icon>{{ m.label }}</button>
+                } @else { <span></span> }
+              }
+            </div>
+            <div class="steps">
+              <span>Each press</span>
+              @for (s of nudgeSteps; track s.m) { <button type="button" class="chip chip--sm" [class.on]="nudgeStep() === s.m" (click)="setNudgeStep(s.m)">{{ s.name }}</button> }
+            </div>
+            <p class="steps-note">Hold an arrow to keep going. The piece stays in its room@if (selectedPiece()?.layer === 'wall') { and on its wall }.</p>
+
             <div class="label">Turn and size</div>
             <div class="tiles">
               <button type="button" class="tile" (click)="rotate(-15)"><ion-icon name="return-up-back-outline"></ion-icon>Left 15°</button>
@@ -61,8 +76,8 @@
                 @for (a of alternatives(); track a.kind) { <button type="button" class="chip" (click)="replace(a.kind)">{{ a.name }}</button> }
               </div>
             }
-            @if (p.kind === 'picture-frame') {
-              <label class="btn-line wide mt"><input type="file" accept="image/*" hidden (change)="uploadArt($any($event.target).files); $any($event.target).value = ''" /><ion-icon name="image-outline"></ion-icon>{{ p.art ? 'Change the image' : 'Use your own image' }}</label>
+            @if (imageOn(p.kind); as where) {
+              <label class="btn-line wide mt"><input type="file" accept="image/*" hidden (change)="uploadArt($any($event.target).files); $any($event.target).value = ''" /><ion-icon name="image-outline"></ion-icon>{{ where === 'screen' ? (p.art ? 'Change what is on the screen' : 'Show your own image on the screen') : (p.art ? 'Change the image' : 'Use your own image') }}</label>
             }
             <button type="button" class="btn-line danger wide mt-lg" (click)="removePiece()"><ion-icon name="trash-outline"></ion-icon>Remove this piece</button>
           </div>
@@ -147,8 +162,8 @@
                 <div class="pieces">
                   @for (p of catalog(); track p.kind) {
                     <button type="button" class="piece" (click)="add(p.kind)">
-                      <span class="piece-dot" [style.background]="p.color"></span>
-                      <span class="piece-text"><strong>{{ p.name }}</strong><small>{{ cm(p.size[0]) }} × {{ cm(p.size[2]) }} cm</small></span>
+                      <span class="piece-dot" [class.piece-dot--img]="catalogThumbs()[p.kind]" [style.background]="catalogThumbs()[p.kind] ? null : p.color">@if (catalogThumbs()[p.kind]; as t) { <img [src]="t" alt="" /> }</span>
+                      <span class="piece-text"><strong>{{ p.name }}</strong><small>{{ cm(p.size[0]) }} × {{ cm(p.layer === 'wall' ? p.size[1] : p.size[2]) }} cm@if (placeNote(p); as note) { · {{ note }} }</small></span>
                       <span class="piece-add"><ion-icon name="add-outline"></ion-icon></span>
                     </button>
                   }
@@ -206,6 +221,8 @@
       <div #stage class="stage"></div>
       <div #stage2 class="stage stage2"></div>
 
+      @if (touch && spec() && view() === 'room' && !compare() && !presenting()) { <app-walk-stick (move)="onStick($event)"></app-walk-stick> }
+
       @if (compare()) {
         <div class="split-line"></div>
         <div class="tag side-tag hud">Your layout</div>
@@ -256,8 +273,9 @@
         @if (spec() && !compare()) {
           <div class="strip" role="list">
             <button type="button" class="stop" [class.on]="view() !== 'room'" (click)="setView('dollhouse')" role="listitem">Overview</button>
+            <button type="button" class="stop" [class.on]="view() === 'room' && outside()" (click)="goOutside()" role="listitem" title="See the home from its garden"><ion-icon name="leaf-outline"></ion-icon>Outside</button>
             @for (r of rooms(); track r.id) {
-              <button type="button" class="stop" [class.on]="view() === 'room' && activeRoom() === r.id" (click)="enter(r.id)" role="listitem">
+              <button type="button" class="stop" [class.on]="view() === 'room' && !outside() && activeRoom() === r.id" (click)="enter(r.id)" role="listitem">
                 {{ r.name }} <em>{{ r.area | number: '1.0-1' }} m²</em>@if (r.fromPhoto) { <i class="photo-dot" title="Finished from your photo"></i> }
               </button>
             }
@@ -317,12 +335,14 @@
               <dt>Zoom</dt><dd>Pinch, or <kbd>+</kbd> <kbd>−</kbd></dd>
               <dt>Slide the view</dt><dd>Drag with two fingers</dd>
               <dt>Go into a room</dt><dd>Tap its floor</dd>
+              <dt>Walk</dt><dd>Push the stick: forwards, back, sideways to turn</dd>
               <dt>Walk to a spot</dt><dd>Tap the floor</dd>
+              <dt>Go outside</dt><dd>Outside, beside Overview, or walk out of the front door</dd>
             </dl>
             <div class="pop-sub">Redesign</div>
             <dl class="keys">
               <dt>Pick a piece</dt><dd>Tap it</dd>
-              <dt>Move a piece</dt><dd>Drag it</dd>
+              <dt>Move a piece</dt><dd>Drag it, or the Move arrows in the panel</dd>
               <dt>Move art or a mirror</dt><dd>Drag along a wall</dd>
               <dt>Turn, copy, remove</dt><dd>Buttons in the panel</dd>
               <dt>Undo / redo</dt><dd>Arrows at the top of the panel</dd>
@@ -335,10 +355,12 @@
               <dt>Walk</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</dd>
               <dt>Walk faster</dt><dd><kbd>Shift</kbd></dd>
               <dt>Walk to a spot</dt><dd>Tap the floor</dd>
+              <dt>Go outside</dt><dd>Outside, beside Overview, or walk out of the front door</dd>
             </dl>
             <div class="pop-sub">Redesign</div>
             <dl class="keys">
               <dt>Move a piece</dt><dd><kbd>Drag</kbd></dd>
+              <dt>Move it a step</dt><dd>Move arrows in the panel, or <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> in 3D and Plan</dd>
               <dt>Move art or a mirror</dt><dd>Drag along a wall</dd>
               <dt>Turn</dt><dd><kbd>R</kbd> / <kbd>Shift</kbd><kbd>R</kbd></dd>
               <dt>Copy</dt><dd><kbd>Ctrl</kbd><kbd>D</kbd></dd>
@@ -405,7 +427,7 @@
           @if (!editing()) {
             <div class="hint">
               @if (compare()) { Both sides move together · left is your layout }
-              @else if (view() === 'room') { @if (touch) { Drag to look · tap the floor to walk · tap a piece to edit it } @else { Drag to look · W A S D to walk · tap a piece to edit it } }
+              @else if (view() === 'room') { @if (touch) { Stick to walk · drag to look · tap a piece to edit it } @else { Drag to look · W A S D to walk · tap a piece to edit it } }
               @else { Tap a room to step inside · tap a piece to edit it }
             </div>
           }

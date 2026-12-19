@@ -1,0 +1,403 @@
+<ion-content [fullscreen]="true" class="ion-no-padding">
+  <div class="min-h-full pb-20">
+
+    <div class="st-head">
+      <div class="max-w-7xl mx-auto flex items-center gap-3 px-5 md:px-10 pt-4 pb-3">
+        <button type="button" class="st-back" (click)="goBack()" aria-label="Back to studio">
+          <ion-icon name="arrow-back-outline"></ion-icon>
+        </button>
+        <div class="flex-1 min-w-0">
+          <h1 class="st-title truncate flex items-center gap-2">Furniture Lab <span class="st-badge">Test bench</span></h1>
+          <p class="st-sub truncate">Measure and correct how the 3D Home Tour rebuilds furniture from photos and floor plans</p>
+        </div>
+      </div>
+      @if (state() === 'ok' && !loading()) {
+        <div class="max-w-7xl mx-auto px-5 md:px-10 pb-3">
+          <div class="st-seg fl-tabs" role="tablist">
+            <button type="button" role="tab" class="st-seg__btn" [class.is-on]="tab() === 'photos'" [attr.aria-selected]="tab() === 'photos'" (click)="tab.set('photos')">
+              <ion-icon name="images-outline"></ion-icon>From photos
+            </button>
+            <button type="button" role="tab" class="st-seg__btn" [class.is-on]="tab() === 'plan'" [attr.aria-selected]="tab() === 'plan'" (click)="openPlanTab()">
+              <ion-icon name="map-outline"></ion-icon>From the floor plan
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="max-w-7xl mx-auto px-5 md:px-10 pt-6">
+      @if (loading()) {
+        <div class="st-empty"><div class="st-spin"></div></div>
+      } @else if (state() === 'signin') {
+        <div class="st-empty">
+          <ion-icon name="flask-outline"></ion-icon>
+          <strong>Sign in to open the lab</strong>
+          <span>The lab works on your own photos and tours.</span>
+          <button type="button" class="st-btn mt-2" (click)="signIn()">Sign in</button>
+        </div>
+      } @else if (state() === 'closed') {
+        <div class="st-empty">
+          <ion-icon name="lock-closed-outline"></ion-icon>
+          <strong>The lab is not open for this account</strong>
+          <span>It is a team tool. Add this account's email to LAB_EMAILS on the server to open it.</span>
+        </div>
+      } @else if (tab() === 'photos') {
+
+        <!-- ═════════════ PHOTOS ═════════════ -->
+        <div class="fl-grid">
+          <aside class="fl-side">
+            <section class="st-panel">
+              <div class="st-lab mb-2">01 — A photo to test</div>
+              <label class="fl-drop" [class.fl-drop--over]="dragOver()" [class.fl-drop--busy]="reading()"
+                (dragover)="$event.preventDefault(); dragOver.set(true)" (dragleave)="dragOver.set(false)" (drop)="onDrop($event)">
+                <input type="file" accept="image/*,.heic,.heif" hidden [disabled]="reading()" (change)="onFiles($any($event.target).files); $any($event.target).value = ''" />
+                @if (reading()) {
+                  <div class="st-spin"></div><span>Reading the furniture…</span><small>About half a minute</small>
+                } @else {
+                  <ion-icon name="cloud-upload-outline"></ion-icon><span>Drop a room photo or click to choose</span>
+                }
+              </label>
+              @if (readError()) { <p class="fl-error"><ion-icon name="alert-circle-outline"></ion-icon>{{ readError() }}</p> }
+
+              @if (tours().length) {
+                <div class="st-lab mt-4 mb-2">Or a photo from a tour</div>
+                <select class="fl-select" [ngModel]="pickTour()" (ngModelChange)="pickTour.set($event); onPickTour()" aria-label="Tour">
+                  <option value="">Choose a tour…</option>
+                  @for (t of tours(); track t._id) { <option [value]="t._id">{{ t.name }}</option> }
+                </select>
+                @if (tourPhotos().length) {
+                  <div class="fl-thumbs">
+                    @for (p of tourPhotos(); track $index; let i = $index) {
+                      <button type="button" class="fl-thumb" [disabled]="reading()" (click)="readTourPhoto(i)" [attr.aria-label]="'Test photo ' + (i + 1)">
+                        <img [src]="p.image" alt="" />
+                      </button>
+                    }
+                  </div>
+                } @else if (pickTour()) {
+                  <p class="st-hint mt-2">This tour has no photos.</p>
+                }
+              }
+            </section>
+
+            @if (history().length) {
+              <section class="st-panel">
+                <div class="st-lab mb-2">Tested photos</div>
+                <div class="st-list fl-history">
+                  @for (h of history(); track h.hash) {
+                    <button type="button" class="st-item" [class.is-on]="photo()?.hash === h.hash" (click)="openPhoto(h.hash)">
+                      <span class="st-item__name">{{ h.name || 'Photo' }}</span>
+                      <span class="st-item__meta">{{ h.matches }}/{{ h.count }}@if (h.meanScore !== null) { · {{ h.meanScore }} }</span>
+                      <span class="fl-x" role="button" tabindex="0" aria-label="Remove from the lab" (click)="removePhoto(h, $event)" (keydown.enter)="removePhoto(h, $event)">
+                        <ion-icon name="trash-outline"></ion-icon>
+                      </span>
+                    </button>
+                  }
+                </div>
+              </section>
+            }
+          </aside>
+
+          <main class="fl-main">
+            @if (!photo()) {
+              <div class="st-empty">
+                <ion-icon name="flask-outline"></ion-icon>
+                <strong>Test a photo</strong>
+                <span>Each piece of furniture found in it is rebuilt in 3D, the way a tour builds it, and put next to the photo.</span>
+              </div>
+            } @else {
+              @let p = photo()!;
+              @let acc = accuracy();
+              <!-- accuracy -->
+              <section class="st-panel fl-score">
+                <div class="fl-score__main">
+                  <span class="st-lab">Accuracy, by your verdicts</span>
+                  <strong class="hs-num">{{ acc && acc.percent !== null ? acc.percent + '%' : '—' }}</strong>
+                  <span class="st-hint">{{ acc?.judged ?? 0 }} of {{ p.count }} pieces judged · {{ acc?.confirmed ?? 0 }} confirmed as a match</span>
+                </div>
+                <div class="fl-score__bar" aria-hidden="true">
+                  @for (piece of p.pieces; track piece.id) {
+                    <i [attr.data-v]="verdictOf(piece.id) ?? 'none'"></i>
+                  }
+                </div>
+                <div class="fl-score__actions">
+                  @if (p.source) {
+                    <button type="button" class="st-btn st-btn--sm" [disabled]="!!busy()" (click)="applyToTour()"><ion-icon name="save-outline"></ion-icon>Write to the tour</button>
+                    <button type="button" class="st-btn st-btn--ghost st-btn--sm" (click)="openTour(p.source.id)"><ion-icon name="open-outline"></ion-icon>Open tour</button>
+                    <button type="button" class="st-btn st-btn--ghost st-btn--sm" [disabled]="reading() || !!busy()" (click)="readAgain()"><ion-icon name="refresh-outline"></ion-icon>Read again</button>
+                  }
+                </div>
+              </section>
+
+              @if (!p.pieces.length) {
+                <div class="st-empty">
+                  <ion-icon name="scan-outline"></ion-icon>
+                  <strong>No furniture was found in this photo</strong>
+                  <span>Pieces cut off by the edge of the photo, rugs, wall art and fitted kitchens are not rebuilt.</span>
+                </div>
+              } @else {
+                <div class="fl-work">
+                  <!-- the photo with every piece found -->
+                  <section class="st-panel fl-photo">
+                    <div class="st-lab mb-2">02 — Found in the photo</div>
+                    <div class="fl-photo__frame">
+                      <img [src]="p.image" alt="The photo being tested" />
+                      @for (piece of p.pieces; track piece.id; let i = $index) {
+                        @if (boxStyle(piece); as box) {
+                          <button type="button" class="fl-box" [class.is-on]="piece.id === selectedId()" [attr.data-v]="verdictOf(piece.id) ?? 'none'"
+                            [ngStyle]="box" (click)="select(piece.id)" [attr.aria-label]="piece.name">
+                            <span>{{ i + 1 }}</span>
+                          </button>
+                        }
+                      }
+                    </div>
+                    <ol class="fl-pieces">
+                      @for (piece of p.pieces; track piece.id; let i = $index) {
+                        <li>
+                          <button type="button" class="fl-piece" [class.is-on]="piece.id === selectedId()" (click)="select(piece.id)">
+                            <span class="fl-piece__no hs-num">{{ i + 1 }}</span>
+                            <span class="fl-piece__name">{{ p.models[piece.id]?.name || piece.name || piece.kind }}@if (piece.count > 1) { <em>× {{ piece.count }}</em> }</span>
+                            @if (scoreOf(piece.id) !== null) {
+                              <span class="fl-chip" [attr.data-band]="band(scoreOf(piece.id))" [class.fl-chip--stale]="stale(piece.id)">{{ scoreOf(piece.id) }}</span>
+                            }
+                            @switch (verdictOf(piece.id)) {
+                              @case ('match') { <ion-icon name="checkmark-circle" class="fl-v fl-v--match"></ion-icon> }
+                              @case ('close') { <ion-icon name="remove-circle-outline" class="fl-v fl-v--close"></ion-icon> }
+                              @case ('wrong') { <ion-icon name="close-circle-outline" class="fl-v fl-v--wrong"></ion-icon> }
+                            }
+                          </button>
+                        </li>
+                      }
+                    </ol>
+                  </section>
+
+                  <!-- the bench -->
+                  @if (piece(); as piece) {
+                    <section class="st-panel fl-bench">
+                      <div class="flex items-baseline justify-between gap-3 mb-2">
+                        <div class="st-lab">03 — Photo against 3D model</div>
+                        <span class="st-item__meta">{{ piece.kind }}</span>
+                      </div>
+                      <div class="fl-compare">
+                        <figure>
+                          <div class="fl-pane">
+                            @if (crops()[piece.id]) { <img [src]="crops()[piece.id]" alt="The piece in the photo" /> }
+                            @else { <img [src]="p.image" alt="The photo" /> }
+                          </div>
+                          <figcaption>Photo</figcaption>
+                        </figure>
+                        <figure>
+                          <div class="fl-pane fl-pane--stage">
+                            <canvas #stageCanvas aria-label="The 3D model built from the photo. Drag to turn it."></canvas>
+                            <button type="button" class="fl-angle" (click)="sameAngle()" title="Look from the side the photo shows"><ion-icon name="camera-outline"></ion-icon>Photo's angle</button>
+                          </div>
+                          <figcaption>
+                            {{ showOriginal() ? 'First reading' : '3D model' }}
+                            @if (stageFallback()) { <em>· catalog shape (the recipe could not be built)</em> }
+                          </figcaption>
+                        </figure>
+                      </div>
+
+                      <!-- score -->
+                      @if (lastCheck(); as c) {
+                        <div class="fl-result" [class.fl-result--stale]="stale(piece.id)">
+                          <div class="fl-result__overall" [attr.data-band]="band(c.overall)">
+                            <strong class="hs-num">{{ c.overall }}</strong><span>AI score</span>
+                          </div>
+                          <dl class="fl-bars">
+                            @for (row of [['Proportions', c.proportions], ['Parts', c.parts], ['Colour', c.colour], ['Material', c.material]]; track row[0]) {
+                              <div><dt>{{ row[0] }}</dt><dd><i [style.width.%]="row[1]"></i></dd><span class="hs-num">{{ row[1] }}</span></div>
+                            }
+                          </dl>
+                          @if (c.differences.length) {
+                            <ul class="fl-diffs">
+                              @for (d of c.differences; track $index) { <li>{{ d }}</li> }
+                            </ul>
+                          } @else {
+                            <p class="st-hint">The AI found no difference.</p>
+                          }
+                          @if (stale(piece.id)) { <p class="fl-stale">The piece was changed since this score. Check again.</p> }
+                        </div>
+                      }
+
+                      <div class="fl-actions">
+                        <button type="button" class="st-btn st-btn--flare" [disabled]="!!busy()" (click)="improve()">
+                          <ion-icon name="sparkles-outline"></ion-icon>Improve ({{ rounds }} rounds)
+                        </button>
+                        <button type="button" class="st-btn st-btn--ghost" [disabled]="!!busy()" (click)="check()">
+                          <ion-icon name="scan-outline"></ion-icon>Check match
+                        </button>
+                        <button type="button" class="st-btn st-btn--ghost" [disabled]="!!busy()" (click)="findAngle()" title="The AI picks, out of eight sides of the model, the one the photo shows">
+                          <ion-icon name="sync-outline"></ion-icon>Find angle
+                        </button>
+                        <button type="button" class="st-btn st-btn--ghost" [disabled]="!!busy()" (click)="useThisAngle()" title="Turn the model until it looks like the photo, then press this: checks compare from that side">
+                          <ion-icon name="camera-outline"></ion-icon>Use this angle
+                        </button>
+                        @if (edited()) {
+                          <button type="button" class="st-btn st-btn--ghost" [disabled]="!!busy()" (click)="showOriginal.set(!showOriginal())">
+                            {{ showOriginal() ? 'Show current' : 'Show first reading' }}
+                          </button>
+                          <button type="button" class="st-btn st-btn--ghost" [disabled]="!!busy()" (click)="revert()">
+                            <ion-icon name="arrow-undo-outline"></ion-icon>Revert
+                          </button>
+                        }
+                      </div>
+                      @if (busy()) { <p class="fl-progress"><span class="st-spin"></span>{{ progress() }}</p> }
+
+                      <!-- by hand -->
+                      @if (p.models[piece.id]; as m) {
+                        <div class="fl-hand">
+                          <div class="st-lab">Correct by hand (cm)</div>
+                          <div class="fl-fields">
+                            <label>Width<input type="number" min="2" max="450" [ngModel]="cm(m.size[0])" (change)="setSize(0, $any($event.target).value)" [disabled]="!!busy()" /></label>
+                            <label>Height<input type="number" min="2" max="320" [ngModel]="cm(m.size[1])" (change)="setSize(1, $any($event.target).value)" [disabled]="!!busy()" /></label>
+                            <label>Depth<input type="number" min="2" max="450" [ngModel]="cm(m.size[2])" (change)="setSize(2, $any($event.target).value)" [disabled]="!!busy()" /></label>
+                            <label>Colour<input type="color" [ngModel]="m.main" (change)="setColour($any($event.target).value)" [disabled]="!!busy()" /></label>
+                          </div>
+                          <p class="st-hint">{{ m.parts.length }} parts · seen from {{ piece.view }}° round, {{ piece.pitch }}° above. If the model is turned another way than the photo, drag it to match and press "Use this angle".</p>
+                        </div>
+                      }
+
+                      <!-- the verdict -->
+                      <div class="fl-verdict">
+                        <div class="st-lab">Your verdict: is this the piece in the photo?</div>
+                        <div class="st-seg">
+                          <button type="button" class="st-seg__btn fl-vb fl-vb--match" [class.is-on]="verdictOf(piece.id) === 'match'" (click)="setVerdict('match')">
+                            <ion-icon name="checkmark-circle-outline"></ion-icon>Match
+                          </button>
+                          <button type="button" class="st-seg__btn fl-vb fl-vb--close" [class.is-on]="verdictOf(piece.id) === 'close'" (click)="setVerdict('close')">
+                            <ion-icon name="remove-circle-outline"></ion-icon>Close
+                          </button>
+                          <button type="button" class="st-seg__btn fl-vb fl-vb--wrong" [class.is-on]="verdictOf(piece.id) === 'wrong'" (click)="setVerdict('wrong')">
+                            <ion-icon name="close-circle-outline"></ion-icon>Wrong
+                          </button>
+                        </div>
+                      </div>
+                    </section>
+                  }
+                </div>
+              }
+            }
+          </main>
+        </div>
+
+      } @else {
+
+        <!-- ═════════════ FLOOR PLAN ═════════════ -->
+        @if (!tours().length) {
+          <div class="st-empty">
+            <ion-icon name="map-outline"></ion-icon>
+            <strong>No tour to test yet</strong>
+            <span>Build a 3D Home Tour from a floor plan first; its plan is then checked here.</span>
+          </div>
+        } @else {
+          <div class="fl-grid">
+            <aside class="fl-side">
+              <section class="st-panel">
+                <div class="st-lab mb-2">01 — Tour</div>
+                <select class="fl-select" [ngModel]="planTour()" (ngModelChange)="planTour.set($event); loadPlan()" aria-label="Tour">
+                  @for (t of tours(); track t._id) { <option [value]="t._id">{{ t.name }}</option> }
+                </select>
+                @if (plan(); as pl) {
+                  <dl class="fl-stats">
+                    <div><dt>Symbols read</dt><dd class="hs-num">{{ planStats().total }}</dd></div>
+                    <div><dt>Confirmed</dt><dd class="hs-num">{{ planStats().confirmed }}</dd></div>
+                    <div [class.is-warn]="planStats().turned > 0"><dt>Turned another way</dt><dd class="hs-num">{{ planStats().turned }}</dd></div>
+                    <div [class.is-warn]="planStats().dropped > 0"><dt>Not placed</dt><dd class="hs-num">{{ planStats().dropped }}</dd></div>
+                  </dl>
+                  @if (!pl.read) { <p class="fl-error"><ion-icon name="alert-circle-outline"></ion-icon>This plan's furniture was never read. Use "Read again".</p> }
+                  <div class="fl-planactions">
+                    <button type="button" class="st-btn st-btn--flare" [disabled]="!planDirty() || !!planBusy()" (click)="savePlan()"><ion-icon name="save-outline"></ion-icon>Save and rebuild tour</button>
+                    <button type="button" class="st-btn st-btn--ghost" [disabled]="!!planBusy()" (click)="confirmAgreeing()"><ion-icon name="checkmark-circle-outline"></ion-icon>Confirm all that agree</button>
+                    <button type="button" class="st-btn st-btn--ghost" [class.is-on]="drawMode()" [disabled]="!!planBusy()" (click)="drawMode.set(!drawMode()); selectedKey.set(null)"><ion-icon name="add-outline"></ion-icon>{{ drawMode() ? 'Drag a box on the plan…' : 'Add a missed piece' }}</button>
+                    <button type="button" class="st-btn st-btn--ghost" [disabled]="!!planBusy()" (click)="readPlanAgain()"><ion-icon name="refresh-outline"></ion-icon>Read again (AI)</button>
+                    <button type="button" class="st-btn st-btn--ghost" (click)="openTour(pl.tour)"><ion-icon name="open-outline"></ion-icon>Open tour</button>
+                  </div>
+                }
+              </section>
+
+              @if (symbol(); as s) {
+                <section class="st-panel">
+                  <div class="st-lab mb-2">02 — Selected symbol</div>
+                  <label class="fl-field">What it is
+                    <select class="fl-select" [ngModel]="s.kind ?? s.label" (ngModelChange)="setLabel($event)">
+                      @for (l of plan()?.labels ?? []; track l) { <option [value]="l">{{ l }}</option> }
+                    </select>
+                  </label>
+                  <div class="fl-field">Which way its front faces on the plan
+                    <div class="fl-pad" role="group" aria-label="Front">
+                      @for (f of frontPad; track $index) {
+                        <button type="button" [class.is-on]="s.front === f" (click)="setFront(f)" [attr.aria-label]="f ?? 'no front'">{{ f ? glyph[f] : '·' }}</button>
+                      }
+                    </div>
+                  </div>
+                  @if (disagrees(s)) {
+                    <p class="fl-error"><ion-icon name="alert-circle-outline"></ion-icon>The tour turned this piece another way (orange) than the front read from the plan (blue): a wall behind it decided. Look at the plan, set the front that is right, then confirm it.</p>
+                  } @else if (!s.placed && !s.stale) {
+                    <p class="fl-error"><ion-icon name="alert-circle-outline"></ion-icon>The tour left this symbol out (outside every room, a double, or a kind it does not build).</p>
+                  }
+                  <div class="fl-planactions">
+                    <button type="button" class="st-btn st-btn--sm" [disabled]="s.fixed && !disagrees(s)" (click)="confirmSymbol()"><ion-icon name="checkmark-circle-outline"></ion-icon>{{ s.fixed ? 'Confirmed' : 'Confirm as read' }}</button>
+                    <button type="button" class="st-btn st-btn--ghost st-btn--sm" (click)="deleteSymbol()"><ion-icon name="trash-outline"></ion-icon>Remove</button>
+                  </div>
+                </section>
+              }
+            </aside>
+
+            <main class="fl-main">
+              @if (planBusy() === 'load') {
+                <div class="st-empty"><div class="st-spin"></div></div>
+              } @else if (planError()) {
+                <div class="st-empty"><ion-icon name="alert-circle-outline"></ion-icon><span>{{ planError() }}</span></div>
+              } @else if (plan(); as pl) {
+                <section class="st-panel">
+                  <div class="fl-legend">
+                    <span><i class="fl-key fl-key--read"></i>read from the plan</span>
+                    <span><i class="fl-key fl-key--built"></i>as built in the tour</span>
+                    <span><i class="fl-key fl-key--ok"></i>confirmed</span>
+                    <span><i class="fl-key fl-key--warn"></i>turned another way / not placed</span>
+                  </div>
+                  <div class="fl-plan" [class.fl-plan--busy]="!!planBusy()" [class.fl-plan--draw]="drawMode()">
+                    @let vb = planView();
+                    <svg #planSvg [attr.viewBox]="vb.join(' ')" [style.aspect-ratio]="vb[2] + ' / ' + vb[3]" role="img" aria-label="The tour's floor plan with the furniture read from it"
+                      (pointerdown)="onPlanDown($event)" (pointermove)="onPlanMove($event)" (pointerup)="onPlanUp()" (pointercancel)="onPlanUp()">
+                      <defs>
+                        <marker id="fl-arrow-read" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0b6bcb" /></marker>
+                        <marker id="fl-arrow-built" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e8480c" /></marker>
+                      </defs>
+                      <image [attr.href]="pl.image" x="0" y="0" [attr.width]="pl.width" [attr.height]="pl.height" />
+                      @for (s of symbols(); track s.key) {
+                        @if (placedShape(s); as shape) {
+                          <polygon class="fl-built" [attr.points]="shape.points" [attr.stroke-width]="unit() * 0.5" />
+                          @if (s.kind !== 'rug' && s.kind !== 'plant' && s.kind !== 'coffee-table') {
+                            <line class="fl-built-arrow" [attr.x1]="shape.x1" [attr.y1]="shape.y1" [attr.x2]="shape.x2" [attr.y2]="shape.y2" [attr.stroke-width]="unit() * 0.7" marker-end="url(#fl-arrow-built)" />
+                          }
+                        }
+                      }
+                      @for (s of symbols(); track s.key) {
+                        @let r = rect(s);
+                        <g class="fl-sym" [class.is-on]="s.key === selectedKey()" [class.is-fixed]="s.fixed" [class.is-warn]="disagrees(s) || (!s.placed && !s.stale)" (pointerdown)="selectSymbol(s.key, $event)">
+                          <rect [attr.x]="r[0]" [attr.y]="r[1]" [attr.width]="r[2]" [attr.height]="r[3]" [attr.stroke-width]="unit() * 0.6" [attr.stroke-dasharray]="s.fixed ? null : unit() * 1.6 + ' ' + unit()" />
+                          @if (frontArrow(s); as a) {
+                            <line class="fl-read-arrow" [attr.x1]="a.x1" [attr.y1]="a.y1" [attr.x2]="a.x2" [attr.y2]="a.y2" [attr.stroke-width]="unit() * 0.6" marker-end="url(#fl-arrow-read)" />
+                          }
+                          <text [attr.x]="r[0] + unit() * 0.8" [attr.y]="r[1] - unit() * 0.9" [attr.font-size]="unit() * 2.6">{{ s.kind ?? s.label }}</text>
+                        </g>
+                      }
+                      @if (draftRect(); as d) {
+                        <rect class="fl-draft" [attr.x]="d[0]" [attr.y]="d[1]" [attr.width]="d[2]" [attr.height]="d[3]" [attr.stroke-width]="unit() * 0.6" />
+                      }
+                    </svg>
+                    @if (planBusy() && planBusy() !== 'load') {
+                      <div class="fl-veil"><div class="st-spin"></div><span>{{ planBusy() === 'read' ? 'Reading the plan…' : 'Rebuilding the tour…' }}</span></div>
+                    }
+                  </div>
+                  <p class="st-hint mt-3">Click a symbol to correct what it is and which way it faces. Blue is what the AI read on the plan; orange is where the tour put the piece and the way it faces there.</p>
+                </section>
+              }
+            </main>
+          </div>
+        }
+      }
+    </div>
+  </div>
+</ion-content>

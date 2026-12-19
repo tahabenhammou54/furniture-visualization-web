@@ -13,7 +13,13 @@ export type FurnitureId =
   | 'coffee-table' | 'dining-table' | 'round-table' | 'desk'
   | 'bed-double' | 'bed-single' | 'nightstand' | 'dresser' | 'wardrobe' | 'bookshelf' | 'tv-unit' | 'tv'
   | 'rug' | 'plant' | 'floor-lamp' | 'table-lamp' | 'picture-frame' | 'mirror'
-  | 'kitchen-counter' | 'kitchen-island' | 'fridge' | 'toilet' | 'vanity' | 'bathtub' | 'shower' | 'washer';
+  | 'kitchen-counter' | 'kitchen-island' | 'fridge' | 'toilet' | 'vanity' | 'bathtub' | 'shower' | 'washer'
+  // decor and extras (decor-furniture.ts): added in the editor, and many are read from room photos (the API's PHOTO_DECOR)
+  | 'office-chair' | 'bar-stool' | 'bean-bag' | 'side-table' | 'console-table' | 'crib' | 'sideboard' | 'shoe-rack' | 'coat-rack'
+  | 'art-wide' | 'art-set' | 'mirror-round' | 'tv-wall' | 'clock' | 'wall-shelf' | 'curtain' | 'wall-lamp' | 'air-conditioner' | 'radiator'
+  | 'pendant-lamp' | 'chandelier' | 'ceiling-light' | 'ceiling-fan'
+  | 'rug-round' | 'plant-small' | 'tree-plant' | 'vase' | 'books' | 'candles' | 'floor-mirror' | 'fireplace' | 'piano' | 'aquarium' | 'speaker' | 'basket' | 'laptop'
+  | 'stove' | 'dishwasher' | 'microwave' | 'towel-rail' | 'bath-mat' | 'laundry-basket';
 
 export type FloorId = 'oak' | 'walnut' | 'light-wood' | 'marble' | 'terracotta' | 'grey-tile' | 'concrete' | 'carpet';
 
@@ -66,7 +72,7 @@ export interface AptFurniture {
   size: [number, number, number];
   color: string;
   fromPhoto: boolean;
-  /** Uploaded artwork shown in a picture frame: a key of ApartmentDesign.art. */
+  /** An uploaded image shown in a frame or on a TV screen: a key of ApartmentDesign.art. */
   art?: string;
   /** Built from a recipe read off the user's photo (a key of ApartmentSpec.models) instead of the catalog shape. */
   model?: string;
@@ -79,7 +85,9 @@ export interface AptFurniture {
 export type ModelShape = 'box' | 'cushion' | 'cyl' | 'sphere' | 'torus' | 'lathe' | 'tube' | 'prism' | 'leaves';
 export type ModelMaterial =
   | 'fabric' | 'boucle' | 'velvet' | 'linen' | 'leather' | 'wood' | 'painted' | 'metal' | 'chrome' | 'brass'
-  | 'glass' | 'mirror' | 'marble' | 'stone' | 'ceramic' | 'plastic' | 'rattan' | 'shade' | 'leaf' | 'soil';
+  | 'glass' | 'mirror' | 'marble' | 'stone' | 'ceramic' | 'plastic' | 'rattan' | 'shade' | 'leaf' | 'soil'
+  /** Pale cloth with a dark zigzag. Only the sample home uses it: the photo reading does not know it. */
+  | 'print';
 
 /**
  * One part of a recipe. Metres, in the piece's own frame: origin on the floor under the middle of the piece,

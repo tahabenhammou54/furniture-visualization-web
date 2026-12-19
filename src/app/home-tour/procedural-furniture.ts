@@ -81,8 +81,74 @@ function artTexture(color: string): THREE.Texture {
   return t;
 }
 
+let weaveTex: THREE.CanvasTexture | null = null;
+/** A fine woven relief for upholstery: light from a window rakes across it instead of sliding off a flat colour. */
+function weave(): THREE.CanvasTexture {
+  if (weaveTex) return weaveTex;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const img = ctx.createImageData(size, size);
+  let s = 11;
+  const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      // threads over and under, two pixels wide, with a little unevenness
+      const over = ((x >> 1) + (y >> 1)) % 2 ? 1 : 0;
+      const v = Math.round(110 + over * 70 + rnd() * 60);
+      const i = (y * size + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  weaveTex = new THREE.CanvasTexture(canvas);
+  weaveTex.wrapS = weaveTex.wrapT = THREE.RepeatWrapping;
+  weaveTex.repeat.set(6, 6);
+  weaveTex.anisotropy = 4;
+  return weaveTex;
+}
+let rugTex: THREE.CanvasTexture | null = null;
+/** A worn, woven look for rugs, drawn once in greys: the rug's own colour is multiplied in. */
+function rugTexture(): THREE.CanvasTexture {
+  if (rugTex) return rugTex;
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#f6f6f6';
+  ctx.fillRect(0, 0, size, size);
+  const r = rand(23);
+  // faded patches
+  for (let i = 0; i < 26; i++) {
+    const x = r() * size, y = r() * size, rad = 40 + r() * 110;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    const tone = r() > 0.4 ? '84,80,76' : '255,255,255';
+    g.addColorStop(0, `rgba(${tone},${0.18 + r() * 0.26})`);
+    g.addColorStop(1, `rgba(${tone},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  // worn threads, along the weave
+  for (let i = 0; i < 4200; i++) {
+    ctx.globalAlpha = 0.08 + r() * 0.34;
+    ctx.fillStyle = r() > 0.45 ? '#5d5954' : '#ffffff';
+    ctx.fillRect(r() * size, r() * size, 5 + r() * 60, 1 + r() * 2.5);
+  }
+  ctx.globalAlpha = 0.06;
+  ctx.fillStyle = '#000';
+  for (let y = 0; y < size; y += 3) ctx.fillRect(0, y, size, 1);
+  ctx.globalAlpha = 1;
+  rugTex = new THREE.CanvasTexture(canvas);
+  rugTex.colorSpace = THREE.SRGBColorSpace;
+  rugTex.anisotropy = 8;
+  return rugTex;
+}
+
 const fabric = (color: THREE.ColorRepresentation) =>
   new THREE.MeshPhysicalMaterial({
+    bumpMap: weave(), bumpScale: 0.45,
     color, roughness: 0.92, sheen: 1, sheenRoughness: 0.7,
     sheenColor: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.35),
   });
@@ -348,7 +414,10 @@ export function buildProcedural(id: string, size: [number, number, number], colo
       break;
     }
     case 'rug': {
-      const m = new THREE.MeshPhysicalMaterial({ color, roughness: 1, sheen: 1, sheenRoughness: 0.9, sheenColor: new THREE.Color(color).lerp(new THREE.Color('#fff'), 0.3) });
+      const m = new THREE.MeshPhysicalMaterial({
+        color, roughness: 1, sheen: 1, sheenRoughness: 0.9, sheenColor: new THREE.Color(color).lerp(new THREE.Color('#fff'), 0.3),
+        map: rugTexture(), bumpMap: weave(), bumpScale: 0.6,
+      });
       add(box(w, Math.max(0.008, h), d, m, 0, 0, 0, 0.004));
       add(box(w * 0.86, Math.max(0.008, h) + 0.0015, d * 0.8, matte(new THREE.Color(color).multiplyScalar(0.82), 1), 0, 0, 0));
       add(box(w * 0.78, Math.max(0.008, h) + 0.002, d * 0.7, m, 0, 0, 0));
@@ -409,12 +478,17 @@ export function buildProcedural(id: string, size: [number, number, number], colo
       const fw = Math.min(0.05, w * 0.08);
       const frame = id === 'mirror' ? metal(color, 0.35) : wood('#2f2620', 0.5);
       const fd = Math.max(0.02, Math.min(0.04, d));
-      add(box(w, fw, fd, frame, 0, 0, 0), box(w, fw, fd, frame, 0, h - fw, 0));
-      add(box(fw, h - 2 * fw, fd, frame, -w / 2 + fw / 2, fw, 0), box(fw, h - 2 * fw, fd, frame, w / 2 - fw / 2, fw, 0));
+      // The faces of the bars that look in at the pane are matt and dark. Shiny like the rest of the frame, the
+      // hair-thin step around the pane caught the light and sparkled along the bottom edge as the view moved.
+      const rebate = matte('#22201d', 1);
+      const bar = (m: THREE.Mesh, inward: number) => { m.material = [0, 1, 2, 3, 4, 5].map((i) => (i === inward ? rebate : frame)); return m; };
+      add(bar(box(w, fw, fd, frame, 0, 0, 0), 2), bar(box(w, fw, fd, frame, 0, h - fw, 0), 3));
+      add(bar(box(fw, h - 2 * fw, fd, frame, -w / 2 + fw / 2, fw, 0), 0), bar(box(fw, h - 2 * fw, fd, frame, w / 2 - fw / 2, fw, 0), 1));
       const inner = id === 'mirror'
-        ? new THREE.MeshStandardMaterial({ color: '#e8eef0', metalness: 1, roughness: 0.04 })
+        ? new THREE.MeshStandardMaterial({ color: '#d5e0e4', metalness: 0.35, roughness: 0.12, envMapIntensity: 1.6, userData: { silver: true } })
         : new THREE.MeshStandardMaterial({ map: artTexture(color), roughness: 0.8 });
-      add(box(w - 2 * fw, h - 2 * fw, 0.004, inner, 0, fw, -0.004));
+      // the pane sits just behind the front of the frame, its edges tucked under the bars
+    add(box(w - fw, h - fw, 0.004, inner, 0, fw / 2, fd / 2 - 0.0035));
       break;
     }
     default:

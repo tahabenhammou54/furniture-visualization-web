@@ -1,0 +1,93 @@
+// Shared chrome of the workbench pages (Plan Sheet, Furniture Lab): import at the top of the page's scss.
+// Everything uses the --hs-* tokens, so it follows light and dark mode.
+:host {
+  ion-content { --background: var(--hs-grid), var(--hs-cloth); }
+  color: var(--hs-ink-1);
+}
+
+.st-head {
+  position: sticky; top: 0; z-index: 20;
+  background: color-mix(in srgb, var(--hs-cloth) 94%, transparent); backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--hs-line);
+}
+.st-back {
+  width: 36px; height: 36px; border-radius: 4px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--hs-ink-1) 7%, transparent);
+  ion-icon { font-size: 18px; color: var(--hs-ink-1); }
+  &:active { transform: scale(0.92); }
+}
+.st-title { font-size: 18px; font-weight: 650; letter-spacing: -0.4px; line-height: 1.15; color: var(--hs-ink-1); }
+.st-sub { font-size: 12px; color: var(--hs-ink-3); margin-top: 3px; }
+.st-badge {
+  font-family: var(--hs-mono); font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase;
+  padding: 3px 7px; border-radius: var(--hs-r); color: var(--hs-flare-ink); box-shadow: inset 0 0 0 1px var(--hs-flare);
+  :host-context(.ion-palette-dark) & { color: var(--hs-flare-rev); }
+}
+
+.st-panel {
+  background: var(--hs-panel); border: 1px solid var(--hs-line); border-radius: 4px; padding: 18px;
+}
+.st-h { font-size: 14px; font-weight: 650; letter-spacing: -0.2px; color: var(--hs-ink-1); }
+.st-hint { font-size: 12.5px; line-height: 1.5; color: var(--hs-ink-3); }
+.st-lab { font-family: var(--hs-mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--hs-ink-3); }
+
+// segmented choice
+.st-seg { display: flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--hs-line-2); border-radius: var(--hs-r); overflow: hidden; }
+.st-seg__btn {
+  flex: 1 1 auto; min-height: 34px; padding: 6px 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  font-family: var(--hs-mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--hs-ink-2);
+  border-right: 1px solid var(--hs-line);
+  &:last-child { border-right: 0; }
+  &.is-on { background: var(--hs-ink-1); color: var(--hs-cloth); }
+  &:disabled { opacity: 0.4; }
+}
+
+.st-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 8px 14px; border-radius: var(--hs-r);
+  font-family: var(--hs-mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500;
+  background: var(--hs-ink-1); color: var(--hs-cloth); transition: background-color 0.2s;
+  ion-icon { font-size: 15px; }
+  &:hover:not(:disabled) { background: var(--hs-flare-ink); color: #fff; }
+  &:disabled { opacity: 0.45; cursor: not-allowed; }
+  &--ghost {
+    background: transparent; color: var(--hs-ink-1); box-shadow: inset 0 0 0 1px var(--hs-line-2);
+    &:hover:not(:disabled) { background: var(--hs-ink-1); color: var(--hs-cloth); box-shadow: none; }
+  }
+  &--flare { background: var(--hs-flare); color: #fff; &:hover:not(:disabled) { background: var(--hs-flare-ink); } }
+  &--sm { min-height: 30px; padding: 5px 10px; font-size: 9.5px; }
+}
+
+// a list of things to pick from (tours, photos)
+.st-list { display: grid; gap: 6px; }
+.st-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; text-align: left;
+  border: 1px solid var(--hs-line); border-radius: var(--hs-r); background: transparent; color: var(--hs-ink-1);
+  &:hover { border-color: var(--hs-line-2); }
+  &.is-on { border-color: var(--hs-flare); box-shadow: inset 2px 0 0 var(--hs-flare); }
+  ion-icon { font-size: 16px; color: var(--hs-ink-3); flex-shrink: 0; }
+}
+.st-item__name { flex: 1; min-width: 0; font-size: 13px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-item__meta { font-family: var(--hs-mono); font-size: 10px; color: var(--hs-ink-3); flex-shrink: 0; }
+
+.st-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center;
+  padding: 44px 20px; border: 1px dashed var(--hs-line-2); border-radius: 4px; color: var(--hs-ink-3); font-size: 13px;
+  > ion-icon { font-size: 34px; color: var(--hs-ink-2); }
+  strong { color: var(--hs-ink-1); font-size: 15px; }
+}
+
+.st-spin {
+  width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--hs-line-2); border-top-color: var(--hs-flare);
+  animation: st-spin 0.8s linear infinite;
+}
+@keyframes st-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .st-spin { animation-duration: 2.4s; } }
+
+.st-table {
+  width: 100%; border-collapse: collapse; font-size: 12.5px;
+  th { text-align: left; font-family: var(--hs-mono); font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500; color: var(--hs-ink-3); padding: 6px 8px; border-bottom: 1px solid var(--hs-line-2); }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--hs-line); color: var(--hs-ink-1); }
+  td.num, th.num { text-align: right; font-family: var(--hs-mono); font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: 0; }
+}

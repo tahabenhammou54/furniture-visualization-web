@@ -9,7 +9,7 @@
 //   src/sitemap.xml            landing + these pages + the public app tools
 //   ngsw-config.json           navigationUrls, so the service worker never serves the app
 //                              shell for these URLs
-import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PAGES } from './pages.mjs';
@@ -22,6 +22,7 @@ const TODAY = new Date().toISOString().slice(0, 10);
 const IMG = {
   interior: [960, 644], exterior: [960, 644], garden: [960, 644], preview: [960, 667],
   replace: [960, 681], cleanup: [758, 568], wall: [758, 568], floor: [758, 568],
+  'home-tour': [960, 644], 'floor-plan': [960, 644], sketch: [960, 644],
 };
 const LEGAL = legalPages(englishTexts(join(ROOT, 'src', 'app', 'services', 'i18n.service.ts')));
 const bySlug = Object.fromEntries(PAGES.map((p) => [p.slug, p]));
@@ -96,11 +97,11 @@ h2{font-size:clamp(28px,3.4vw,42px);line-height:1.08;letter-spacing:-.025em;marg
 @media (max-width:560px){.steps,.rel,.foot-grid{grid-template-columns:1fr}.steps li{border-right:0;border-bottom:1px solid var(--line)}.facts div{grid-template-columns:1fr;gap:2px}.top .btn--ghost{display:none}.foot-legal{flex-direction:column}}
 `.replace(/\n/g, '');
 
-const TOOLS = [
-  ['Interior design', '/tabs/build-room'], ['Exterior design', '/tabs/exterior-design'],
-  ['Furniture replacement', '/tabs/replace'], ['Object eraser', '/tabs/cleanup'],
-  ['Walls', '/tabs/walls'], ['Flooring', '/tabs/flooring'],
-];
+/** The page's own share picture (public/seo/og/<img>.jpg, 1200x630), else the site's. */
+function ogImage(p) {
+  const name = p.hero?.img;
+  return name && existsSync(join(ROOT, 'public', 'seo', 'og', `${name}.jpg`)) ? `${BASE}/seo/og/${name}.jpg` : OG;
+}
 
 function head(p) {
   const url = `${BASE}/${p.slug}`;
@@ -128,8 +129,18 @@ function head(p) {
         applicationCategory: 'DesignApplication', operatingSystem: 'Web, Android',
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       },
+      // FAQ and steps exactly as shown on the page (no rich result promised; read by search and AI engines)
+      ...(p.faq ? [{
+        '@type': 'FAQPage', '@id': `${url}#faq`,
+        mainEntity: p.faq.map(([q, a]) => ({ '@type': 'Question', name: strip(q), acceptedAnswer: { '@type': 'Answer', text: strip(a).replace(/&#39;/g, "'").replace(/&amp;/g, '&') } })),
+      }] : []),
+      ...(p.steps ? [{
+        '@type': 'HowTo', '@id': `${url}#howto`, name: `How to use ${strip(p.nav)}`,
+        step: p.steps.map(([t, d], i) => ({ '@type': 'HowToStep', position: i + 1, name: strip(t), text: strip(d).replace(/&#39;/g, "'").replace(/&amp;/g, '&') })),
+      }] : []),
     ],
   };
+  const og = ogImage(p);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -146,13 +157,13 @@ function head(p) {
 <meta property="og:url" content="${url}">
 <meta property="og:title" content="${attr(p.title)}">
 <meta property="og:description" content="${attr(p.description)}">
-<meta property="og:image" content="${OG}">
+<meta property="og:image" content="${og}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${attr(p.title)}">
 <meta name="twitter:description" content="${attr(p.description)}">
-<meta name="twitter:image" content="${OG}">
+<meta name="twitter:image" content="${og}">
 <meta name="theme-color" content="#f2f1ec">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="apple-touch-icon" href="/assets/icon/apple-touch-icon.png">
@@ -165,14 +176,14 @@ function head(p) {
 
 function heroFigure(p) {
   const h = p.hero;
-  const [w, hh] = h.src ? [h.w, h.h] : IMG[h.img];
+  const [w, hh] = h.w ? [h.w, h.h] : IMG[h.img];
   const src = h.src || `/seo/img/${h.img}.webp`;
   return `<figure class="fig"><img src="${src}" width="${w}" height="${hh}" alt="${attr(h.alt)}" fetchpriority="high">
 <figcaption><span class="lab">Fig. 01</span><span>${h.caption}</span></figcaption></figure>`;
 }
 
 function topBar(p) {
-  const nav = ['ai-interior-design', 'airbnb-interior-design', 'virtual-staging', '3d-home-tour']
+  const nav = ['ai-interior-design', 'floor-plan-maker', '3d-home-tour', 'airbnb-interior-design', 'virtual-staging']
     .map((s) => `<a href="/${s}"${s === p.slug ? ' aria-current="page"' : ''}>${bySlug[s].nav}</a>`).join('');
   return `<header class="top"><div class="wrap">
 <a class="mark" href="/"><img src="/assets/icon/icon.png" alt="" width="30" height="30"><b>HomeSketch AI</b></a>
@@ -183,15 +194,15 @@ function topBar(p) {
 }
 
 function footer() {
-  const footSolutions = PAGES.map((x) => `<li><a href="/${x.slug}">${x.nav}</a></li>`).join('');
-  const footTools = TOOLS.map(([t, h]) => `<li><a href="${h}">${t}</a></li>`).join('');
+  const footSolutions = PAGES.filter((x) => x.group !== 'tool').map((x) => `<li><a href="/${x.slug}">${x.nav}</a></li>`).join('');
+  const footTools = PAGES.filter((x) => x.group === 'tool').map((x) => `<li><a href="/${x.slug}">${x.nav}</a></li>`).join('');
   const company = LEGAL.map((x) => `<li><a href="/${x.slug}">${x.nav}</a></li>`).join('');
   return `<footer class="foot"><div class="wrap">
 <div class="foot-grid">
 <div><a class="mark" href="/"><img src="/assets/icon/icon.png" alt="" width="30" height="30"><b style="color:#f2f1ec">HomeSketch AI</b></a>
 <p style="margin-top:14px;max-width:22em">AI interior design, virtual staging and 3D home tours, from a photo or a floor plan.</p></div>
 <div><div class="lab">Solutions</div><ul>${footSolutions}</ul></div>
-<div><div class="lab">Studio tools</div><ul>${footTools}</ul></div>
+<div><div class="lab">Tools</div><ul>${footTools}</ul></div>
 <div><div class="lab">Company</div><ul>${company}<li><a href="mailto:homesketchai@gmail.com">Contact</a></li></ul></div>
 </div>
 <div class="foot-legal lab"><span>© ${new Date().getFullYear()} HomeSketch AI</span><span>English · Français · العربية</span></div>
@@ -284,6 +295,8 @@ for (const p of [...PAGES, ...LEGAL]) {
 // ── sitemap
 const APP = [
   ['tabs/home', 'weekly', '0.7'], ['tabs/build-room', 'monthly', '0.7'], ['tabs/exterior-design', 'monthly', '0.6'],
+  ['tabs/floor-plan', 'monthly', '0.7'], ['tabs/home-tour', 'monthly', '0.7'], ['tabs/home-tour/showcase', 'monthly', '0.6'],
+  ['tabs/sketch', 'monthly', '0.6'],
   ['tabs/replace', 'monthly', '0.6'], ['tabs/cleanup', 'monthly', '0.6'], ['tabs/style-transfer', 'monthly', '0.6'],
   ['tabs/walls', 'monthly', '0.6'], ['tabs/flooring', 'monthly', '0.6'], ['tabs/subscription', 'monthly', '0.6'],
 ];

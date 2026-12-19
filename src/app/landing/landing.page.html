@@ -438,7 +438,7 @@
       <div>
         <div class="lab foot-h">Tools</div>
         <ul>
-          @for (t of tools; track t.code) { <li><button type="button" (click)="goToApp()">{{ t.title }}</button></li> }
+          @for (t of tools; track t.code) { <li><a [href]="t.page">{{ t.title }}</a></li> }
         </ul>
       </div>
       <div>

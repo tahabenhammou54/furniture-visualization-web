@@ -4,10 +4,13 @@
 // Rules for this file: describe only what the product really does today, no invented
 // numbers, reviews or client logos. HTML is allowed inside strings (links, <b>).
 
+import { FEATURE_PAGES } from './feature-pages.mjs';
+
 export const PAGES = [
   // ───────────────────────────────────────────────────────────── 1
   {
     slug: 'ai-interior-design',
+    group: 'tool',
     nav: 'AI interior design',
     title: 'AI Interior Design From a Photo | HomeSketch AI',
     description:
@@ -19,7 +22,7 @@ export const PAGES = [
     cta: { label: 'Redesign a room free', href: '/tabs/build-room' },
     hero: { img: 'interior', alt: 'An unfinished concrete room next to the same room redesigned as a warm minimalist living room', caption: 'Bare shell in, furnished living room out. Same windows, same camera.' },
     facts: [
-      ['Input', 'One room photo, a preset room, or a layout sketch'],
+      ['Input', 'One room photo or a preset room'],
       ['Styles', '20+ curated looks, or describe your own'],
       ['Output', 'Photorealistic render, before / after slider'],
     ],
@@ -39,7 +42,7 @@ export const PAGES = [
         bullets: [
           '<b>Room type detection.</b> The room is read automatically, and you can correct it.',
           '<b>Your own furniture.</b> Add up to 8 pieces from your own photos or from the built-in catalogue. The AI keeps their shape, colour and material.',
-          '<b>Sketch mode.</b> Drag the pieces onto your photo, resize and rotate them, and the render follows your layout. Backgrounds are removed automatically.',
+          '<b>Your own layout.</b> With <a href="/furniture-arrangement">Sketch &amp; Place</a>, drag the pieces onto your photo, resize and rotate them, and the render follows your layout. Backgrounds are removed automatically.',
           '<b>Fidelity.</b> Choose how closely the AI must follow your placement: exact, balanced or creative.',
           '<b>Lighting.</b> Keep the photo&#39;s light or switch to daylight, golden hour or evening.',
           '<b>Colour palettes.</b> Pick a palette or let the AI choose one that suits the style.',
@@ -49,19 +52,19 @@ export const PAGES = [
         kicker: 'More than one tool',
         h2: 'A full studio, not a single filter',
         body: [
-          'Interior Design is the core, and the rest of the studio covers the jobs that come after it. <a href="/furniture-visualizer">Place a single piece of furniture</a> in a room photo. Remove clutter with the object eraser. Change only the walls or only the floor. Redesign a facade or a garden. If you have a floor plan, the experimental <a href="/3d-home-tour">3D Home Tour</a> builds the whole home in 3D so you can walk through it.',
+          'Interior Design is the core, and the rest of the studio covers the jobs that come after it. <a href="/furniture-visualizer">Place a single piece of furniture</a> in a room photo. <a href="/remove-objects-from-room-photo">Remove clutter</a> with the object eraser. Change only the <a href="/wall-paint-visualizer">walls</a> or only the <a href="/flooring-visualizer">floor</a>. Redesign a <a href="/ai-exterior-design">facade</a> or a <a href="/ai-landscape-design">garden</a>. Draw a plan in the free <a href="/floor-plan-maker">floor plan maker</a>. If you have a floor plan, the experimental <a href="/3d-home-tour">3D Home Tour</a> builds the whole home in 3D so you can walk through it.',
         ],
       },
     ],
     steps: [
-      ['Add the room', 'Upload a photo, pick a preset room, or start a layout sketch.'],
+      ['Add the room', 'Upload a photo or pick a preset room.'],
       ['Choose the look', 'Select a style, a colour palette and the lighting. Add furniture if you have it.'],
       ['Render and compare', 'Get the redesign in seconds and drag the slider to compare it with the original.'],
     ],
     faq: [
       ['Do I need design or 3D skills?', 'No. You need a photo of the room. The advanced controls are optional.'],
       ['Will it keep my windows and walls?', 'Yes. The AI is instructed to keep the architecture, the camera angle and the light direction of your photo, and to change the furnishing and finishes.'],
-      ['Can I use my own furniture?', 'Yes. Upload photos of up to 8 pieces, or choose from the catalogue. In sketch mode you decide exactly where each one goes.'],
+      ['Can I use my own furniture?', 'Yes. Upload photos of up to 8 pieces, or choose from the catalogue. With Sketch &amp; Place you decide exactly where each one goes.'],
       ['Is it free?', 'Every account gets a free redesign every day. Paid plans raise the daily limit.'],
     ],
     related: ['airbnb-interior-design', 'furniture-visualizer', 'virtual-staging', '3d-home-tour'],
@@ -100,7 +103,7 @@ export const PAGES = [
         h2: 'From empty unit to listing-ready',
         bullets: [
           '<b>Furnish an empty unit.</b> Upload the bare room and let the AI propose a complete, furnished design in the style you pick.',
-          '<b>Check real pieces before ordering.</b> Add photos of the sofa, bed or table you are considering, place them in sketch mode, and see them in the room with the right scale and light.',
+          '<b>Check real pieces before ordering.</b> Add photos of the sofa, bed or table you are considering, place them with <a href="/furniture-arrangement">Sketch &amp; Place</a>, and see them in the room with the right scale and light.',
           '<b>Refresh a tired listing.</b> Change only the walls or the floor, or swap one piece, without redoing the whole room.',
           '<b>Keep a whole property consistent.</b> Use the same style and palette across every room so the listing feels designed, not assembled.',
           '<b>Outdoor spaces.</b> Redesign the terrace, garden or pool area with the exterior and garden tools.',
@@ -161,8 +164,8 @@ export const PAGES = [
         h2: 'Every staging job in one studio',
         bullets: [
           '<b>Stage empty rooms.</b> Furnish a vacant room in any of 20+ styles.',
-          '<b>Place furniture yourself.</b> Sketch mode lets you drag, resize and rotate each piece on the photo before rendering. Many staging tools cannot do this.',
-          '<b>Declutter.</b> Paint over the owner&#39;s belongings with the object eraser and get a clean room.',
+          '<b>Place furniture yourself.</b> <a href="/furniture-arrangement">Sketch &amp; Place</a> lets you drag, resize and rotate each piece on the photo before rendering. Many staging tools cannot do this.',
+          '<b>Declutter.</b> Paint over the owner&#39;s belongings with the <a href="/remove-objects-from-room-photo">object eraser</a> and get a clean room.',
           '<b>Show finishes.</b> Preview new wall colours or flooring to help buyers see past a dated surface.',
           '<b>Curb appeal.</b> Restyle the facade, driveway or garden with the exterior tools.',
           '<b>Show the whole home.</b> Turn the floor plan into an explorable 3D home with the experimental <a href="/3d-home-tour">3D Home Tour</a>.',
@@ -178,11 +181,11 @@ export const PAGES = [
     ],
     steps: [
       ['Upload the listing photo', 'Use a straight, well-lit photo of the room.'],
-      ['Furnish and arrange', 'Pick a style, or add specific pieces and place them in sketch mode.'],
+      ['Furnish and arrange', 'Pick a style, or add specific pieces and place them with Sketch &amp; Place.'],
       ['Export and label', 'Download the staged image and mark it as virtually staged in your listing.'],
     ],
     faq: [
-      ['How long does staging a room take?', 'A render usually takes seconds. Arranging pieces in sketch mode takes a minute or two more.'],
+      ['How long does staging a room take?', 'A render usually takes seconds. Arranging pieces with Sketch &amp; Place takes a minute or two more.'],
       ['Can I remove the current furniture first?', 'Yes. Use the object eraser to clear the room, then stage the empty result.'],
       ['Does it change walls or windows?', 'It is instructed not to. The AI keeps the architecture and the camera, and changes the furnishing and finishes you ask for.'],
       ['Do I need to disclose virtual staging?', 'In most markets, yes. Label staged photos and keep an unstaged version available.'],
@@ -238,8 +241,8 @@ export const PAGES = [
     ],
     faq: [
       ['Can I present the renders to clients?', 'Yes. They work well as concept images. Treat them as visual direction, not as construction documents.'],
-      ['Does it work with my CAD or SketchUp files?', 'HomeSketch AI works from photos and floor plan images rather than CAD files. Export a view as an image if you want to use one.'],
-      ['How accurate is furniture placement?', 'In sketch mode with exact fidelity, the AI keeps each piece where you put it, at the size you set, and matches it to the room&#39;s perspective and light.'],
+      ['Does it work with my CAD or SketchUp files?', 'HomeSketch AI works from photos and floor plan images rather than CAD files. Going the other way works: the free <a href="/floor-plan-maker">floor plan maker</a> exports DXF for your CAD program.'],
+      ['How accurate is furniture placement?', 'In Sketch &amp; Place with exact fidelity, the AI keeps each piece where you put it, at the size you set, and matches it to the room&#39;s perspective and light.'],
     ],
     related: ['architects', 'furniture-visualizer', 'ai-interior-design', 'virtual-staging'],
     audience: 'Interior designers and home stylists',
@@ -291,7 +294,7 @@ export const PAGES = [
     ],
     faq: [
       ['Is this a replacement for V-Ray or Twinmotion?', 'No. It is for fast, early concept visuals. Use your production tools for final, accurate renders.'],
-      ['Can it start from a hand sketch?', 'It starts from photos and floor plan images. Sketch mode means placing furniture cut-outs on a room photo, not rendering a line drawing.'],
+      ['Can it start from a hand sketch?', 'It starts from photos and floor plan images. Sketch &amp; Place means placing furniture cut-outs on a room photo, not rendering a line drawing. To draw a plan from scratch, use the free <a href="/floor-plan-maker">floor plan maker</a>.'],
       ['How does the 3D Home Tour read a plan?', 'It reads room names, walls, doors and printed dimensions from a clear floor plan image. Plans with printed room sizes give the most accurate result. The feature is experimental.'],
     ],
     related: ['3d-home-tour', 'interior-designers', 'virtual-staging', 'ai-interior-design'],
@@ -301,20 +304,22 @@ export const PAGES = [
   // ───────────────────────────────────────────────────────────── 6
   {
     slug: '3d-home-tour',
+    group: 'tool',
     nav: '3D Home Tour',
-    title: 'Floor Plan to 3D Home Tour | HomeSketch AI',
+    title: 'Floor Plan to 3D: Walk Through Your Home | HomeSketch AI',
     description:
-      'Upload a floor plan and room photos, and walk through the whole home in 3D. Furnished rooms, real dimensions, layout presets. Experimental feature.',
+      'Turn a 2D floor plan and room photos into a furnished 3D home you can walk through. Real dimensions, the same result every time, and a free sample home.',
     kicker: '3D Home Tour · experimental',
     h1: 'Floor plan in. <span class="em">3D home out.</span>',
     lede:
       'Upload a floor plan and a few room photos. HomeSketch AI reads the rooms, walls, doors and dimensions, and builds the whole home in 3D, furnished, so you can orbit it from above or walk through it room by room.',
     cta: { label: 'Build a 3D tour', href: '/tabs/home-tour' },
-    hero: { src: '/assets/features/home-tour.svg', w: 800, h: 600, alt: 'Illustration of a furnished home shown as a 3D cutaway model', caption: 'The plan sets the shape of the home. Photos set the look of each room.' },
+    hero: { img: 'home-tour', w: 960, h: 644, alt: 'A blueprint floor plan of a two-bedroom apartment next to the same apartment as a furnished 3D model seen from above', caption: 'The plan sets the shape of the home. Photos set the look of each room.' },
     facts: [
       ['Input', 'Floor plan image + up to 12 room photos'],
       ['Output', 'Furnished 3D home, orbit and walk modes'],
       ['Status', 'Experimental, improving quickly'],
+      ['Try it', '<a href="/tabs/home-tour/showcase">Open the sample home</a>, no account needed'],
     ],
     sections: [
       {
@@ -338,6 +343,14 @@ export const PAGES = [
         ],
       },
       {
+        kicker: 'Accuracy',
+        h2: 'What it reads, and where it can slip',
+        body: [
+          'From the plan, the AI reads room names, walls, doors, windows, printed room sizes and the furniture symbols drawn on it; drawn furniture stays where the plan puts it. From each photo it reads the wall colour, the floor and the main pieces of furniture, and builds them to match.',
+          'Where it can slip: very small rooms, and plans with two rooms of the same type, where a photo can be matched to the wrong one. Clear plans with printed sizes give the best results. The same plan and the same photos always give the same home, and an identical upload does not count again.',
+        ],
+      },
+      {
         kicker: 'Who it is for',
         h2: 'Made for people who sell or plan spaces',
         body: [
@@ -354,15 +367,18 @@ export const PAGES = [
       ['What kind of floor plan works best?', 'A clean, top-down plan with room names and printed sizes, such as a listing or agency plan. Hand-drawn or blurry plans are harder to read.'],
       ['Is it accurate to the centimetre?', 'It uses the printed dimensions, so room sizes follow the plan. Small details such as wall thickness are approximated. The feature is experimental.'],
       ['Do I need room photos?', 'No. Photos make each room look like the real one. Without them, rooms are furnished to suit their type.'],
-      ['Does it run in the browser?', 'Yes. The tour runs in any modern browser, on desktop and mobile.'],
+      ['Does it run in the browser?', 'Yes. The tour runs in any modern browser, on desktop and mobile, and in the Android app.'],
+      ['Can I try it without uploading anything?', 'Yes. <a href="/tabs/home-tour/showcase">Open the sample home</a>: a furnished apartment you can orbit and walk through, with no account.'],
+      ['I don&#39;t have a floor plan. What now?', 'Draw one in the free <a href="/floor-plan-maker">floor plan maker</a>, export it as an image, and upload it here.'],
     ],
-    related: ['architects', 'airbnb-interior-design', 'virtual-staging', 'ai-interior-design'],
+    related: ['floor-plan-maker', 'airbnb-interior-design', 'architects', 'virtual-staging'],
     audience: 'Hosts, agents, architects and designers',
   },
 
   // ───────────────────────────────────────────────────────────── 7
   {
     slug: 'furniture-visualizer',
+    group: 'tool',
     nav: 'Furniture visualizer',
     title: 'Furniture Visualizer: See It in Your Room | HomeSketch AI',
     description:
@@ -370,13 +386,13 @@ export const PAGES = [
     kicker: 'Furniture visualizer',
     h1: 'See it in your room <span class="em">before you buy it.</span>',
     lede:
-      'Found a sofa online and not sure it works? Upload a photo of your room and a photo of the piece, and HomeSketch AI renders it into your room with matching perspective, light and shadows. In sketch mode it also removes the product background and lets you place each piece exactly where you want it.',
+      'Found a sofa online and not sure it works? Upload a photo of your room and a photo of the piece, and HomeSketch AI renders it into your room with matching perspective, light and shadows. With <a href="/furniture-arrangement">Sketch &amp; Place</a> you can also arrange several pieces exactly where you want them.',
     cta: { label: 'Try a piece free', href: '/tabs/replace' },
     hero: { img: 'replace', alt: 'A green velvet sofa rendered into a softly lit living room', caption: 'A product photo placed into a real room, with light and shadow matched.' },
     facts: [
       ['Pieces', 'One item, or up to 8 in a layout'],
       ['Sources', 'Your photos, store images, or the catalogue'],
-      ['Background', 'Removed automatically in sketch mode'],
+      ['Background', 'Removed automatically from product photos'],
     ],
     sections: [
       {
@@ -384,7 +400,7 @@ export const PAGES = [
         h2: 'One piece, or a whole arrangement',
         body: [
           '<b>Swap one piece.</b> The furniture replacement tool takes your room photo and one product image and places the piece naturally, with realistic lighting and shadows.',
-          '<b>Arrange several.</b> In the Interior Design studio&#39;s sketch mode, add up to 8 pieces, drag each one into place, resize and rotate it, then render. Choose exact fidelity when you want the AI to respect your placement precisely.',
+          '<b>Arrange several.</b> In <a href="/furniture-arrangement">Sketch &amp; Place</a>, add several pieces, drag each one into place, resize and rotate it, then render. Choose exact fidelity when you want the AI to respect your placement precisely.',
         ],
       },
       {
@@ -398,10 +414,17 @@ export const PAGES = [
         ],
       },
       {
+        kicker: 'AR or a photo?',
+        h2: 'When to use AR, and when a photo is better',
+        body: [
+          'Shop AR apps are good at one question: does it fit? They drop a 3D model at true size into the camera view. A photo render answers a different question: how will it look? It shows the piece with your floor, your walls and your light, as a picture you can compare, share and keep. Measure first, then use the render to choose between the options that fit.',
+        ],
+      },
+      {
         kicker: 'Tips',
         h2: 'Getting the most realistic result',
         body: [
-          'Use a straight-on photo of the room in daylight. For the furniture, a product photo on a plain or white background works best, one item per photo. In sketch mode, background removal runs automatically when you add a piece.',
+          'Use a straight-on photo of the room in daylight. For the furniture, a product photo on a plain or white background works best, one item per photo. In Sketch &amp; Place, background removal runs automatically when you add a piece.',
         ],
       },
     ],
@@ -412,10 +435,11 @@ export const PAGES = [
     ],
     faq: [
       ['Can I use photos from a furniture store website?', 'Yes, product images work well, especially on plain backgrounds. Use them for your own planning.'],
-      ['How many pieces can I add?', 'One in the replacement tool, and up to 8 in an Interior Design layout.'],
+      ['How many pieces can I add?', 'One in the furniture visualizer, and several in a Sketch &amp; Place layout.'],
       ['Will it keep the exact product?', 'The AI is instructed to keep each piece&#39;s shape, colour, material and proportions. Results are realistic previews, not product photography.'],
     ],
-    related: ['ai-interior-design', 'interior-designers', 'airbnb-interior-design', 'virtual-staging'],
+    related: ['furniture-arrangement', 'change-furniture-in-photo', 'ai-interior-design', 'virtual-staging'],
     audience: 'Homeowners and furniture shoppers',
   },
+  ...FEATURE_PAGES,
 ];
