@@ -5,6 +5,10 @@ import { ThemeService } from './theme.service';
 /** Answer of GET /subscription/config: the API decides whether payments are on. */
 export interface CheckoutConfig {
   enabled: boolean;
+  /** Who sells the plans: Paddle opens an overlay here, Creem a checkout page of its own. */
+  provider?: 'paddle' | 'creem';
+  /** The plans on sale (Creem sells no lifetime plan). */
+  plans?: string[];
   environment?: 'production' | 'sandbox';
   clientToken?: string;
 }

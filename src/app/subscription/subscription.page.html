@@ -37,8 +37,8 @@
       </div>
 
       <!-- ── Plan Grid ── -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 lg:gap-4 mb-10">
-        @for (plan of plans; track plan.id) {
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 lg:gap-4 mb-10" [class.lg:grid-cols-5]="shownPlans.length > 4" [class.lg:grid-cols-4]="shownPlans.length <= 4">
+        @for (plan of shownPlans; track plan.id) {
           <div class="plan-card plan-card-v cursor-pointer relative"
                [class.plan-card--selected]="selectedPlan() === plan.id"
                [style.--plan-color]="plan.color"
@@ -173,6 +173,9 @@
           <div class="hs-card hs-tick sub-panel mb-5 sub-manage">
             <p class="hs-lab mb-2">{{ 'sub.your_plan' | t }}</p>
             <p class="sub-manage__plan">{{ ('sub.' + currentPlan + '.name') | t }}</p>
+            @if (credits() !== null) {
+              <p class="sub-manage__meta">{{ 'sub.period_credits' | t }} <b class="hs-num">{{ credits() }}</b></p>
+            }
             @if (currentPlan === 'lifetime') {
               <p class="sub-manage__meta">{{ 'sub.lifetime_active' | t }}</p>
             } @else if (autoRenew && renewsAt) {
@@ -215,7 +218,7 @@
           <p class="sub-manage__ok mb-4 text-center" role="status">{{ notice()! | t }}</p>
         }
 
-        <!-- Payment history, read from Paddle -->
+        <!-- Payment history, read from the payment provider -->
         @if (showPayments) {
           <div class="hs-card sub-panel mb-5 sub-pay">
             <p class="hs-lab mb-3">{{ 'sub.payments' | t }}</p>
@@ -238,7 +241,7 @@
                     <span class="sub-pay__date hs-num">{{ p.date | date:'mediumDate' }}</span>
                     <span class="sub-pay__what">
                       <span class="sub-pay__plan">{{ paymentPlanKey(p.plan) | t }}</span>
-                      <span class="sub-pay__ref hs-num">Paddle · {{ p.id }}</span>
+                      <span class="sub-pay__ref hs-num">{{ seller() }} · {{ p.id }}</span>
                     </span>
                     <span class="sub-pay__status" [class.sub-pay__status--off]="p.status !== 'completed'">{{ paymentStatusKey(p.status) | t }}</span>
                     <span class="sub-pay__amount hs-num">{{ p.amount | currency:p.currency }}</span>
@@ -250,7 +253,7 @@
           </div>
         }
 
-        <!-- Paid plan → Paddle checkout -->
+        <!-- Paid plan → checkout (Creem or Paddle) -->
         @if (selectedPlan() !== 'free' && checkout() === 'off' && !selectedIsCurrent) {
           <p class="hs-card sub-panel sub-off mb-4" role="status">{{ 'sub.unavailable' | t }}</p>
         }
@@ -280,7 +283,7 @@
           @if (checkout() === 'on') {
             <span class="hs-lab flex items-center gap-1.5">
               <ion-icon name="lock-closed-outline" class="text-xs"></ion-icon>
-              Secure checkout by Paddle
+              Secure checkout by {{ seller() }}
             </span>
           }
           <span class="hs-lab">Cancel anytime</span>
@@ -294,6 +297,7 @@
           <a routerLink="/tabs/terms">{{ 'terms.title' | t }}</a>
           <a routerLink="/tabs/terms" fragment="refunds">{{ 'terms.refunds_title' | t }}</a>
           <a routerLink="/tabs/privacy">{{ 'privacy.title' | t }}</a>
+          <a href="/acceptable-use">{{ 'terms.aup_link' | t }}</a>
         </p>
 
       </div>

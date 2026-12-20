@@ -37,6 +37,8 @@ export class TermsPage implements AfterViewInit {
     this.i18n.t('terms.prohibited_4'),
     this.i18n.t('terms.prohibited_5'),
     this.i18n.t('terms.prohibited_6'),
+    this.i18n.t('terms.prohibited_7'),
+    this.i18n.t('terms.prohibited_8'),
   ]);
 
   constructor(public i18n: I18nService, private location: Location) {

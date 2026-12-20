@@ -156,6 +156,18 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
   /** Whether plans can be bought right now; the API decides. */
   checkout = signal<'loading' | 'on' | 'off'>('loading');
   private config: CheckoutConfig = { enabled: false };
+  /** The plans on sale (all until the API says otherwise). */
+  private onSale = signal<string[] | null>(null);
+  /** Design credits left in a Creem plan's wallet this period; null without one. */
+  credits = signal<number | null>(null);
+  /** Who sells the plans, named on the page and in the payment history. */
+  seller = signal<'Creem' | 'Paddle'>('Paddle');
+
+  /** The plan cards shown: the free plan, the plans on sale, and the user's own plan. */
+  get shownPlans(): PlanConfig[] {
+    const sale = this.onSale();
+    return sale ? this.plans.filter((p) => p.id === 'free' || sale.includes(p.id) || p.id === this.currentPlan) : this.plans;
+  }
 
   constructor(
     public auth: AuthService,
@@ -185,6 +197,13 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
     if (this.isLoggedIn) {
       this.auth.refreshUser();
       this.loadPayments();
+      this.loadCredits();
+    }
+    // Back from Creem's checkout page: it adds checkout_id to the return address.
+    const checkoutId = this.route.snapshot.queryParamMap.get('checkout_id');
+    if (checkoutId?.startsWith('ch_')) {
+      this.router.navigate([], { queryParams: {}, replaceUrl: true });
+      this.confirmPayment(checkoutId);
     }
     // "Manage plan" on the profile opens this page at the current plan and payments.
     if (this.route.snapshot.queryParamMap.get('view') === 'billing') {
@@ -243,7 +262,7 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
     return (
       this.isRecurring(this.currentPlan) &&
       !this.autoRenew &&
-      this.user?.subscriptionProvider === 'paddle' &&
+      (this.user?.subscriptionProvider === 'paddle' || this.user?.subscriptionProvider === 'creem') &&
       !!this.expiresAt &&
       this.expiresAt > new Date()
     );
@@ -316,6 +335,15 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
     return PAYMENT_STATUS[status] ?? status;
   }
 
+  private async loadCredits(): Promise<void> {
+    try {
+      const status = await firstValueFrom(this.http.get<{ credits?: number | null }>(`${environment.apiUrl}/subscription/status`));
+      this.credits.set(typeof status?.credits === 'number' ? status.credits : null);
+    } catch {
+      this.credits.set(null);
+    }
+  }
+
   // ── Auto-renew ─────────────────────────────────────
   async cancelAutoRenew(): Promise<void> {
     if (!this.confirmCancel()) { this.confirmCancel.set(true); return; }
@@ -351,8 +379,13 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
       this.config = { enabled: false };
     }
     this.checkout.set(this.config?.enabled ? 'on' : 'off');
+    if (this.config?.provider === 'creem') this.seller.set('Creem');
+    if (this.config?.enabled && this.config.plans) {
+      this.onSale.set(this.config.plans);
+      if (!this.config.plans.includes(this.selectedPlan())) this.selectedPlan.set('yearly');
+    }
     // Loaded now rather than on the click: payment links from Paddle's emails open by themselves.
-    if (this.config?.enabled) this.paddle.load(this.config).catch(() => {});
+    if (this.config?.enabled && this.config.provider !== 'creem') this.paddle.load(this.config).catch(() => {});
   }
 
   async buy(): Promise<void> {
@@ -361,6 +394,14 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
     this.error.set(null);
     this.notice.set(null);
     try {
+      if (this.config.provider === 'creem') {
+        // Creem's own checkout page; it sends the browser back here with checkout_id.
+        const { checkoutUrl } = await firstValueFrom(
+          this.http.post<{ checkoutUrl: string }>(`${environment.apiUrl}/subscription/checkout`, { plan: this.selectedPlan() }),
+        );
+        window.location.href = checkoutUrl;
+        return;
+      }
       await this.paddle.load(this.config); // before creating a payment that could not be shown
       const { transactionId } = await firstValueFrom(
         this.http.post<{ transactionId: string }>(`${environment.apiUrl}/subscription/checkout`, { plan: this.selectedPlan() }),
@@ -404,5 +445,6 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
   private async refreshPlan(): Promise<void> {
     await this.auth.refreshUser();
     this.loadPayments();
+    this.loadCredits();
   }
 }

@@ -68,6 +68,8 @@
     "!/terms/**",
     "!/privacy",
     "!/privacy/**",
+    "!/acceptable-use",
+    "!/acceptable-use/**",
     "!/refund-policy",
     "!/refund-policy/**"
   ]
