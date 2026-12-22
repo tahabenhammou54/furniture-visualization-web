@@ -19,10 +19,10 @@ export function englishTexts(file) {
 
 // Same prices and credits as the plans page and Creem (scripts/creem-setup.js in the API).
 export const PLANS = [
-  ['Free', '$0', 'Free forever', '1 per day', '2 per month'],
-  ['Weekly', '$4.99', 'per week, renews automatically', '70 design credits a week (up to 10 a day)', '10 per month'],
-  ['Monthly', '$13.99', 'per month, renews automatically', '300 design credits a month (up to 10 a day)', '30 per month'],
-  ['Yearly', '$41.99', 'per year, renews automatically', '3,650 design credits a year (up to 10 a day)', '30 per month'],
+  ['Free', '$0', 'Free forever', '1 per day', '1 per month'],
+  ['Weekly', '$5.99', 'per week, renews automatically', '50 design credits a week (up to 10 a day)', '4 per month'],
+  ['Monthly', '$14.99', 'per month, renews automatically', '150 design credits a month (up to 10 a day)', '8 per month'],
+  ['Yearly', '$129.99', 'per year, renews automatically', '1,800 design credits a year (up to 10 a day)', '8 per month'],
 ];
 
 const MAIL = 'homesketchai@gmail.com';
@@ -42,7 +42,7 @@ export function legalPages(t) {
   return [
     {
       slug: 'pricing', nav: 'Pricing', title: 'Pricing — HomeSketch AI',
-      description: 'HomeSketch AI plans: free with 1 AI design a day, or design credits for up to 10 designs a day and more 3D home tours from $4.99. Cancel anytime.',
+      description: 'HomeSketch AI plans: free with 1 AI design a day, or design credits for up to 10 designs a day and more 3D home tours from $5.99. Cancel anytime.',
       updated: null,
       intro: '<p>HomeSketch AI is an online interior and exterior design tool. Upload a photo of a room, a house exterior or a garden, choose a style, and get an AI redesign of your own space. You can also change walls, flooring and furniture, turn a sketch into a room image, and turn a floor plan and photos into a 3D home tour.</p>',
       sections: [

@@ -139,13 +139,12 @@ export class LandingPage implements AfterViewInit, OnDestroy {
   ];
   readonly shown = computed(() => this.cards.filter((c) => this.category() === 'All' || c.cat === this.category()));
 
-  /* ── 05 pricing (mirrors the subscription page) ── */
+  /* ── 05 pricing (mirrors the subscription page and /pricing; credits as in the API's scripts/creem-setup.js) ── */
   readonly plans = [
-    { name: 'Free', price: '$0', billing: 'Free forever', redesigns: '1 a day', tours: '2 a month', note: '' },
-    { name: 'Weekly', price: '$4.99', billing: 'Billed weekly', redesigns: '10 a day', tours: '10 a month', note: '' },
-    { name: 'Monthly', price: '$13.99', billing: 'Billed monthly', redesigns: '10 a day', tours: '30 a month', note: '' },
-    { name: 'Yearly', price: '$41.99', billing: '$3.50 / month, billed yearly', redesigns: '10 a day', tours: '30 a month', note: 'Most popular' },
-    { name: 'Lifetime', price: '$139.99', billing: 'One-time payment', redesigns: '10 a day', tours: '30 a month', note: '' },
+    { name: 'Free', price: '$0', billing: 'Free forever', redesigns: '1 credit a day', tours: '1 a month', note: '' },
+    { name: 'Weekly', price: '$5.99', billing: 'Billed weekly', redesigns: '50 credits a week (up to 10 a day)', tours: '4 a month', note: '' },
+    { name: 'Monthly', price: '$14.99', billing: 'Billed monthly', redesigns: '150 credits a month (up to 10 a day)', tours: '8 a month', note: '' },
+    { name: 'Yearly', price: '$129.99', billing: '$10.83 / month, billed yearly', redesigns: '1,800 credits a year (up to 10 a day)', tours: '8 a month', note: 'Save 28%' },
   ];
 
   /* ── 07 questions (same text as the FAQ structured data) ── */

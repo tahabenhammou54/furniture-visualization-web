@@ -90,7 +90,7 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
     {
       id: 'weekly',
       nameKey: 'sub.weekly.name',
-      price: '$4.99',
+      price: '$5.99',
       priceSubKey: 'sub.weekly.billing',
       ctaKey: 'sub.subscribe_now',
       icon: 'flash-outline',
@@ -100,7 +100,7 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
     {
       id: 'monthly',
       nameKey: 'sub.monthly.name',
-      price: '$13.99',
+      price: '$14.99',
       priceSubKey: 'sub.monthly.billing',
       ctaKey: 'sub.subscribe_now',
       icon: 'calendar-outline',
@@ -110,7 +110,7 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
     {
       id: 'yearly',
       nameKey: 'sub.yearly.name',
-      price: '$3.50',
+      price: '$10.83',
       priceSubKey: 'sub.yearly.billing',
       priceSub2Key: 'sub.yearly.billing2',
       ctaKey: 'sub.subscribe_now',
@@ -135,7 +135,7 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
 
   /** What the selected paid plan gives. Same limits as the API (DAILY_LIMITS, TOUR_MONTHLY_LIMITS). */
   readonly featureKeys = computed(() => [
-    'sub.feature.daily',
+    ['weekly', 'monthly', 'yearly'].includes(this.selectedPlan()) ? `sub.feature.credits_${this.selectedPlan()}` : 'sub.feature.daily',
     this.selectedPlan() === 'weekly' ? 'sub.feature.tours_10' : 'sub.feature.tours_30',
     'sub.feature.all_tools',
     'sub.feature.everywhere',

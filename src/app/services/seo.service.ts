@@ -97,7 +97,7 @@ const ROUTE_META: Record<string, SeoConfig> = {
   },
   '/tabs/subscription': {
     title: 'Pricing & Plans — AI Interior Design | HomeSketch AI',
-    description: 'Start free with 1 AI design a day. Paid plans from $4.99 include 10 designs a day and up to 30 home tours in 3D a month. Cancel anytime.',
+    description: 'Start free with 1 AI design a day. Paid plans from $5.99 give design credits for up to 10 designs a day and up to 8 home tours in 3D a month. Cancel anytime.',
     canonical: `${BASE_URL}/tabs/subscription`,
   },
   '/tabs/history': {
