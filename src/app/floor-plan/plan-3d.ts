@@ -15,8 +15,10 @@ import { buildFurniture } from '../home-tour/apartment-fixtures';
 import { floorPhoto, floorTexture } from '../home-tour/floor-materials';
 import { fuseParts } from '../home-tour/fuse-parts';
 import { PHONE, SHADOW_MAP, SKY, weakGraphics } from '../home-tour/stage-look';
-import { Frame, Plan, PlanFloor, PlanOpening, PlanRoom, Pt, add, bbox, cross, dist, dot, edgeOf, edgeSpans, labelPoint, mul, openingFrame, safeColor, sub } from './plan-model';
+import { Frame, Plan, PlanFloor, PlanItem, PlanOpening, PlanRoom, Pt, add, bbox, cross, dist, dot, edgeOf, edgeSpans, flatMap, labelPoint, mul, openingFrame, safeColor, sub } from './plan-model';
 import { SYMBOL, isWindow } from './plan-symbols';
+import { StairMats, buildStairs, wellRail } from './plan-stairs';
+import { cutWells, isStairs, nearWall, onStairs, settledStairs, stairTurns, stairWells, wellSpans } from './plan-stair-geom';
 
 /**
  * How the walls are shown:
@@ -170,10 +172,13 @@ export class PlanStage {
 
     let base = 0, top = 0, height = 2.7;
     const pts: Pt[] = [];
+    // every floor's stairs, where they can be used: back inside their room, their foot where one can step on
+    const stairs = plan.floors.map((f) => settledStairs(plan, f));
     plan.floors.forEach((floor, i) => {
       if (i > upTo) return;
       if (i === upTo || o.below) {
-        const g = this.buildFloor(plan, floor, i === upTo, o, base);
+        // the stairs of the floor below come up through this one
+        const g = this.buildFloor(plan, floor, i === upTo, o, base, stairs[i], i > 0 ? stairs[i - 1] : []);
         g.position.y = base;
         this.model.add(g);
         for (const r of floor.rooms) pts.push(...r.pts);
@@ -471,7 +476,8 @@ export class PlanStage {
     return { mat, tileM: tex.tileM };
   }
 
-  private buildFloor(plan: Plan, floor: PlanFloor, top: boolean, o: StageLook, base: number): THREE.Group {
+  /** `own`: this floor's stairs as they are built; `under`: those of the floor below, which need a stairwell through this floor. */
+  private buildFloor(plan: Plan, floor: PlanFloor, top: boolean, o: StageLook, base: number, own: PlanItem[] = [], under: PlanItem[] = []): THREE.Group {
     const g = new THREE.Group(), H = floor.height * M;
     const mode = o.walls ?? 'open', cut = top && mode === 'cut', glassy = mode === 'glass';
     /** How high this floor's walls are built. */
@@ -531,7 +537,7 @@ export class PlanStage {
      * `off`. `skirt` says which of its two sides are rooms and get a skirting board; `outside` that its far
      * side is the open air.
      */
-    const wall = (into: THREE.Group, a: Pt, u: Pt, n: Pt, s0: number, s1: number, off: number, th: number, ops: { s0: number; s1: number; o: PlanOpening }[], skirt: [boolean, boolean], outside: boolean): void => {
+    const wallRun = (into: THREE.Group, a: Pt, u: Pt, n: Pt, s0: number, s1: number, off: number, th: number, ops: { s0: number; s1: number; o: PlanOpening }[], skirt: [boolean, boolean], outside: boolean): void => {
       const solid = (p: number, q: number, y0: number, y1: number): void => {
         if (q - p < 0.2 || y1 - y0 < 0.002) return;
         const capped = y1 >= T - 1e-6, c = add(a, mul(u, (p + q) / 2));
@@ -555,18 +561,35 @@ export class PlanStage {
       }
       solid(at, s1, 0, T);
     };
+    // the stairs of the floor below come up through this one: no floor there, and no wall across the stairwell
+    const wells = stairWells(under);
+    /** A stretch of wall, left out where it would stand in a stairwell (an outside wall is never opened). */
+    const wall = (into: THREE.Group, a: Pt, u: Pt, n: Pt, s0: number, s1: number, off: number, th: number, ops: { s0: number; s1: number; o: PlanOpening }[], skirt: [boolean, boolean], outside: boolean): void => {
+      let at = s0;
+      if (!outside && wells.length) {
+        for (const [g0, g1] of wellSpans(add(a, mul(n, off + th / 2)), u, s0, s1, wells)) {
+          if (g1 <= at) continue;
+          if (g0 > at) wallRun(into, a, u, n, at, g0, off, th, ops, skirt, outside);
+          at = Math.max(at, g1);
+        }
+      }
+      if (s1 > at) wallRun(into, a, u, n, at, s1, off, th, ops, skirt, outside);
+    };
 
     const tops = new THREE.Group();
     g.add(tops);
     floor.rooms.forEach((room, index) => {
+      // the stairwells are cut out of the room's slab and its floor alike, whichever rooms they reach into
+      const left = cutWells(room.pts, wells);
+      const shapeOf = (flip: number): THREE.Shape[] => left.map((piece) => new THREE.Shape(piece.map((p) => new THREE.Vector2(p.x * M, flip * p.y * M))));
       // the slab under the room, and on it the floor itself, laid in metres so that the pattern runs on from room to room
-      const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(room.pts.map((p) => new THREE.Vector2(p.x * M, p.y * M))), { depth: SLAB, bevelEnabled: false }), slabMat);
+      const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(shapeOf(1), { depth: SLAB, bevelEnabled: false }), slabMat);
       slab.rotation.x = Math.PI / 2;
       slab.position.y = -0.003;
       slab.receiveShadow = true;
       g.add(slab);
       const { mat, tileM } = this.floorMaterial(room, o.finishes !== false);
-      const geo = new THREE.ShapeGeometry(new THREE.Shape(room.pts.map((p) => new THREE.Vector2(p.x * M, -p.y * M))));
+      const geo = new THREE.ShapeGeometry(shapeOf(-1));
       const uv = geo.attributes['uv'] as THREE.BufferAttribute, pos = geo.attributes['position'] as THREE.BufferAttribute;
       for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / tileM, -pos.getY(i) / tileM);
       const topMesh = new THREE.Mesh(geo, mat);
@@ -659,15 +682,39 @@ export class PlanStage {
     fuseParts(inner);
     for (const w of this.outer) if (w.group.parent === g) fuseParts(w.group);
 
-    for (const item of floor.items) {
+    // stairs: what runs along a wall gets no handrail
+    const wallLines: [Pt, Pt][] = [
+      ...flatMap(floor.rooms, (r) => r.pts.map((p, i): [Pt, Pt] => [p, r.pts[(i + 1) % r.pts.length]])),
+      ...floor.walls.map((w): [Pt, Pt] => [w.a, w.b]),
+    ];
+    const wallAt = nearWall(wallLines);
+    const stairMats: StairMats = {
+      mass: this.cached('stair-mass', () => new THREE.MeshStandardMaterial({ color: 0xefebe3, roughness: 0.9 })),
+      tread: this.cached('stair-tread', () => new THREE.MeshStandardMaterial({ color: 0x8f6040, roughness: 0.55 })),
+      rail: metalMat,
+    };
+    // a guard rail round every stairwell, open where the stairs arrive
+    for (const well of wells) {
+      const guard = wellRail(well, metalMat, wallAt, cut ? T : Infinity);
+      guard.traverse((m) => { if ((m as THREE.Mesh).isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      g.add(guard);
+    }
+
+    // two flights side by side that run opposite ways are one staircase that turns back
+    const turns = stairTurns(own), settled = new Map(own.map((st) => [st.id, st]));
+    for (const drawn of floor.items) {
+      const item = settled.get(drawn.id) ?? drawn; // stairs stand where they can be used (see settledStairs)
       const sym = SYMBOL[item.sym];
       if (!sym) continue;
+      // stairs drawn again on this floor over the ones from below are the same stairs, seen from the top
+      if (isStairs(item.sym) && under.some((st) => onStairs(st, { x: item.x, y: item.y }))) continue;
       if (cut && (sym.lift ?? 0) * M > CUT - 0.3) continue; // what hangs on a wall would float above the cut walls
       const color = safeColor(item.color, sym.tone ?? sym.color ?? '#e7e1d7'), size: [number, number, number] = [item.w * M, Math.max(0.02, item.h * M), item.d * M];
       const paint = () => new THREE.MeshStandardMaterial({ color, roughness: 0.85 });
       const solid = sym.solid ?? 'box';
       let obj: THREE.Object3D | null = null, model = false;
-      if (item.sym === 'stairs') obj = this.steps(size, floor.height * M);
+      // up to the top of the floor above, through its slab; cut with the walls in a section model
+      if (isStairs(item.sym)) obj = buildStairs(item, floor.height * M + SLAB, cut ? T : Infinity, stairMats, wallAt, turns.get(item.id));
       else if (sym.k3) {
         model = true;
         obj = buildFurniture(sym.k3, size, color === '#ffffff' ? '#e7e1d7' : color);
@@ -720,19 +767,6 @@ export class PlanStage {
       if (item.mirror) holder.scale.x = -1;
       g.add(holder);
     }
-    return g;
-  }
-
-  /** A straight flight climbing from the front of the symbol to its back. */
-  private steps(size: [number, number, number], rise: number): THREE.Group {
-    const g = new THREE.Group(), n = Math.max(3, Math.round(size[2] / 0.27));
-    const mat = this.cached('steps', () => new THREE.MeshStandardMaterial({ color: 0xd9cbb3, roughness: 0.8 }));
-    for (let i = 0; i < n; i++) {
-      const h = (rise / n) * (i + 1), mesh = new THREE.Mesh(new THREE.BoxGeometry(size[0], h, size[2] / n), mat);
-      mesh.position.set(0, h / 2, size[2] / 2 - (size[2] / n) * (i + 0.5));
-      g.add(mesh);
-    }
-    fuseParts(g);
     return g;
   }
 

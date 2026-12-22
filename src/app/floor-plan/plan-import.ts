@@ -5,6 +5,7 @@ import { FurnitureId } from '../models/apartment.model';
 import { OpeningKind, Plan, PlanBackground, PlanFloor, PlanItem, PlanNote, PlanOpening, PlanRoom, Pt, attach, bbox, clockwise, nearestHost, newFloor, offsetPoly, polyArea, uid } from './plan-model';
 import { FLOOR_COLOR } from './plan-generate';
 import { OPENING, SYMBOL, SYMBOLS } from './plan-symbols';
+import { settledStairs } from './plan-stair-geom';
 
 /** Centimetres, y down, the top-left corner of the rooms at (0, 0). */
 export interface PlanReading {
@@ -167,6 +168,12 @@ export function floorFromReading(plan: Plan, reading: PlanReading, name: string,
     };
     if (it.name) item.name = String(it.name).slice(0, 40);
     floor.items.push(item);
+  }
+
+  // stairs the reading left through a wall or starting against one are put where they can be used
+  for (const st of settledStairs(plan, floor)) {
+    const item = floor.items.find((i) => i.id === st.id);
+    if (item) Object.assign(item, { x: Math.round(st.x), y: Math.round(st.y), rot: st.rot });
   }
 
   for (const l of reading.labels ?? []) {
