@@ -6,18 +6,18 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { IonContent, IonIcon } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
-  addOutline, arrowBackOutline, arrowDownOutline, arrowRedoOutline, arrowUndoOutline, arrowUpOutline, cameraOutline, checkmarkOutline,
-  chevronDownOutline, chevronUpOutline, closeOutline, cloudDoneOutline, cloudUploadOutline, codeSlashOutline, colorPaletteOutline, copyOutline,
-  createOutline, cubeOutline, documentOutline, downloadOutline, eyeOutline, folderOpenOutline, gitCommitOutline, gridOutline, helpCircleOutline,
-  homeOutline, imageOutline, layersOutline, lockClosedOutline, lockOpenOutline, optionsOutline, printOutline, refreshOutline, removeOutline,
-  resizeOutline, saveOutline, scanOutline, searchOutline, settingsOutline, shapesOutline, shareSocialOutline, sparklesOutline,
-  swapHorizontalOutline, swapVerticalOutline, trashOutline,
+  addOutline, arrowBackOutline, arrowDownOutline, arrowRedoOutline, arrowUndoOutline, arrowUpOutline, cameraOutline, chatbubbleEllipsesOutline,
+  checkmarkOutline, chevronDownOutline, chevronUpOutline, closeOutline, cloudDoneOutline, cloudUploadOutline, codeSlashOutline, colorPaletteOutline,
+  copyOutline, createOutline, cubeOutline, documentOutline, downloadOutline, eyeOutline, folderOpenOutline, gitCommitOutline, gridOutline,
+  helpCircleOutline, homeOutline, imageOutline, imagesOutline, layersOutline, lockClosedOutline, lockOpenOutline, micOutline, optionsOutline, printOutline, reorderFourOutline, refreshOutline,
+  removeOutline, resizeOutline, saveOutline, scanOutline, searchOutline, sendOutline, settingsOutline, shapesOutline, shareSocialOutline,
+  sparklesOutline, stopOutline, sunnyOutline, swapHorizontalOutline, swapVerticalOutline, textOutline, trashOutline,
 } from 'ionicons/icons';
 import { AuthService } from '../services/auth.service';
 import { AuthModalService } from '../services/auth-modal.service';
 import { ToastService } from '../services/toast.service';
 import { I18nService } from '../services/i18n.service';
-import { DEFAULT_SETTINGS, FloorPlanService, PlanDraft, PlanSettings, SavedPlan } from '../services/floor-plan.service';
+import { CopilotTurn, DEFAULT_SETTINGS, FloorPlanService, PlanDraft, PlanImportQuota, PlanImportState, PlanSettings, SavedPlan } from '../services/floor-plan.service';
 import { TranslatePipe } from '../pipes/translate.pipe';
 import { CAN_PRINT, saveFile } from '../home-tour/platform';
 import {
@@ -31,8 +31,10 @@ import { CATEGORIES, OPENING, OPENINGS, PlanTool, SYMBOL, SymbolCat, TILES, Tile
 import { MONO_INK, PRINT_INK, RenderOpt, SCREEN_INK, floorBounds, renderFloor, sheetSvg } from './plan-render';
 import { PAPERS, fileName, floorDxf, printSheet, svgToPng } from './plan-export';
 import { examplePlan } from './plan-example';
-import { planFromBrief } from './plan-generate';
-import type { PlanStage } from './plan-3d';
+import { planFromBrief, storeyFromBrief } from './plan-generate';
+import { ApplyOutcome, applyOps, buildScene, newRefs, problemsOf } from './plan-copilot';
+import { PlanReading, alignFloor, floorFromReading } from './plan-import';
+import type { PlanStage, WallMode } from './plan-3d';
 
 type Sel =
   | { t: 'room'; id: string }
@@ -64,8 +66,18 @@ type Drag =
 interface Handle { x: number; y: number; kind: 'corner' | 'edge' | 'rotate' | 'size' | 'end'; i: number; on?: boolean }
 interface Field { key: string; label: string; type: 'text' | 'len' | 'deg' | 'num' | 'check' | 'select' | 'area'; value: string | boolean; options?: { v: string; label: string }[]; hint?: string }
 interface Act { id: string; icon: string; label: string; on?: boolean; danger?: boolean; off?: boolean }
-type Dialog = 'edit' | 'project' | 'settings' | 'floors' | 'export' | 'plans' | 'help' | 'ai' | null;
+type Dialog = 'edit' | 'project' | 'settings' | 'floors' | 'export' | 'plans' | 'help' | 'ai' | 'import' | null;
 interface Thumb { box: string; paths: { k: string; d: string }[] }
+/** The longest message the copilot takes: room for a whole home described storey by storey. */
+const CHAT_MAX = 4000;
+/**
+ * One line of the chat with the copilot. An answer that changed the plan remembers the state it left (`after`),
+ * so it can be undone from the chat while nothing else has changed since, and what it did in the model's own
+ * words (`did`), so the next message can build on it.
+ */
+interface ChatMsg { who: 'me' | 'ai'; text: string; done?: number; failed?: number; after?: string; did?: string; undone?: boolean; error?: boolean }
+/** The edits that reshape the plan: after them the whole drawing is put back in view. */
+const RESHAPING = ['add_room', 'move_room', 'move_wall', 'remove_room', 'add_floor', 'remove_floor', 'show_floor'];
 
 const LINE_TOOLS = ['dim', 'line', 'dashed', 'dotted', 'arrow'];
 
@@ -87,6 +99,8 @@ export class FloorPlanPage implements OnDestroy {
   @ViewChild('host3d') private host3d?: ElementRef<HTMLElement>;
   @ViewChild('bgFile') private bgFile?: ElementRef<HTMLInputElement>;
   @ViewChild('importFile') private importFile?: ElementRef<HTMLInputElement>;
+  @ViewChild('chatLog') private chatLog?: ElementRef<HTMLElement>;
+  @ViewChild('chatInput') private chatInput?: ElementRef<HTMLTextAreaElement>;
 
   readonly categories = CATEGORIES;
   readonly roomColors = ROOM_COLORS;
@@ -113,6 +127,12 @@ export class FloorPlanPage implements OnDestroy {
   readonly dialog = signal<Dialog>(null);
   readonly mode = signal<'2d' | '3d'>('2d');
   readonly below = signal(true);
+  /** 3D: how the walls are shown, so the rooms can be seen from outside the model (see WallMode). */
+  readonly walls = signal<WallMode>('open');
+  readonly wallModes: WallMode[] = ['open', 'cut', 'glass', 'full'];
+  readonly sunset = signal(false);
+  readonly finishes = signal(true);
+  readonly names = signal(false);
   readonly category = signal<SymbolCat>('structure');
   readonly query = signal('');
   readonly libOpen = signal(false);
@@ -124,6 +144,42 @@ export class FloorPlanPage implements OnDestroy {
   readonly aiLeft = signal<number | null>(null);
   readonly aiError = signal('');
   readonly aiExamples = ['fp.ai.ex1', 'fp.ai.ex2', 'fp.ai.ex5', 'fp.ai.ex3', 'fp.ai.ex4'];
+  // import a plan from a picture
+  readonly impFile = signal<File | null>(null);
+  readonly impPreview = signal('');
+  readonly impArea = signal('');
+  readonly impKeep = signal(true);
+  readonly impAs = signal<'new' | 'floor'>('new');
+  readonly impError = signal('');
+  readonly impQuota = signal<PlanImportQuota | null>(null);
+  readonly impSeconds = signal(0);
+  /** How long the reading has been running, as m:ss. */
+  readonly impClock = computed(() => `${Math.floor(this.impSeconds() / 60)}:${String(this.impSeconds() % 60).padStart(2, '0')}`);
+  /** The bar under the button: full at about three minutes, never quite there before the reading is. */
+  readonly impProgress = computed(() => Math.min(96, Math.round((this.impSeconds() / 180) * 100)));
+  private impRun = 0;
+  private impTick: ReturnType<typeof setInterval> | null = null;
+  private impPoll: ReturnType<typeof setTimeout> | null = null;
+  // the copilot: a chat that changes the plan step by step
+  readonly chatOpen = signal(false);
+  readonly chat = signal<ChatMsg[]>([]);
+  readonly chatText = signal('');
+  readonly chatLeft = signal<number | null>(null);
+  /** The longest message the copilot takes: room for a whole home described storey by storey. */
+  readonly chatMax = CHAT_MAX;
+  private refs = newRefs();
+  /**
+   * Speaking instead of typing uses the browser's own speech recognition, where it has one. Inside the phone
+   * app there is none to rely on: the keyboard's dictation key does that job there.
+   */
+  private readonly speech: any = typeof window === 'undefined' || (window as any).Capacitor?.isNativePlatform?.() ? null : (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition || null;
+  readonly canSpeak = !!this.speech;
+  readonly hearing = signal(false);
+  private recog: any = null;
+  /** Listening goes on until the user stops it: the browser ends a session at a pause or after a while, and a new one starts. */
+  private micWanted = false;
+  private micStarted = 0;
+  private micQuickEnds = 0;
   readonly planId = signal<string | null>(null);
   /** The plan left on this device last time: offered on the start screen, not opened by itself. */
   readonly resume = signal<PlanDraft | null>(null);
@@ -160,12 +216,12 @@ export class FloorPlanPage implements OnDestroy {
     private router: Router,
   ) {
     addIcons({
-      addOutline, arrowBackOutline, arrowDownOutline, arrowRedoOutline, arrowUndoOutline, arrowUpOutline, cameraOutline, checkmarkOutline,
-      chevronDownOutline, chevronUpOutline, closeOutline, cloudDoneOutline, cloudUploadOutline, codeSlashOutline, colorPaletteOutline, copyOutline,
-      createOutline, cubeOutline, documentOutline, downloadOutline, eyeOutline, folderOpenOutline, gitCommitOutline, gridOutline, helpCircleOutline,
-      homeOutline, imageOutline, layersOutline, lockClosedOutline, lockOpenOutline, optionsOutline, printOutline, refreshOutline, removeOutline,
-      resizeOutline, saveOutline, scanOutline, searchOutline, settingsOutline, shapesOutline, shareSocialOutline, sparklesOutline,
-      swapHorizontalOutline, swapVerticalOutline, trashOutline,
+      addOutline, arrowBackOutline, arrowDownOutline, arrowRedoOutline, arrowUndoOutline, arrowUpOutline, cameraOutline, chatbubbleEllipsesOutline,
+      checkmarkOutline, chevronDownOutline, chevronUpOutline, closeOutline, cloudDoneOutline, cloudUploadOutline, codeSlashOutline, colorPaletteOutline,
+      copyOutline, createOutline, cubeOutline, documentOutline, downloadOutline, eyeOutline, folderOpenOutline, gitCommitOutline, gridOutline,
+      helpCircleOutline, homeOutline, imageOutline, imagesOutline, layersOutline, lockClosedOutline, lockOpenOutline, micOutline, optionsOutline, printOutline, reorderFourOutline, refreshOutline,
+      removeOutline, resizeOutline, saveOutline, scanOutline, searchOutline, sendOutline, settingsOutline, shapesOutline, shareSocialOutline,
+      sparklesOutline, stopOutline, sunnyOutline, swapHorizontalOutline, swapVerticalOutline, textOutline, trashOutline,
     });
     for (const t of TILES) {
       const [w, h] = t.box, [ox, oy] = t.origin ?? [0, 0], side = Math.max(w, h) * 1.16;
@@ -197,6 +253,10 @@ export class FloorPlanPage implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stopMic();
+    this.impRun++;
+    this.endImport();
+    if (this.impPreview()) URL.revokeObjectURL(this.impPreview());
     this.observer?.disconnect();
     this.endDrag();
     this.stage3d?.dispose();
@@ -292,6 +352,9 @@ export class FloorPlanPage implements OnDestroy {
   private load(plan: Plan, id: string | null, dirty = false): void {
     this.resume.set(null);
     this.plan = plan;
+    // another plan on the sheet: the chat was about the one before
+    this.chat.set([]);
+    this.refs = newRefs();
     this.undoStack = [];
     this.redoStack = [];
     this.last = this.pack();
@@ -310,11 +373,14 @@ export class FloorPlanPage implements OnDestroy {
 
   // ── what is drawn ───────────────────────────────────────────────────────────────────────────────────
 
+  /** While the picture is selected it lies over the plan, so a plan read from it can be compared with it. */
+  private readonly pictureOver = computed(() => this.sel()?.t === 'bg');
+
   private renderOpt(): RenderOpt {
     const s = this.settings(), i = this.floorIndex();
     return {
       units: s.units, dims: s.dims, labels: s.labels, names: s.names, items: s.items, notes: s.notes, font: s.font, ink: SCREEN_INK,
-      ghost: s.ghost && i > 0 ? this.plan.floors[i - 1] : null, background: s.background,
+      ghost: s.ghost && i > 0 ? this.plan.floors[i - 1] : null, background: s.background, backgroundOver: this.pictureOver(),
     };
   }
 
@@ -566,7 +632,7 @@ export class FloorPlanPage implements OnDestroy {
     this.rev();
     const s = this.sel();
     const A = (id: string, icon: string, more: Partial<Act> = {}): Act => ({ id, icon, label: this.tr('fp.a.' + id), ...more });
-    if (!s) return [A('ai', 'sparkles-outline'), A('fit', 'scan-outline'), A('floors', 'layers-outline'), A('project', 'options-outline'), A('settings', 'settings-outline'), A('plans', 'folder-open-outline'), A('export', 'download-outline'), A('help', 'help-circle-outline')];
+    if (!s) return [A('copilot', 'chatbubble-ellipses-outline', { on: this.chatOpen() }), A('ai', 'sparkles-outline'), A('import', 'images-outline'), A('fit', 'scan-outline'), A('floors', 'layers-outline'), A('project', 'options-outline'), A('settings', 'settings-outline'), A('plans', 'folder-open-outline'), A('export', 'download-outline'), A('help', 'help-circle-outline')];
     const room = this.selRoom(), del = A('delete', 'trash-outline', { danger: true });
     if (room) {
       if (s.t === 'edge') return [A('corner', 'git-commit-outline'), A('room', 'shapes-outline'), A('measure', 'resize-outline', { on: !!room.measure })];
@@ -591,6 +657,8 @@ export class FloorPlanPage implements OnDestroy {
       case 'floors': case 'project': case 'settings': case 'export': case 'help': this.dialog.set(id); return;
       case 'plans': this.openPlans(); return;
       case 'ai': this.openAi(); return;
+      case 'import': this.openImport(); return;
+      case 'copilot': this.toggleChat(); return;
       case 'edit': this.dialog.set('edit'); return;
       case 'color': this.colorOpen.set(true); return;
       case 'room': if (room) this.sel.set({ t: 'room', id: room.id }); return;
@@ -1430,6 +1498,359 @@ export class FloorPlanPage implements OnDestroy {
     });
   }
 
+  // ── import a plan from a picture ────────────────────────────────────────────────────────────────────
+
+  openImport(): void {
+    this.impError.set('');
+    if (this.empty()) this.impAs.set('new');
+    this.dialog.set('import');
+    if (this.auth.token && this.busy() !== 'import') this.store.importQuota().subscribe({ next: (q) => this.impQuota.set(q), error: () => undefined });
+  }
+
+  onImportPicture(ev: Event): void {
+    const input = ev.target as HTMLInputElement, file = input.files?.[0];
+    input.value = '';
+    if (!file || this.busy() === 'import') return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { this.impError.set(this.tr('fp.im.type')); return; }
+    if (file.size > 20 * 1024 * 1024) { this.impError.set(this.tr('fp.im.big')); return; }
+    if (this.impPreview()) URL.revokeObjectURL(this.impPreview());
+    this.impFile.set(file);
+    this.impPreview.set(URL.createObjectURL(file));
+    this.impError.set('');
+  }
+
+  /**
+   * Sends the picture to the server, which reads it as the 3D Home Tour reads a plan, then asks every few
+   * seconds until the reading is there and draws it. The server keeps reading if the wait is given up: the
+   * same picture sent again answers at once.
+   */
+  importPlan(): void {
+    const file = this.impFile();
+    if (this.busy()) return;
+    if (!file) { this.impError.set(this.tr('fp.im.none')); return; }
+    if (!this.auth.token) { this.authModal.open(() => this.importPlan()); return; }
+    const asFloor = this.impAs() === 'floor' && !this.empty();
+    if (!asFloor && !this.empty() && !confirm(this.tr('fp.im.confirm'))) return;
+    const area = parseFloat(this.impArea().replace(',', '.')), keep = this.impKeep(), run = ++this.impRun;
+    let dropped = 0;
+    this.impError.set('');
+    this.impSeconds.set(0);
+    this.busy.set('import');
+    this.impTick = setInterval(() => this.impSeconds.update((s) => s + 1), 1000);
+    const fail = (key: string): void => {
+      if (run !== this.impRun) return;
+      this.endImport();
+      this.impError.set(this.tr(key));
+    };
+    const take = (s: PlanImportState): void => {
+      if (run !== this.impRun) return;
+      if (s.status === 'reading') { ask(s.id); return; }
+      const reading = s.reading;
+      if (s.status === 'failed' || !reading) { fail(s.error === 'no-plan' ? 'fp.im.no_plan' : s.error === 'timeout' ? 'fp.im.timeout' : 'fp.im.failed'); return; }
+      (keep ? this.pictureOf(file) : Promise.resolve(null)).then((picture) => { if (run === this.impRun) this.placeImport(reading, file, asFloor, picture); });
+    };
+    const ask = (id: string): void => {
+      this.impPoll = setTimeout(() => {
+        if (run !== this.impRun) return;
+        if (this.impSeconds() > 9 * 60) { fail('fp.im.timeout'); return; }
+        this.store.importState(id).subscribe({
+          next: (s) => { dropped = 0; take(s); },
+          // a dropped connection is asked again; an import that is not there any more is not
+          error: (e) => { if (e?.status === 404 || e?.status === 401 || ++dropped > 6) fail('fp.im.failed'); else if (run === this.impRun) ask(id); },
+        });
+      }, 4000);
+    };
+    this.store.importPlan(file, isFinite(area) && area > 0 ? area : null).subscribe({
+      next: (s) => {
+        if (typeof s.left === 'number') { const left = s.left; this.impQuota.update((q) => (q ? { ...q, remaining: left } : q)); }
+        take(s);
+      },
+      error: (e) => fail(
+        // a free account that has used its imports is also taken to the plans page (the app does that for every 402)
+        e?.status === 402 ? 'fp.im.limit_free' : e?.status === 429 ? 'fp.im.limit'
+          : e?.status === 400 || e?.status === 415 ? 'fp.im.type' : e?.status === 413 ? 'fp.im.big' : 'fp.im.failed',
+      ),
+    });
+  }
+
+  /** Gives up the wait, not the reading: the server finishes it and hands it over when the same picture comes again. */
+  stopImport(): void {
+    if (this.busy() !== 'import') return;
+    this.impRun++;
+    this.endImport();
+    this.impError.set(this.tr('fp.im.stopped'));
+  }
+
+  private endImport(): void {
+    if (this.impTick) { clearInterval(this.impTick); this.impTick = null; }
+    if (this.impPoll) { clearTimeout(this.impPoll); this.impPoll = null; }
+    if (this.busy() === 'import') this.busy.set(null);
+  }
+
+  /** The picture as it is kept under the plan: at most 1600 pixels a side, on white. */
+  private pictureOf(file: File): Promise<string | null> {
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 1600 / Math.max(img.width, img.height)), canvas = document.createElement('canvas'), g = canvas.getContext('2d');
+        canvas.width = Math.round(img.width * k); canvas.height = Math.round(img.height * k);
+        URL.revokeObjectURL(url);
+        if (!g || !canvas.width || !canvas.height) { resolve(null); return; }
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, 0, canvas.width, canvas.height);
+        g.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+      img.src = url;
+    });
+  }
+
+  /** Draws the reading: as a new plan, or as one more floor on top of the plan on the sheet. */
+  private placeImport(reading: PlanReading, file: File, asFloor: boolean, picture: string | null): void {
+    this.endImport();
+    let plan: Plan | null = null, floor: PlanFloor | null = null;
+    try {
+      if (asFloor) {
+        const top = this.plan.floors[this.plan.floors.length - 1];
+        floor = floorFromReading(this.plan, reading, `${this.tr('fp.floor')} ${this.plan.floors.length}`, picture);
+        if (top) { floor.height = top.height; alignFloor(floor, this.plan.floors[0]); }
+      } else {
+        const title = file.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim().slice(0, 60);
+        plan = newPlan(title || this.tr('fp.new_title'), this.tr('fp.floor_ground'));
+        floor = floorFromReading(plan, reading, this.tr('fp.floor_ground'), picture);
+        plan.floors = [floor];
+      }
+    } catch { floor = null; }
+    if (!floor || !floor.rooms.length) { this.impError.set(this.tr('fp.im.no_plan')); return; }
+    this.dialog.set(null);
+    if (plan) this.load(plan, null, true);
+    else { this.plan.floors.push(floor); this.commit(); this.pickFloor(this.plan.floors.length - 1); }
+    if (floor.bg) this.settings.update((s) => ({ ...s, background: true }));
+    this.toast.success(this.tr(reading.sizes === 'doors' || reading.sizes === 'default' ? 'fp.im.done_est' : floor.bg ? 'fp.im.done_pic' : 'fp.im.done'));
+  }
+
+  // ── the copilot: a chat that changes the plan ───────────────────────────────────────────────────────────
+
+  toggleChat(on = !this.chatOpen()): void {
+    if (!on) this.stopMic();
+    this.chatOpen.set(on);
+    this.libOpen.set(false);
+    this.colorOpen.set(false);
+    if (on) {
+      this.dialog.set(null);
+      this.scrollChat();
+      // a keyboard that pops up by itself on a phone hides the sheet: only a mouse user gets the caret at once
+      if (typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches) setTimeout(() => this.chatInput?.nativeElement.focus(), 80);
+    }
+    // the panel takes room from the sheet: put the drawing back in view once the layout has settled
+    setTimeout(() => { this.measure(); if (this.mode() === '2d') this.fit(); }, 90);
+  }
+
+  /** First messages to try: a whole home on an empty sheet, small steps once there is a plan. */
+  readonly chatIdeas = computed(() => {
+    this.rev();
+    return this.plan.floors.every((f) => !f.rooms.length) ? ['fp.co.s1', 'fp.co.s2', 'fp.co.s3'] : ['fp.co.s4', 'fp.co.s5', 'fp.co.s6'];
+  });
+
+  useChatIdea(key: string): void { this.chatText.set(this.tr(key)); this.sendChat(); }
+
+  onChatKey(ev: KeyboardEvent): void {
+    if (ev.key !== 'Enter' || ev.shiftKey || ev.isComposing) return;
+    ev.preventDefault();
+    this.sendChat();
+  }
+
+  /**
+   * The microphone button: starts listening, or ends it. What is heard is written in the message box, to check
+   * and send. It keeps listening until the button is pressed again, the message is sent or the chat is closed.
+   */
+  toggleMic(): void {
+    if (this.hearing()) {
+      this.micWanted = false;
+      const rec = this.recog;
+      // stop() still delivers the last words before the session ends
+      if (rec) { try { rec.stop(); } catch { this.stopMic(); } } else this.hearing.set(false);
+      return;
+    }
+    if (!this.speech || this.busy() === 'chat') return;
+    this.micWanted = true;
+    this.micQuickEnds = 0;
+    if (this.micSession()) this.hearing.set(true);
+    else { this.micWanted = false; this.toast.error(this.tr('fp.co.mic_error')); }
+  }
+
+  /** One listening session of the browser, added after what the message box already holds. */
+  private micSession(): boolean {
+    const rec = new this.speech(), before = this.chatText().trim();
+    rec.lang = this.speechLang();
+    rec.interimResults = true;
+    rec.continuous = true;
+    rec.maxAlternatives = 1;
+    rec.onresult = (ev: any) => {
+      if (this.recog !== rec) return;
+      let said = '';
+      for (let i = 0; i < ev.results.length; i++) said += ev.results[i][0].transcript;
+      said = said.replace(/\s+/g, ' ').trim();
+      if (said) this.micQuickEnds = 0;
+      this.chatText.set(((before && said ? before + ' ' : before) + said).slice(0, CHAT_MAX));
+    };
+    rec.onerror = (ev: any) => {
+      if (this.recog !== rec) return;
+      // silence and our own stops are no reason to give up; anything else is
+      if (ev.error === 'no-speech' || ev.error === 'aborted') return;
+      this.micWanted = false;
+      this.toast.error(this.tr(ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'fp.co.mic_denied' : 'fp.co.mic_error'));
+    };
+    rec.onend = () => {
+      if (this.recog !== rec) return;
+      this.recog = null;
+      // the browser ended the session by itself (a pause, a time limit): listen again, unless it keeps ending at once
+      if (this.micWanted && this.chatOpen() && this.busy() !== 'chat') {
+        this.micQuickEnds = Date.now() - this.micStarted < 1500 ? this.micQuickEnds + 1 : 0;
+        if (this.micQuickEnds < 5 && this.micSession()) return;
+        if (this.micQuickEnds >= 5) this.toast.error(this.tr('fp.co.mic_error'));
+      }
+      this.micWanted = false;
+      this.hearing.set(false);
+    };
+    try {
+      rec.start();
+      this.recog = rec;
+      this.micStarted = Date.now();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Stops listening at once and drops what was not written yet. */
+  private stopMic(): void {
+    this.micWanted = false;
+    const rec = this.recog;
+    this.recog = null;
+    this.hearing.set(false);
+    if (!rec) return;
+    try { rec.abort(); } catch { /* already stopped */ }
+  }
+
+  /** The language to listen for: the app's language, in the browser's own regional form when they agree. */
+  private speechLang(): string {
+    const lang = this.i18n.currentLang(), own = typeof navigator !== 'undefined' ? navigator.language || '' : '';
+    return own.toLowerCase().indexOf(lang + '-') === 0 ? own : lang === 'fr' ? 'fr-FR' : lang === 'ar' ? 'ar-SA' : 'en-US';
+  }
+
+  clearChat(): void {
+    if (this.busy() === 'chat') return;
+    this.chat.set([]);
+    this.refs = newRefs();
+  }
+
+  /** Sends what was typed, with what is on the sheet, and carries out the edits that come back. */
+  sendChat(): void {
+    const text = this.chatText().trim().slice(0, CHAT_MAX);
+    if (text.length < 2 || this.busy()) return;
+    this.stopMic();
+    if (!this.auth.token) { this.authModal.open(() => this.sendChat()); return; }
+    const history: CopilotTurn[] = this.chat().filter((m) => !m.error).slice(-10).map((m) => ({
+      role: m.who === 'me' ? 'user' as const : 'assistant' as const,
+      text: (m.text + (m.undone ? ' [the user undid these changes]' : m.did ? ` [${m.did}]` : '')).slice(0, m.who === 'me' ? 2000 : 700),
+    }));
+    this.chat.update((l) => [...l, { who: 'me', text }]);
+    this.chatText.set('');
+    this.busy.set('chat');
+    this.scrollChat();
+    this.askCopilot(text, history, null, { who: 'ai', text: '', done: 0, failed: 0, did: '' }, false);
+  }
+
+  /**
+   * One round with the copilot. When some edits of the first answer cannot be carried out, the ones that can
+   * are kept and the model is told once what went wrong (`retry`), so it can put it right. `msg` gathers what
+   * was done over both rounds; `reshaped` says the drawing changed size.
+   */
+  private askCopilot(text: string, history: CopilotTurn[], retry: { ops: string; problems: string[] } | null, msg: ChatMsg, reshaped: boolean): void {
+    const s = this.sel(), scene = buildScene(this.plan, this.floorIndex(), s && s.t !== 'bg' ? s.id : null, this.refs);
+    this.store.copilot(text, history, scene, retry).subscribe({
+      next: (r) => {
+        this.chatLeft.set(typeof r.left === 'number' ? r.left : null);
+        if (r.brief) {
+          // a whole new home: drawn like "generate", and one undo step like any other answer
+          let plan: Plan | null = null;
+          try { plan = planFromBrief(r.brief, this.tr('fp.new_title')); } catch { plan = null; }
+          if (!plan || !plan.floors.some((f) => f.rooms.length)) { this.endChat({ who: 'ai', text: this.tr('fp.ai.failed'), error: true }, false, false); return; }
+          this.plan = plan;
+          this.refs = newRefs();
+          this.floorIndex.set(0);
+          this.sel.set(null);
+          this.endChat({ who: 'ai', text: r.say || this.tr('fp.ai.done'), done: 1, did: 'drew a whole new home on the sheet' }, true, true);
+          return;
+        }
+        if (r.storey) {
+          // one more storey with its rooms, laid out by the generator on the outline of the floor below
+          let floor: PlanFloor | null = null;
+          try { floor = this.plan.floors.length < 8 ? storeyFromBrief(this.plan, r.storey.floor) : null; } catch { floor = null; }
+          if (!floor || !floor.rooms.length) { this.endChat({ who: 'ai', text: this.tr('fp.ai.failed'), error: true }, false, false); return; }
+          this.plan.floors.push(floor);
+          this.floorIndex.set(this.plan.floors.length - 1);
+          this.sel.set(null);
+          this.endChat({ who: 'ai', text: r.say || this.tr('fp.co.ok'), done: 1, did: `drew a new storey "${floor.name}" with ${floor.rooms.length} rooms` }, true, true);
+          return;
+        }
+        if (r.designFailed) { this.endChat({ who: 'ai', text: this.tr('fp.ai.failed'), error: true }, false, false); return; }
+        const ops = Array.isArray(r.ops) ? r.ops : [];
+        let out: ApplyOutcome;
+        try { out = applyOps(this.plan, ops, this.refs, this.floorIndex()); } catch { out = { results: [], done: 0, failed: ops.length, floorIndex: this.floorIndex() }; }
+        if (out.floorIndex !== this.floorIndex()) { this.floorIndex.set(out.floorIndex); this.sel.set(null); reshaped = true; }
+        if (!this.selObject()) this.sel.set(null);
+        this.rev.update((v) => v + 1);
+        const did = out.results.filter((x) => x.ok).map((x) => x.op + (x.note ? `: ${x.note}` : '')).join('; ');
+        msg = { ...msg, text: r.say || msg.text, done: (msg.done ?? 0) + out.done, failed: out.failed, did: [msg.did, did].filter(Boolean).join('; ').slice(0, 400) };
+        reshaped = reshaped || out.results.some((x) => x.ok && RESHAPING.includes(x.op));
+        if (out.failed && !retry) {
+          this.askCopilot(text, history, { ops: JSON.stringify(ops).slice(0, 6000), problems: problemsOf(ops, out.results) }, msg, reshaped);
+          return;
+        }
+        this.endChat({ ...msg, text: msg.text || this.tr(msg.done ? 'fp.co.ok' : 'fp.co.error') }, true, reshaped);
+      },
+      error: (e) => {
+        // the second round failed: what the first one drew stands
+        if (retry) { this.endChat({ ...msg, text: msg.text || this.tr('fp.co.error'), failed: retry.problems.length }, true, reshaped); return; }
+        this.endChat({ who: 'ai', text: this.tr(e?.status === 429 ? 'fp.co.limit' : e?.status === 422 ? 'fp.co.blocked' : 'fp.co.error'), error: true }, false, false);
+      },
+    });
+  }
+
+  /** Ends a turn: the answer goes into the chat and what it changed becomes one undo step. */
+  private endChat(msg: ChatMsg, changed: boolean, reshaped: boolean): void {
+    this.busy.set(null);
+    if (changed) {
+      const was = this.last;
+      this.commit();
+      if (this.last !== was) msg.after = this.last;
+      if (reshaped && this.mode() === '2d') this.fit();
+    }
+    this.chat.update((l) => [...l, msg]);
+    this.scrollChat();
+  }
+
+  /** An answer can be undone from the chat while its changes are still the last thing done to the plan. */
+  canUndoMsg(m: ChatMsg): boolean {
+    this.rev();
+    return !!m.after && !m.undone && m.after === this.last && this.busy() !== 'chat';
+  }
+
+  undoMsg(m: ChatMsg): void {
+    if (!this.canUndoMsg(m)) return;
+    this.undo();
+    m.undone = true;
+    this.chat.update((l) => [...l]);
+    this.fit();
+  }
+
+  private scrollChat(): void {
+    setTimeout(() => { const el = this.chatLog?.nativeElement; if (el) el.scrollTop = el.scrollHeight; }, 40);
+  }
+
   // ── files ───────────────────────────────────────────────────────────────────────────────────────────
 
   private sheet(): { svg: string; w: number; h: number } {
@@ -1503,15 +1924,25 @@ export class FloorPlanPage implements OnDestroy {
     const host = this.host3d?.nativeElement;
     if (!this.stage3d || !host) return;
     const background = getComputedStyle(host).getPropertyValue('--hs-cloth').trim() || '#f2f1ec';
-    this.stage3d.show(this.plan, this.floorIndex(), { below: this.below(), background, keepView });
+    this.stage3d.show(this.plan, this.floorIndex(), { below: this.below(), background, keepView, walls: this.walls(), sunset: this.sunset(), finishes: this.finishes(), names: this.names() });
   }
 
-  view3d(kind: 'reset' | 'top' | 'below' | 'photo'): void {
+  view3d(kind: 'reset' | 'top' | 'below' | 'photo' | 'sunset' | 'finishes' | 'names'): void {
     if (!this.stage3d) return;
     if (kind === 'reset') this.stage3d.resetView();
     else if (kind === 'top') this.stage3d.topView();
     else if (kind === 'below') { this.below.update((v) => !v); this.refresh3d(false); }
+    else if (kind === 'sunset') { this.sunset.update((v) => !v); this.refresh3d(true); }
+    else if (kind === 'finishes') { this.finishes.update((v) => !v); this.refresh3d(true); }
+    else if (kind === 'names') { this.names.update((v) => !v); this.refresh3d(true); }
     else fetch(this.stage3d.snapshot()).then((r) => r.blob()).then((b) => saveFile(b, this.name('png').replace('.png', '-3d.png'))).catch(() => this.toast.error(this.tr('fp.t.export_failed')));
+  }
+
+  /** 3D: shows the walls another way; the view stays where it is. */
+  setWalls(mode: WallMode): void {
+    if (this.walls() === mode) return;
+    this.walls.set(mode);
+    this.refresh3d(true);
   }
 
   // ── keyboard ────────────────────────────────────────────────────────────────────────────────────────
@@ -1585,7 +2016,7 @@ export class FloorPlanPage implements OnDestroy {
   }
 
   back(): void { this.router.navigateByUrl('/tabs/home'); }
-  closeDialog(): void { if (this.busy() !== 'ai') this.dialog.set(null); }
+  closeDialog(): void { if (this.busy() !== 'ai' && this.busy() !== 'import') this.dialog.set(null); }
   catName(c: SymbolCat): string { return this.tr('fp.cat.' + c); }
   trackField = (_: number, f: Field) => f.key;
 }

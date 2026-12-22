@@ -46,6 +46,8 @@ export interface RenderOpt {
   /** the floor below, drawn as a faint outline */
   ghost?: PlanFloor | null;
   background?: boolean;
+  /** the picture laid over the plan instead of under it, to compare the two */
+  backgroundOver?: boolean;
   /** room labels show the name above the area */
   names: boolean;
   /** wall lengths written inside every room */
@@ -261,10 +263,9 @@ export function noteSvg(n: PlanNote, o: RenderOpt): string {
 /** The whole floor, ready to go inside an <svg> whose user units are centimetres. */
 export function renderFloor(plan: Plan, floor: PlanFloor, o: RenderOpt): string {
   let out = '';
-  if (o.background && floor.bg) {
-    const b = floor.bg;
-    out += `<image href="${esc(b.src)}" x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.h)}" opacity="${f(b.opacity)}" preserveAspectRatio="none"/>`;
-  }
+  const b = o.background && floor.bg && (!floor.bg.ref || o.backgroundOver) ? floor.bg : undefined;
+  const picture = b ? `<image href="${esc(b.src)}" x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.h)}" opacity="${f(b.opacity)}" preserveAspectRatio="none"/>` : '';
+  if (!o.backgroundOver) out += picture;
   if (o.ghost) {
     out += o.ghost.rooms.map((r) => `<path d="${poly(offsetPoly(r.pts, plan.wallThick))}" fill="none" stroke="${o.ink.ghost}" stroke-width="1.6" stroke-dasharray="9 7"/>`).join('');
   }
@@ -279,6 +280,7 @@ export function renderFloor(plan: Plan, floor: PlanFloor, o: RenderOpt): string 
   out += wallLengths(floor, o);
   if (o.dims) out += dimensions(plan, floor, o);
   if (o.notes) out += floor.notes.map((n) => noteSvg(n, o)).join('');
+  if (o.backgroundOver) out += picture;
   return out;
 }
 
@@ -308,7 +310,7 @@ export function floorBounds(plan: Plan, floor: PlanFloor, o: { dims: boolean; fo
       pts.push({ x: n.x - half, y: n.y - 24 }, { x: n.x + half, y: n.y + 24 });
     } else pts.push({ x: n.x2, y: n.y2 });
   }
-  if (o.background && floor.bg) pts.push({ x: floor.bg.x, y: floor.bg.y }, { x: floor.bg.x + floor.bg.w, y: floor.bg.y + floor.bg.h });
+  if (o.background && floor.bg && !floor.bg.ref) pts.push({ x: floor.bg.x, y: floor.bg.y }, { x: floor.bg.x + floor.bg.w, y: floor.bg.y + floor.bg.h });
   if (!pts.length) return { x0: -350, y0: -250, x1: 350, y1: 250 };
   return bbox(pts);
 }

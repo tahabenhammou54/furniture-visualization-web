@@ -3,7 +3,19 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { Plan, Units, isPlan, repairPlan } from '../floor-plan/plan-model';
-import type { PlanBrief } from '../floor-plan/plan-generate';
+import type { BriefFloor, PlanBrief } from '../floor-plan/plan-generate';
+import type { CopilotOp, Scene } from '../floor-plan/plan-copilot';
+import type { PlanReading } from '../floor-plan/plan-import';
+
+/** One turn of the chat with the copilot, as the server is reminded of it. */
+export interface CopilotTurn { role: 'user' | 'assistant'; text: string }
+/** What the copilot answers: a reply with the edits to make, or the brief of a whole new home or of one more storey. */
+export interface CopilotReply { say: string; ops: CopilotOp[]; brief?: PlanBrief; storey?: { name: string; floor: BriefFloor }; designFailed?: boolean; left: number }
+
+/** Where the reading of a plan picture stands: asked again every few seconds until it is ready. */
+export interface PlanImportState { id: string; status: 'reading' | 'ready' | 'failed'; reading?: PlanReading; error?: string; cached?: boolean; left?: number }
+/** Pictures the account can still have read in these 30 days. */
+export interface PlanImportQuota { plan: string; used: number; limit: number; remaining: number }
 
 /** A saved plan as the list shows it. */
 export interface SavedPlan { _id: string; title: string; floors: number; rooms: number; areaM2: number; updatedAt: string }
@@ -64,6 +76,29 @@ export class FloorPlanService {
   generate(prompt: string, furnish: boolean): Observable<{ brief: PlanBrief; left: number }> {
     return this.http.post<{ brief: PlanBrief; left: number }>(`${this.api}/generate`, { prompt, furnish });
   }
+
+  /**
+   * One message to the copilot, with what is on the sheet and the last turns of the chat. `retry` holds the edits
+   * of the first answer that could not be carried out, for one correction round. Needs an account.
+   */
+  copilot(message: string, history: CopilotTurn[], scene: Scene, retry: { ops: string; problems: string[] } | null): Observable<CopilotReply> {
+    return this.http.post<CopilotReply>(`${this.api}/copilot`, { message, history, scene, retry });
+  }
+
+  /**
+   * A picture of an existing floor plan → the start of its reading. The reading takes two to three minutes:
+   * ask `importState` until it is ready. The same picture sent again answers with the reading already made.
+   * Needs an account.
+   */
+  importPlan(file: File, areaM2: number | null): Observable<PlanImportState> {
+    const fd = new FormData();
+    fd.append('image', file, file.name);
+    if (areaM2) fd.append('areaM2', String(areaM2));
+    return this.http.post<PlanImportState>(`${this.api}/import`, fd);
+  }
+
+  importState(id: string): Observable<PlanImportState> { return this.http.get<PlanImportState>(`${this.api}/import/${id}`); }
+  importQuota(): Observable<PlanImportQuota> { return this.http.get<PlanImportQuota>(`${this.api}/import/quota`); }
 
   loadDraft(): PlanDraft | null {
     try {

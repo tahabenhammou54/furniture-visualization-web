@@ -7,6 +7,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import { freeFused, fuseParts } from './fuse-parts';
+import { PHONE, SHADOW_MAP, SKY, weakGraphics } from './stage-look';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { floorPhoto, floorTexture } from './floor-materials';
 import { ApartmentDesign, ApartmentSpec, AptDetected, AptFurniture, AptOpening, AptRoom, AptWall, FloorId, FurnitureId, FurnitureModel } from '../models/apartment.model';
@@ -79,10 +80,6 @@ const HOST_FIRST: Partial<Record<FurnitureId, FurnitureId[]>> = {
   'plant-small': ['side-table', 'sideboard', 'dresser', 'desk', 'console-table', 'tv-unit'],
 };
 const TABLES = new Set<FurnitureId>(['dining-table', 'round-table', 'desk', 'kitchen-island', 'coffee-table', 'kitchen-counter']);
-const SKY: Record<TimeOfDay, { bg: string; sun: number; sunI: number; hemiI: number; hemi: number; dir: [number, number, number] }> = {
-  day: { bg: '#efede6', sun: 0xfff1e0, sunI: 2.0, hemiI: 1.0, hemi: 0xfffaf2, dir: [0.35, 1.0, 0.25] },
-  golden: { bg: '#f2e8d9', sun: 0xffc994, sunI: 2.3, hemiI: 0.8, hemi: 0xfff1e2, dir: [0.95, 0.38, 0.3] },
-};
 
 /**
  * Light inside the home when it is walked: the roof is on, so the sun only comes in through the windows (and
@@ -153,17 +150,6 @@ function lawnTexture(): THREE.CanvasTexture {
   return lawn.clone();
 }
 
-/** A computer that draws without a real graphics card, or with an older built-in one. */
-function weakGraphics(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
-  try {
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
-    return /swiftshader|llvmpipe|software|basic render/i.test(name) || (/intel/i.test(name) && !/arc|iris\(r\) xe|iris xe/i.test(name));
-  } catch {
-    return false;
-  }
-}
-
 let contact: THREE.CanvasTexture | null = null;
 /** The soft shadow under a piece of furniture: solid in the middle third, fading out over the outer thirds. */
 function contactTexture(): THREE.CanvasTexture {
@@ -188,11 +174,6 @@ function contactTexture(): THREE.CanvasTexture {
   return contact;
 }
 
-/** A phone: a finger is the main pointer and the screen is small. */
-const PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
-  && Math.min(window.screen?.width ?? 9999, window.screen?.height ?? 9999) < 820;
-/** Shadow map size for each quality level. */
-const SHADOW_MAP = [4096, 2048, 1024] as const;
 
 export class ApartmentEngine {
   private renderer: THREE.WebGLRenderer;

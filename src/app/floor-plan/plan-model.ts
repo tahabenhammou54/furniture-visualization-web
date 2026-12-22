@@ -78,7 +78,11 @@ export interface PlanNote {
 }
 
 /** A picture to trace over (a scanned plan). */
-export interface PlanBackground { src: string; x: number; y: number; w: number; h: number; opacity: number }
+/**
+ * A picture on the sheet. One to trace lies under the plan. `ref` marks the picture a floor was read from: it is
+ * shown only while it is selected, laid over the plan to compare the two, and never goes into an export.
+ */
+export interface PlanBackground { src: string; x: number; y: number; w: number; h: number; opacity: number; ref?: boolean }
 
 export interface PlanFloor {
   id: string;

@@ -18,7 +18,7 @@ export interface PlanBrief { title: string; floors: BriefFloor[] }
 
 const SIDES: BriefSide[] = ['N', 'E', 'S', 'W'];
 const OPPOSITE: Record<BriefSide, BriefSide> = { N: 'S', S: 'N', E: 'W', W: 'E' };
-const FLOOR_COLOR: Record<string, string> = {
+export const FLOOR_COLOR: Record<string, string> = {
   living: '#f3eee2', kitchen: '#e3ebe4', dining: '#e9e2d0', bedroom: '#f0e2d8', bathroom: '#dfe8ee', toilet: '#dfe8ee', hall: '#ece6f0',
   office: '#f4f1d6', storage: '#dcdfe2', laundry: '#c9d6df', garage: '#dcdfe2', balcony: '#cfd8c4',
 };
@@ -160,9 +160,9 @@ function buildFloor(plan: Plan, brief: BriefFloor): PlanFloor {
 
   // ── furniture ──
   const placed: { room: number; box: Box; item: PlanItem; wall: BriefSide | 'C' }[] = [];
-  for (const it of brief.items) {
+  const place = (it: BriefItem): boolean => {
     const sym = SYMBOL[it.sym], r = rs[it.room];
-    if (!sym || !r) continue;
+    if (!sym || !r) return false;
     const inner: Box = { x0: r.x + half + 2, y0: r.y + half + 2, x1: r.x + r.w - half - 2, y1: r.y + r.d - half - 2 };
     const rw = inner.x1 - inner.x0, rd = inner.y1 - inner.y0;
     let w = sym.w, d = sym.d, wall = it.wall, rot = wall === 'N' ? 0 : wall === 'E' ? 90 : wall === 'S' ? 180 : wall === 'W' ? 270 : it.rot;
@@ -181,9 +181,9 @@ function buildFloor(plan: Plan, brief: BriefFloor): PlanFloor {
     const turned = rot === 90 || rot === 270;
     // along the wall the piece stands against (or across the room for a free one) there must be room for it
     const run = wall === 'C' ? (turned ? rd : rw) : wall === 'N' || wall === 'S' ? rw : rd, deep = wall === 'C' ? (turned ? rw : rd) : wall === 'N' || wall === 'S' ? rd : rw;
-    if (w > run) { if (!STRETCHY.has(it.sym) || run < sym.w * 0.55) continue; w = Math.floor(run / 5) * 5; }
-    if (d > deep) { if (!sym.under) continue; d = deep; }
-    if (sym.under) { w = Math.min(w, run - 40); d = Math.min(d, deep - 40); if (w < 80 || d < 60) continue; }
+    if (w > run) { if (!STRETCHY.has(it.sym) || run < sym.w * 0.55) return false; w = Math.floor(run / 5) * 5; }
+    if (d > deep) { if (!sym.under) return false; d = deep; }
+    if (sym.under) { w = Math.min(w, run - 40); d = Math.min(d, deep - 40); if (w < 80 || d < 60) return false; }
     const bw = turned ? d : w, bd = turned ? w : d;
 
     // a nightstand goes right beside the bed that stands on the same wall
@@ -231,11 +231,35 @@ function buildFloor(plan: Plan, brief: BriefFloor): PlanFloor {
         }
       }
     }
-    if (!spot) continue;
+    if (!spot) return false;
     const item: PlanItem = { id: uid(), sym: it.sym, x: Math.round(spot[0]), y: Math.round(spot[1]), w, d, h: sym.h, rot };
     floor.items.push(item);
     placed.push({ room: it.room, box: boxAt(item.x, item.y), item, wall });
+    return true;
+  };
+  for (const it of brief.items) {
+    // stairs that find no place the way they were asked are tried turned a quarter: a storey without them is of no use
+    if (!place(it) && it.sym === 'stairs') {
+      const rot = it.wall === 'N' ? 0 : it.wall === 'E' ? 90 : it.wall === 'S' ? 180 : it.wall === 'W' ? 270 : it.rot;
+      place({ ...it, wall: 'C', rot: (rot + 90) % 360 });
+    }
   }
+  return floor;
+}
+
+/**
+ * One more storey from a brief, for a plan that is already drawn (the copilot's "add a floor with these
+ * rooms"): set on top, with its corner on the corner of the storey below.
+ */
+export function storeyFromBrief(plan: Plan, brief: BriefFloor): PlanFloor {
+  const floor = buildFloor(plan, brief), below = [...plan.floors].reverse().find((f) => f.rooms.length), top = plan.floors[plan.floors.length - 1];
+  if (top) floor.height = top.height;
+  if (!below) return floor;
+  const xs: number[] = [], ys: number[] = [];
+  for (const r of below.rooms) for (const p of r.pts) { xs.push(p.x); ys.push(p.y); }
+  const dx = Math.min(...xs) - plan.snap / 2, dy = Math.min(...ys) - plan.snap / 2;
+  for (const r of floor.rooms) r.pts = r.pts.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+  for (const i of floor.items) { i.x += dx; i.y += dy; }
   return floor;
 }
 

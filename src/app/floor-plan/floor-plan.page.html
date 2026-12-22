@@ -54,7 +54,7 @@
       }
     </div>
 
-    <div class="fp-body">
+    <div class="fp-body" [class.has-chat]="chatOpen()">
 
       <!-- ── action rail: changes with the selection ── -->
       <nav class="fp-rail" [attr.aria-label]="'fp.actions' | t">
@@ -64,6 +64,9 @@
           @if (plan.floors.length > 1) {
             <button type="button" class="fp-act" [class.is-on]="below()" (click)="view3d('below')"><ion-icon name="layers-outline"></ion-icon><span>{{ 'fp.a.below' | t }}</span></button>
           }
+          <button type="button" class="fp-act" [class.is-on]="sunset()" [attr.aria-pressed]="sunset()" (click)="view3d('sunset')"><ion-icon name="sunny-outline"></ion-icon><span>{{ 'fp.a.sunset' | t }}</span></button>
+          <button type="button" class="fp-act" [class.is-on]="finishes()" [attr.aria-pressed]="finishes()" (click)="view3d('finishes')"><ion-icon name="reorder-four-outline"></ion-icon><span>{{ 'fp.a.finishes' | t }}</span></button>
+          <button type="button" class="fp-act" [class.is-on]="names()" [attr.aria-pressed]="names()" (click)="view3d('names')"><ion-icon name="text-outline"></ion-icon><span>{{ 'fp.a.names' | t }}</span></button>
           <button type="button" class="fp-act" (click)="view3d('photo')"><ion-icon name="camera-outline"></ion-icon><span>{{ 'fp.a.photo' | t }}</span></button>
         } @else {
           @for (a of actions(); track a.id) {
@@ -111,7 +114,19 @@
 
         <div #host3d class="fp-3d" [hidden]="mode() !== '3d'"></div>
 
-        @if (mode() === '2d' && empty() && !tool()) {
+        @if (mode() === '3d') {
+          <!-- how the walls are shown: the way to see into the rooms without going in -->
+          <div class="fp-walls" role="group" [attr.aria-label]="'fp.w3.label' | t">
+            <span class="st-lab">{{ 'fp.w3.label' | t }}</span>
+            <div class="st-seg">
+              @for (w of wallModes; track w) {
+                <button type="button" class="st-seg__btn" [class.is-on]="walls() === w" [attr.aria-pressed]="walls() === w" [title]="'fp.w3.' + w + '_h' | t" (click)="setWalls(w)">{{ 'fp.w3.' + w | t }}</button>
+              }
+            </div>
+          </div>
+        }
+
+        @if (mode() === '2d' && empty() && !tool() && !chatOpen()) {
           <div class="fp-start">
             <span class="st-lab">{{ 'fp.start_lab' | t }}</span>
             <h2>{{ 'fp.start_title' | t }}</h2>
@@ -120,6 +135,8 @@
               <button type="button" class="st-btn fp-start__ai" (click)="resumeDraft()"><ion-icon name="refresh-outline"></ion-icon>{{ 'fp.start_resume' | t }} · {{ r.plan.title }}</button>
             }
             <button type="button" class="st-btn st-btn--flare fp-start__ai" (click)="openAi()"><ion-icon name="sparkles-outline"></ion-icon>{{ 'fp.start_ai' | t }}</button>
+            <button type="button" class="st-btn fp-start__ai" (click)="toggleChat(true)"><ion-icon name="chatbubble-ellipses-outline"></ion-icon>{{ 'fp.start_copilot' | t }}</button>
+            <button type="button" class="st-btn fp-start__ai" (click)="openImport()"><ion-icon name="images-outline"></ion-icon>{{ 'fp.start_import' | t }}</button>
             <div class="fp-start__grid">
               <button type="button" class="st-btn" (click)="quick('room-rect')"><ion-icon name="add-outline"></ion-icon>{{ 'fp.start_room' | t }}</button>
               <button type="button" class="st-btn st-btn--ghost" (click)="quick('draw-room')"><ion-icon name="create-outline"></ion-icon>{{ 'fp.sym.draw-room' | t }}</button>
@@ -175,10 +192,66 @@
 
         @if (busy() === '3d' || busy() === 'open' || busy() === 'export') { <div class="fp-busy"><div class="st-spin"></div></div> }
 
+        @if (!chatOpen()) {
+          <button type="button" class="fp-copilot" (click)="toggleChat(true)">
+            <ion-icon name="chatbubble-ellipses-outline"></ion-icon><span>{{ 'fp.co.title' | t }}</span>
+          </button>
+        }
+
         <button type="button" class="fp-fab" (click)="libOpen.set(!libOpen())" [attr.aria-label]="'fp.library' | t">
           <ion-icon [name]="libOpen() ? 'close-outline' : 'add-outline'"></ion-icon>
         </button>
       </div>
+
+      <!-- ── copilot: a chat that changes the plan; it takes the library's place while it is open ── -->
+      @if (chatOpen()) {
+        <aside class="fp-chat" [attr.aria-label]="'fp.co.title' | t">
+          <header class="fp-chat__head">
+            <ion-icon name="sparkles-outline"></ion-icon>
+            <strong>{{ 'fp.co.title' | t }}</strong>
+            <span class="fp-grow"></span>
+            @if (chat().length) {
+              <button type="button" class="fp-ico" (click)="clearChat()" [disabled]="busy() === 'chat'" [title]="'fp.co.clear' | t" [attr.aria-label]="'fp.co.clear' | t"><ion-icon name="refresh-outline"></ion-icon></button>
+            }
+            <button type="button" class="fp-ico" (click)="toggleChat(false)" [attr.aria-label]="'fp.close' | t"><ion-icon name="close-outline"></ion-icon></button>
+          </header>
+          <div class="fp-chat__log" #chatLog aria-live="polite">
+            @if (!chat().length) {
+              <p class="fp-chat__intro">{{ 'fp.co.intro' | t }}</p>
+              <div class="fp-ai__examples">
+                @for (k of chatIdeas(); track k) {
+                  <button type="button" class="fp-ai__example" (click)="useChatIdea(k)" [disabled]="busy() === 'chat'">{{ k | t }}</button>
+                }
+              </div>
+            }
+            @for (m of chat(); track $index) {
+              <div class="fp-msg" [class.fp-msg--me]="m.who === 'me'" [class.fp-msg--error]="m.error">
+                <p>{{ m.text }}</p>
+                @if (m.who === 'ai' && (m.done || m.failed)) {
+                  <div class="fp-msg__meta">
+                    @if (m.undone) { <span>{{ 'fp.co.undone' | t }}</span> } @else if (m.done) { <span class="hs-num">{{ m.done }} {{ (m.done === 1 ? 'fp.co.done1' : 'fp.co.done') | t }}</span> }
+                    @if (m.failed && !m.undone) { <span class="fp-msg__warn hs-num">{{ m.failed }} {{ 'fp.co.failed' | t }}</span> }
+                    @if (canUndoMsg(m)) { <button type="button" (click)="undoMsg(m)"><ion-icon name="arrow-undo-outline"></ion-icon>{{ 'fp.undo' | t }}</button> }
+                  </div>
+                }
+              </div>
+            }
+            @if (busy() === 'chat') { <div class="fp-msg fp-msg--wait"><span class="st-spin fp-ai__spin"></span>{{ 'fp.co.thinking' | t }}</div> }
+          </div>
+          <form class="fp-chat__form" (submit)="$event.preventDefault(); sendChat()">
+            <textarea #chatInput rows="2" [attr.maxlength]="chatMax" [value]="chatText()" (input)="chatText.set(fieldValue($event))" (keydown)="onChatKey($event)"
+                      [placeholder]="(hearing() ? 'fp.co.listening' : 'fp.co.placeholder') | t" [attr.aria-label]="'fp.co.title' | t" autocomplete="off"></textarea>
+            @if (canSpeak) {
+              <button type="button" class="fp-chat__mic" [class.is-on]="hearing()" (click)="toggleMic()" [disabled]="busy() === 'chat'" [attr.aria-pressed]="hearing()"
+                      [title]="(hearing() ? 'fp.co.mic_stop' : 'fp.co.mic') | t" [attr.aria-label]="(hearing() ? 'fp.co.mic_stop' : 'fp.co.mic') | t"><ion-icon [name]="hearing() ? 'stop-outline' : 'mic-outline'"></ion-icon></button>
+            }
+            <button type="submit" class="fp-chat__send" [disabled]="busy() === 'chat' || chatText().trim().length < 2" [title]="'fp.co.send' | t" [attr.aria-label]="'fp.co.send' | t"><ion-icon name="send-outline"></ion-icon></button>
+          </form>
+          <p class="fp-chat__note">
+            @if (chatText().length > chatMax - 400) { <span class="hs-num" [class.fp-msg__warn]="chatText().length >= chatMax">{{ chatText().length }} / {{ chatMax }}</span> } @else if (chatLeft() !== null && chatLeft()! <= 10) { <span class="hs-num">{{ chatLeft() }} {{ 'fp.co.left' | t }}</span> } @else { {{ (auth.token ? 'fp.co.note' : 'fp.co.signin') | t }} }
+          </p>
+        </aside>
+      }
 
       <!-- ── library ── -->
       <aside class="fp-lib" [class.is-open]="libOpen()">
@@ -421,9 +494,50 @@
               <p class="st-hint fp-modal__note">{{ (busy() === 'ai' ? 'fp.ai.wait' : auth.token ? 'fp.ai.note' : 'fp.ai.signin') | t }}</p>
             }
 
+            @case ('import') {
+              <p class="fp-ai__text">{{ 'fp.im.text' | t }}</p>
+              <button type="button" class="fp-im__drop" [class.has-file]="impPreview()" (click)="planFile.click()" [disabled]="busy() === 'import'">
+                @if (impPreview()) {
+                  <img [src]="impPreview()" alt="">
+                  <span>{{ impFile()?.name }}</span>
+                  <small>{{ 'fp.im.change' | t }}</small>
+                } @else {
+                  <ion-icon name="images-outline"></ion-icon>
+                  <strong>{{ 'fp.im.pick' | t }}</strong>
+                  <small>{{ 'fp.im.formats' | t }}</small>
+                }
+              </button>
+              <label class="fp-row fp-im__area">
+                <span>{{ 'fp.im.area' | t }}</span>
+                <input [value]="impArea()" (input)="impArea.set(fieldValue($event))" inputmode="decimal" autocomplete="off" maxlength="8" placeholder="85" [disabled]="busy() === 'import'">
+              </label>
+              <p class="st-hint fp-im__hint">{{ 'fp.im.area_h' | t }}</p>
+              <label class="fp-check fp-ai__check"><input type="checkbox" [checked]="impKeep()" (change)="impKeep.set(fieldChecked($event))" [disabled]="busy() === 'import'"><span>{{ 'fp.im.keep' | t }}</span></label>
+              @if (!empty()) {
+                <div class="st-lab fp-modal__lab">{{ 'fp.im.as' | t }}</div>
+                <div class="st-seg" role="group" [attr.aria-label]="'fp.im.as' | t">
+                  <button type="button" class="st-seg__btn" [class.is-on]="impAs() === 'new'" [attr.aria-pressed]="impAs() === 'new'" (click)="impAs.set('new')" [disabled]="busy() === 'import'">{{ 'fp.im.as_new' | t }}</button>
+                  <button type="button" class="st-seg__btn" [class.is-on]="impAs() === 'floor'" [attr.aria-pressed]="impAs() === 'floor'" (click)="impAs.set('floor')" [disabled]="busy() === 'import'">{{ 'fp.im.as_floor' | t }}</button>
+                </div>
+              }
+              @if (impError()) { <p class="fp-ai__error" role="alert">{{ impError() }}</p> }
+              <div class="fp-ai__foot">
+                <button type="button" class="st-btn st-btn--flare" (click)="importPlan()" [disabled]="busy() === 'import'">
+                  @if (busy() === 'import') { <span class="st-spin fp-ai__spin"></span>{{ 'fp.im.busy' | t }} <span class="hs-num">{{ impClock() }}</span> } @else { <ion-icon name="images-outline"></ion-icon>{{ 'fp.im.go' | t }} }
+                </button>
+                @if (busy() === 'import') {
+                  <button type="button" class="st-btn st-btn--ghost" (click)="stopImport()">{{ 'fp.im.stop' | t }}</button>
+                } @else if (impQuota(); as q) {
+                  <span class="st-hint hs-num">{{ q.remaining }} / {{ q.limit }} {{ 'fp.im.left' | t }}</span>
+                }
+              </div>
+              @if (busy() === 'import') { <div class="fp-im__bar" aria-hidden="true"><i [style.width.%]="impProgress()"></i></div> }
+              <p class="st-hint fp-modal__note">{{ (busy() === 'import' ? 'fp.im.wait' : auth.token ? 'fp.im.note' : 'fp.im.signin') | t }}</p>
+            }
+
             @case ('help') {
               <div class="fp-help">
-                @for (h of ['ai', 'room', 'wall', 'door', 'item', 'measure', 'floors', 'trace', 'export']; track h) {
+                @for (h of ['ai', 'copilot', 'import', 'room', 'wall', 'door', 'item', 'measure', 'floors', 'trace', 'export']; track h) {
                   <div><strong>{{ 'fp.h.' + h | t }}</strong><span>{{ 'fp.h.' + h + '_d' | t }}</span></div>
                 }
               </div>
@@ -442,4 +556,5 @@
 
   <input #bgFile type="file" accept="image/png,image/jpeg,image/webp" hidden (change)="onBackground($event)">
   <input #importFile type="file" accept=".json,application/json" hidden (change)="onImport($event)">
+  <input #planFile type="file" accept="image/png,image/jpeg,image/webp" hidden (change)="onImportPicture($event)">
 </ion-content>
