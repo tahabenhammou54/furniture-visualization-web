@@ -50,64 +50,74 @@
             <button type="button" class="btn" (click)="goToApp()">Start designing free <span class="arr">→</span></button>
             <a href="#process" class="btn btn--ghost" (click)="go('process', $event)">See how it works</a>
           </div>
-          <dl class="hero-meta">
-            <div class="row"><dt class="k">Starts from</dt><dd class="v">One photo of your room</dd></div>
-            <div class="row"><dt class="k">Styles</dt><dd class="v">20+ curated looks, or your own words</dd></div>
-            <div class="row"><dt class="k">Experimental</dt><dd class="v">3D Home Tour: your floor plan, walked through in 3D</dd></div>
-          </dl>
         </div>
 
-        <figure class="fig rv">
+        <!-- its own cell: on a phone it drops below the house, so the house is on the first screen -->
+        <dl class="hero-meta rv">
+          <div class="row"><dt class="k">Starts from</dt><dd class="v">One photo of your room</dd></div>
+          <div class="row"><dt class="k">Styles</dt><dd class="v">20+ curated looks, or your own words</dd></div>
+          <div class="row"><dt class="k">Experimental</dt><dd class="v">3D Home Tour: your floor plan, walked through in 3D</dd></div>
+        </dl>
+
+        <figure class="fig rv hero-fig">
           <div class="h3-bar">
-            <div class="seg" role="group" aria-label="Drawing view">
-              <button type="button" [class.on]="houseView() === 'exterior'" [attr.aria-pressed]="houseView() === 'exterior'" (click)="setHouseView('exterior')">Exterior</button>
-              <button type="button" [class.on]="houseView() === 'interior'" [attr.aria-pressed]="houseView() === 'interior'" (click)="setHouseView('interior')">Interior</button>
+            <div class="seg" role="group" aria-label="What to show">
+              @for (l of houseLevels; track l.id) {
+                <button type="button" [class.on]="house().level === l.id" [attr.aria-pressed]="house().level === l.id" (click)="setHouseLevel(l.id)">{{ l.label }}</button>
+              }
             </div>
-            <div class="h3-styles" [class.show]="houseView() === 'interior'" role="group" aria-label="Interior style">
+            <div class="h3-styles" [class.show]="house().level !== 'exterior'" role="group" aria-label="Interior style">
               @for (s of houseStyles; track s.id) {
-                <button type="button" class="chip" [class.on]="houseStyle() === s.id" [attr.aria-pressed]="houseStyle() === s.id" (click)="setHouseStyle(s.id)">{{ s.label }}</button>
+                <button type="button" class="chip" [class.on]="house().style === s.id" [attr.aria-pressed]="house().style === s.id" [attr.tabindex]="house().level === 'exterior' ? -1 : 0" (click)="setHouseStyle(s.id)">{{ s.label }}</button>
               }
             </div>
           </div>
-          <div class="card tick h3-sheet">
-            <svg #houseSvg viewBox="-300 -238 600 456" class="h3" tabindex="0" role="img"
-                 [attr.aria-label]="houseView() === 'interior' ? 'A 3D cutaway of a furnished house in ' + houseStyle() + ' style. Drag or use the arrow keys to rotate.' : 'A 3D line drawing of a house. Drag or use the arrow keys to rotate.'"
-                 (pointerdown)="onHouseDown($event)" (pointermove)="onHouseMove($event)" (pointerup)="onHouseUp()" (pointercancel)="onHouseUp()" (keydown)="onHouseKey($event)">
-              <defs>
-                <radialGradient id="h3-fade"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
-                <mask id="h3-mask"><rect x="-300" y="-238" width="600" height="456" fill="url(#h3-fade)"/></mask>
-              </defs>
-              <path class="h3-grid" mask="url(#h3-mask)" d=""/>
-              <g class="h3-scene"></g>
-              <g class="h3-labels"></g>
-              <g class="h3-north" transform="translate(-262 176)">
-                <circle r="15"/>
-                <g class="h3-needle"><path d="M0 -11 L5 6 L0 2 L-5 6 Z"/></g>
-                <text y="-21">N</text>
-              </g>
-              <g class="h3-scalebar" transform="translate(140 186)">
-                <path d="M0 0 H132 M0 -4 V4 M33 -3 V3 M66 -4 V4 M132 -4 V4"/>
-                <rect x="0" y="-2" width="33" height="4"/><rect x="66" y="-2" width="33" height="4"/>
-                <text x="0" y="16">0</text><text x="66" y="16">2</text><text x="132" y="16">4 M</text>
-              </g>
-            </svg>
+          <div class="card tick h3-sheet" [class.night]="house().night">
+            <div #houseHost class="h3-stage" tabindex="0" role="application" (keydown)="onHouseKey($event)"
+                 [attr.aria-label]="'A 3D model of a two-storey house, shown ' + (house().level === 'exterior' ? 'from outside' : house().level === 'upper' ? 'with the roof off' : 'with the ground floor open') + '. Drag or use the arrow keys to turn it.'">
+              @if (houseFailed()) {
+                <img class="h3-poster" src="assets/landing/house.webp" alt="A two-storey house with a navy roof, a terrace and a pool, drawn as a 3D model" />
+              } @else if (!houseReady()) {
+                <div class="h3-wait"><span class="lab">Drafting the model</span><i></i></div>
+              }
+            </div>
+            @if (houseReady()) {
+              <div class="h3-tools" role="group" aria-label="View">
+                <button type="button" [attr.aria-pressed]="house().night" [attr.aria-label]="house().night ? 'Switch to day' : 'Switch to night'" [title]="house().night ? 'Day' : 'Night'" (click)="toggleHouseNight()">
+                  @if (house().night) {
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>
+                  } @else {
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2Z"/></svg>
+                  }
+                </button>
+                <button type="button" aria-label="Zoom in" title="Zoom in" (click)="zoomHouse(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+                <button type="button" aria-label="Zoom out" title="Zoom out" (click)="zoomHouse(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+                <button type="button" aria-label="Build it again" title="Build it again" (click)="replayHouse()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4.2h-4.2"/></svg></button>
+              </div>
+              @if (!house().built) {
+                <div class="h3-progress" aria-hidden="true">
+                  <span>{{ house().phase }}</span><b>{{ house().progress }}%</b>
+                  <i [style.transform]="'scaleX(' + house().progress / 100 + ')'"></i>
+                </div>
+              }
+            }
             <ol class="h3-key">
-              @if (houseView() === 'interior') {
-                <li><b>1</b> Living <em>{{ houseStyle() }} · 38 m²</em></li>
-                <li><b>2</b> Bedroom <em>14 m²</em></li>
-                <li><b>3</b> Bath <em>9 m²</em></li>
-                <li><b>4</b> Studio <em>22 m²</em></li>
+              @if (house().level === 'exterior') {
+                <li><b>A</b> Two storeys <em>138 m²</em></li>
+                <li><b>B</b> Gable roof <em>32° pitch</em></li>
+                <li><b>C</b> Solar <em>4 panels</em></li>
+                <li><b>D</b> Terrace, pool, garden</li>
               } @else {
-                <li><b>A</b> Gable roof <em>32° pitch</em></li>
-                <li><b>B</b> Studio annex <em>4.60 × 4.80 m</em></li>
-                <li><b>C</b> Entry <em>10.40 × 7.20 m</em></li>
+                @for (r of houseRooms[house().level === 'upper' ? 'upper' : 'ground']; track r.name; let i = $index) {
+                  <li><b>{{ i + 1 }}</b> {{ r.name }} <em>{{ r.area }} m²</em></li>
+                }
               }
             </ol>
           </div>
           <figcaption class="titleblock">
-            <span class="lab">Fig. 01 — {{ houseView() === 'interior' ? 'Cutaway, furnished' : 'House, axonometric' }}</span>
-            <span class="lab">{{ houseView() === 'interior' ? houseStyle() + ' interior' : 'Scale 1:100' }}</span>
-            <span class="lab">Drag to rotate</span>
+            <span class="lab">Fig. 01 — {{ !house().built ? house().phase : house().level === 'exterior' ? 'House, built' : house().level === 'upper' ? 'First floor, open' : 'Ground floor, open' }}</span>
+            <span class="lab">{{ house().level === 'exterior' ? (house().night ? 'Night' : 'Scale 1:100') : house().style + ' interior' }}</span>
+            <span class="lab">Drag to turn</span>
           </figcaption>
         </figure>
       </div>

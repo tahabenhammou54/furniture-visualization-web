@@ -16,7 +16,8 @@ import { Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { SeoService } from '../services/seo.service';
 import { AuthService } from '../services/auth.service';
-import { HOUSE_STYLES, HouseScene, HouseStyle, HouseView } from './house-scene';
+import { HOUSE_LEVELS, HOUSE_ROOMS, HOUSE_STYLES, HouseLevel, HouseState, HouseStyle } from './house-types';
+import type { HouseStage } from './house-stage';
 
 type Category = 'All' | 'Living Room' | 'Bedroom' | 'Kitchen' | 'Outdoor';
 
@@ -50,19 +51,16 @@ export class LandingPage implements AfterViewInit, OnDestroy {
     { id: 'questions', label: 'Questions' },
   ];
 
-  /* ── hero: 3D house ── */
-  @ViewChild('houseSvg') houseSvg?: ElementRef<SVGSVGElement>;
+  /* ── hero: 3D house (house-stage.ts, fetched after the page: three.js is not in the first download) ── */
+  @ViewChild('houseHost') houseHost?: ElementRef<HTMLElement>;
   readonly houseStyles = HOUSE_STYLES;
-  readonly houseView = signal<HouseView>('exterior');
-  readonly houseStyle = signal<HouseStyle>('modern');
-  private house = new HouseScene();
-  private raf = 0;
-  private last = 0;
-  private visible = true;
-  private reduced = false;
-  private drag: { x: number; y: number; id: number } | null = null;
-  private idleUntil = 0;
-  private houseIo: IntersectionObserver | null = null;
+  readonly houseLevels = HOUSE_LEVELS;
+  readonly houseRooms = HOUSE_ROOMS;
+  readonly house = signal<HouseState>({ level: 'exterior', style: 'modern', night: false, built: false, phase: 'Tracing the plan', progress: 0 });
+  readonly houseReady = signal(false);
+  readonly houseFailed = signal(false);
+  private stage: HouseStage | null = null;
+  private gone = false;
 
   /* ── record strip ── */
   readonly record = [
@@ -196,8 +194,9 @@ export class LandingPage implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy() {
-    cancelAnimationFrame(this.raf);
-    this.houseIo?.disconnect();
+    this.gone = true;
+    this.stage?.dispose();
+    this.stage = null;
     this.el.nativeElement.removeEventListener('scroll', this.onScroll);
     this.io?.disconnect();
     this.spy?.disconnect();
@@ -222,99 +221,49 @@ export class LandingPage implements AfterViewInit, OnDestroy {
   }
 
   /* ── hero house ── */
-  setHouseView(v: HouseView) {
-    this.houseView.set(v);
-    this.wake();
+  setHouseLevel(l: HouseLevel) {
+    this.stage?.setLevel(l);
   }
 
   setHouseStyle(s: HouseStyle) {
-    this.houseStyle.set(s);
-    this.house.style = s;
-    if (this.houseView() !== 'interior') this.houseView.set('interior');
-    this.wake();
+    this.stage?.setStyle(s);
   }
 
-  onHouseDown(e: PointerEvent) {
-    this.drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+  toggleHouseNight() {
+    this.stage?.setNight(!this.house().night);
   }
 
-  onHouseMove(e: PointerEvent) {
-    if (!this.drag || e.pointerId !== this.drag.id) return;
-    const h = this.house;
-    h.yaw -= (e.clientX - this.drag.x) * 0.009;
-    h.pitch = Math.min(1.05, Math.max(0.3, h.pitch + (e.clientY - this.drag.y) * 0.005));
-    this.drag.x = e.clientX;
-    this.drag.y = e.clientY;
-    this.idleUntil = performance.now() + 3500;
-    this.wake();
+  zoomHouse(step: number) {
+    this.stage?.zoomBy(step);
   }
 
-  onHouseUp() {
-    this.drag = null;
+  replayHouse() {
+    this.stage?.replay();
   }
 
   onHouseKey(e: KeyboardEvent) {
-    const h = this.house;
-    if (e.key === 'ArrowLeft') h.yaw += 0.12;
-    else if (e.key === 'ArrowRight') h.yaw -= 0.12;
-    else if (e.key === 'ArrowUp') h.pitch = Math.min(1.05, h.pitch + 0.06);
-    else if (e.key === 'ArrowDown') h.pitch = Math.max(0.3, h.pitch - 0.06);
-    else return;
+    const turn: Record<string, [number, number]> = { ArrowLeft: [0.16, 0], ArrowRight: [-0.16, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08] };
+    const by = turn[e.key];
+    if (!by || !this.stage) return;
     e.preventDefault();
-    this.idleUntil = performance.now() + 5000;
-    this.wake();
+    this.stage.turn(by[0], by[1]);
   }
 
+  /** Fetches the 3D stage and starts it; it runs outside Angular and reports back only when something the page shows changes. */
   private startHouse() {
-    const svg = this.houseSvg?.nativeElement;
-    if (!svg) return;
-    this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (this.reduced) this.house.build = 1;
-    this.houseIo = new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; if (this.visible) this.wake(); });
-    this.houseIo.observe(svg);
-    this.wake();
-  }
-
-  /** Runs the animation loop outside Angular until the scene settles. */
-  private wake() {
-    if (this.raf || !this.houseSvg) return;
+    const host = this.houseHost?.nativeElement;
+    if (!host) return;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.zone.runOutsideAngular(() => {
-      this.last = performance.now();
-      this.raf = requestAnimationFrame(this.tick);
+      import('./house-stage').then((m) => {
+        if (this.gone) return;
+        this.stage = new m.HouseStage(host, {
+          reduced,
+          onReady: () => this.zone.run(() => this.houseReady.set(true)),
+          onFail: () => this.zone.run(() => this.houseFailed.set(true)),
+          onChange: (s) => this.zone.run(() => this.house.set(s)),
+        });
+      }).catch(() => this.zone.run(() => this.houseFailed.set(true))); // no WebGL, or the file did not arrive: a still picture instead
     });
   }
-
-  private tick = (now: number) => {
-    this.raf = 0;
-    const svg = this.houseSvg?.nativeElement;
-    if (!svg || !this.visible || document.hidden) return;
-    const dt = Math.min(0.05, (now - this.last) / 1000);
-    this.last = now;
-    const h = this.house;
-    let moving = false;
-
-    const step = (v: number, to: number, rate: number) => {
-      const d = to - v;
-      if (Math.abs(d) < 0.002) return to;
-      moving = true;
-      return v + d * Math.min(1, dt * rate);
-    };
-    h.build = this.reduced ? 1 : Math.min(1, h.build + dt / 1.6);
-    if (h.build < 1) moving = true;
-    const target = this.houseView() === 'interior' ? 1 : 0;
-    h.cut = this.reduced ? target : step(h.cut, target, 3.2);
-    if (!this.reduced && !this.drag && now > this.idleUntil) {
-      h.yaw -= dt * 0.16;
-      moving = true;
-    }
-
-    const { scene, labels } = h.render();
-    svg.querySelector('.h3-grid')!.setAttribute('d', h.grid());
-    svg.querySelector('.h3-scene')!.innerHTML = scene;
-    svg.querySelector('.h3-labels')!.innerHTML = labels;
-    svg.querySelector('.h3-needle')!.setAttribute('transform', `rotate(${h.northAngle().toFixed(1)})`);
-
-    if (moving || this.drag) this.raf = requestAnimationFrame(this.tick);
-  };
 }
