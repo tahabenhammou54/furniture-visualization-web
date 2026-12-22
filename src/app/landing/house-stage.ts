@@ -33,15 +33,22 @@ const EAVE_Y = EAVE - OVER * Math.tan(ALPHA), SLOPE = (Z1 + OVER) / COS;
 const STAIR = { x0: 3.7, x1: 4.56, zBottom: 0.9, zTop: -3.3, steps: 16 };
 
 // ── the build-up, in seconds ────────────────────────────────────────────────────────────────────────────
+// The plan is traced on its own, quickly, line after line, as the site comes down, and is whole for a beat
+// before the build starts: everything after it waits for the whole plan. The plan then goes into the build
+// instead of going away: it rides up on the foundation, lies on the floor, and the walls rise out of its lines.
+const PLAN_LINES = 10, LINE_GAP = 0.06, LINE_DUR = 0.2, PLAN_HOLD = 0.25;
+const LINES_AT = 0.45;
+const BUILD_AT = LINES_AT + (PLAN_LINES - 1) * LINE_GAP + LINE_DUR + PLAN_HOLD;
+const S = BUILD_AT - 1.1;                                // how far the rest of the build moves back
 const B = {
-  plinth: 0, lines: 0.3, found: 1.1, floor0: 1.4, walls0: 1.85, stairs: 2.55, porch: 2.9,
-  slab1: 3.0, floor1: 3.3, walls1: 3.5, rail: 4.25, gables: 4.35, deck: 4.5, tiles: 4.85, ridge: 5.95,
-  path: 2.2, terrace: 2.6, pool: 3.0, pergola: 3.3, fence: 3.5, bushes: 4.0, trees: 4.5, lamps: 5.3,
-  end: 6.7,
+  plinth: 0, lines: LINES_AT, found: 1.1 + S, floor0: 1.4 + S, walls0: 1.85 + S, stairs: 2.55 + S, porch: 2.9 + S,
+  slab1: 3.0 + S, floor1: 3.3 + S, walls1: 3.5 + S, rail: 4.25 + S, gables: 4.35 + S, deck: 4.5 + S, tiles: 4.85 + S, ridge: 5.95 + S,
+  path: 2.2 + S, terrace: 2.6 + S, pool: 3.0 + S, pergola: 3.3 + S, fence: 3.5 + S, bushes: 4.0 + S, trees: 4.5 + S, lamps: 5.3 + S,
+  end: 6.7 + S,
 };
 const PHASES: [number, string][] = [
   [0, 'Tracing the plan'], [B.found, 'Laying the floor'], [B.walls0, 'Raising the walls'],
-  [B.slab1, 'Adding the first floor'], [B.deck, 'Tiling the roof'], [6.2, 'Planting the garden'],
+  [B.slab1, 'Adding the first floor'], [B.deck, 'Tiling the roof'], [6.2 + S, 'Planting the garden'],
 ];
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -692,23 +699,33 @@ export class HouseStage {
     this.step(B.plinth, 0.7, (p) => { const e = Math.max(0.0001, outBack(p, 1.2)); base.scale.set(e, 1, e); base.visible = p > 0; });
 
     // the plan, traced on the ground before anything stands
-    const ink = new THREE.MeshBasicMaterial({ color: '#e8480c' });
+    const ink = new THREE.MeshBasicMaterial({ color: '#e8480c', transparent: true });
+    // the outside walls and the three partitions of the ground floor along their centre lines (the first seven:
+    // a wall will stand on each), then the edge of the stairs and of the tiled floor
     const lines: [number, number, number, number][] = [
-      [X0, Z1, X1, Z1], [X1, Z1, X1, Z0], [X1, Z0, X0, Z0], [X0, Z0, X0, Z1],
+      [X0, Z1 - T / 2, X1, Z1 - T / 2], [X1 - T / 2, Z1, X1 - T / 2, Z0], [X1, Z0 + T / 2, X0, Z0 + T / 2], [X0 + T / 2, Z0, X0 + T / 2, Z1],
       [1.0, Z1, 1.0, 1.7], [3.3, Z1, 3.3, 1.5], [3.3, 1.5, X1, 1.5], [STAIR.x0, STAIR.zBottom, STAIR.x0, Z0], [-0.9, Z0, -0.9, -0.5], [X0, -0.5, -0.9, -0.5],
     ];
+    const plan = new THREE.Group();
+    site.add(plan);
+    this.ghosts.push(plan);
     lines.forEach(([ax, az, bxx, bz], i) => {
-      const len = Math.hypot(bxx - ax, bz - az);
+      const len = Math.hypot(bxx - ax, bz - az), wide = i < 4 ? 0.1 : 0.06, wall = i < 4 ? T : i < 7 ? TI : wide;
       const pivot = new THREE.Group();
-      pivot.position.set(ax, 0.012, az);
+      pivot.position.set(ax, 0, az);
       pivot.rotation.y = -Math.atan2(bz - az, bxx - ax);
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.012, i < 4 ? 0.1 : 0.06), ink);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(len, 0.012, wide), ink);
       bar.position.x = len / 2;
       pivot.add(bar);
-      site.add(pivot);
-      this.ghosts.push(pivot);
-      this.step(B.lines + i * 0.085, 0.3, (p) => { pivot.visible = p > 0; pivot.scale.x = Math.max(0.0001, inOut(p)); });
+      plan.add(pivot);
+      this.step(B.lines + i * LINE_GAP, LINE_DUR, (p) => { pivot.visible = p > 0; pivot.scale.x = Math.max(0.0001, inOut(p)); });
+      // as the foundation comes up, a line that a wall will stand on spreads to the footprint of that wall
+      this.step(B.found, 0.6, (p) => { pivot.scale.z = lerp(1, wall / wide, inOut(p)); });
     });
+    // the plan rides up on the foundation and stays drawn on the floor; the walls then rise out of its lines,
+    // and what is left of it fades into the finished floor
+    this.step(B.found, 0.45, (p) => { plan.position.y = 0.012 + F0 * (p > 0 ? outBack(p, 1.1) : 0) + 0.022 * p; });
+    this.step(B.walls0 + 0.25, 0.9, (p) => { ink.opacity = 1 - inOut(p); plan.visible = p < 1; });
 
     // path from the gate to the door
     const stones: FlockItem[] = [];
@@ -1341,10 +1358,13 @@ export class HouseStage {
     const build = this.reduced ? 1 : inOut(clamp01(this.bt / (B.end - 0.3)));
     const inside = this.level !== 'exterior';
     // the build-up is watched from close by, swinging round; the view pulls back as the garden comes in
-    const d = this.dist * lerp(0.74, 1, build), yaw = this.yaw - (1 - build) * 1.5, pitch = this.pitch + (1 - build) * 0.2;
+    // while the plan is traced, look down on the ground from a little further so the whole plan is in frame
+    const tr = this.reduced || inside ? 0 : 1 - smooth(BUILD_AT - 0.3, BUILD_AT + 0.9, this.bt);
+    const d = this.dist * lerp(0.74, 1, build) * (1 + tr * 0.1), yaw = this.yaw - (1 - build) * 1.5, pitch = this.pitch + (1 - build) * 0.2 + tr * 0.3;
+    const drop = (1 - build) * (inside ? 0 : 0.9) + tr * 1.2;
     const cp = Math.cos(pitch);
-    this.camera.position.set(this.target.x + Math.sin(yaw) * cp * d, this.target.y + Math.sin(pitch) * d - (1 - build) * (inside ? 0 : 0.9), this.target.z + Math.cos(yaw) * cp * d);
-    this.camera.lookAt(this.target.x, this.target.y - (1 - build) * (inside ? 0 : 0.9), this.target.z);
+    this.camera.position.set(this.target.x + Math.sin(yaw) * cp * d, this.target.y + Math.sin(pitch) * d - drop, this.target.z + Math.cos(yaw) * cp * d);
+    this.camera.lookAt(this.target.x, this.target.y - drop, this.target.z);
   }
 
   private onDown = (e: PointerEvent) => {
