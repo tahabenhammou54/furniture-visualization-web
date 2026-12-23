@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { buildProcedural } from './procedural-furniture';
+import { buildProcedural, isWoody } from './procedural-furniture';
 import { buildDecor } from './decor-furniture';
 import { FurnitureId } from '../models/apartment.model';
+import { metreUVs, paintedMaterial, surfaced, woodMaterial } from './surfaces';
 
 /**
  * Kitchen and bathroom fixtures for 3D Home Tour apartments, in the same style as
@@ -17,13 +18,22 @@ function mat(key: string, make: () => THREE.Material): THREE.Material {
   return m;
 }
 const ceramic = () => mat('ceramic', () => new THREE.MeshPhysicalMaterial({ color: '#f5f5f2', roughness: 0.12, clearcoat: 0.6, clearcoatRoughness: 0.1 }));
-const stone = () => mat('stone', () => new THREE.MeshStandardMaterial({ color: '#ecebe7', roughness: 0.28 }));
+const stone = () => mat('stone', () => surfaced(new THREE.MeshStandardMaterial(), 'concrete', '#e4e2dc', { roughness: 0.3, relief: 0.12 }));
 const steel = () => mat('steel', () => new THREE.MeshStandardMaterial({ color: '#c9cbcc', metalness: 0.9, roughness: 0.28 }));
 const black = () => mat('black', () => new THREE.MeshStandardMaterial({ color: '#1c1c1d', roughness: 0.3 }));
 const gap = () => mat('gap', () => new THREE.MeshStandardMaterial({ color: '#2d2a27', roughness: 0.9 }));
 const glass = () => mat('glass', () => new THREE.MeshStandardMaterial({ color: '#dfeef0', roughness: 0.05, transparent: true, opacity: 0.35 }));
 const water = () => mat('water', () => new THREE.MeshStandardMaterial({ color: '#cfe1e6', roughness: 0.05, metalness: 0.1 }));
-const cabinet = (color: string) => mat(`cab:${color}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
+const cabinet = (color: string) => mat(`cab:${color}`, () => (isWoody(color) ? woodMaterial(color, 0.48) : paintedMaterial(color, 0.45)));
+
+/** Fridges and washers are enamelled or steel, never wood. */
+const shell = (color: string) => mat(`shell:${color}`, () => {
+  const hsl = { h: 0, s: 0, l: 0 };
+  new THREE.Color(color).getHSL(hsl);
+  return hsl.s < 0.12 && hsl.l > 0.2 && hsl.l < 0.72
+    ? new THREE.MeshStandardMaterial({ color, metalness: 0.8, roughness: 0.38 })
+    : new THREE.MeshPhysicalMaterial({ color, roughness: 0.35, clearcoat: 0.3, clearcoatRoughness: 0.3 });
+});
 
 function box(w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
@@ -39,7 +49,14 @@ function cyl(r: number, h: number, m: THREE.Material, x = 0, y = 0, z = 0, seg =
   return mesh;
 }
 
+/** A piece from the catalog, its surfaces laid on at their real size. */
 export function buildFurniture(kind: FurnitureId, size: [number, number, number], color: string): THREE.Group {
+  const g = buildPiece(kind, size, color);
+  metreUVs(g);
+  return g;
+}
+
+function buildPiece(kind: FurnitureId, size: [number, number, number], color: string): THREE.Group {
   const decor = buildDecor(kind, size, color);
   if (decor) return decor;
   if (!FIXTURES.has(kind)) return buildProcedural(kind, size, color);
@@ -69,26 +86,30 @@ export function buildFurniture(kind: FurnitureId, size: [number, number, number]
       break;
     }
     case 'fridge': {
-      add(box(w, h, d, cabinet(color)));
+      add(box(w, h, d, shell(color)));
       add(box(w - 0.01, 0.006, 0.004, gap(), 0, h * 0.62, d / 2 + 0.001));
       add(box(0.02, 0.5, 0.03, steel(), w / 2 - 0.06, h * 0.66, d / 2 + 0.015));
       add(box(0.02, 0.4, 0.03, steel(), w / 2 - 0.06, h * 0.12, d / 2 + 0.015));
       break;
     }
     case 'toilet': {
-      const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.5, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), ceramic());
-      bowl.scale.set(w * 0.95, 0.22, d * 0.62);
-      bowl.rotation.x = Math.PI;
-      bowl.position.set(0, 0.42, d * 0.12);
-      bowl.castShadow = true;
-      add(bowl);
-      add(cyl(w * 0.3, 0.2, ceramic(), 0, 0, d * 0.02));
-      const seat = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.06, 10, 32), ceramic());
-      seat.scale.set(w * 0.9, d * 0.6, 0.5);
-      seat.rotation.x = Math.PI / 2;
-      seat.position.set(0, 0.43, d * 0.12);
-      add(seat);
-      add(box(w * 0.95, 0.4, 0.18, ceramic(), 0, 0.4, -d / 2 + 0.09));
+      // foot and bowl in one turned shape, drawn out to an oval, with the lid down
+      const long = d - 0.17, mid = d / 2 - long / 2;
+      const oval = (geo: THREE.BufferGeometry, y: number, k = 1) => {
+        const m = new THREE.Mesh(geo, ceramic());
+        m.scale.set(w * 0.94 * k, 1, long * k);
+        m.position.set(0, y, mid);
+        m.castShadow = m.receiveShadow = true;
+        return m;
+      };
+      const side = [[0.31, 0], [0.31, 0.03], [0.27, 0.09], [0.28, 0.17], [0.36, 0.27], [0.45, 0.35], [0.485, 0.39], [0.485, 0.405], [0.44, 0.41]];
+      add(oval(new THREE.LatheGeometry(side.map(([r, y]) => new THREE.Vector2(r, y)), 40), 0));
+      const lid = [[0, 0], [0.49, 0], [0.5, 0.006], [0.5, 0.022], [0.485, 0.032], [0.3, 0.037], [0, 0.038]];
+      add(oval(new THREE.LatheGeometry(lid.map(([r, y]) => new THREE.Vector2(r, y)), 40), 0.414));
+      add(box(w * 0.5, 0.36, 0.14, ceramic(), 0, 0.02, -d / 2 + 0.1)); // the back of the foot, up to the tank
+      add(box(w * 0.95, h - 0.4, 0.17, ceramic(), 0, 0.38, -d / 2 + 0.085));
+      add(box(w * 0.99, 0.025, 0.185, ceramic(), 0, h - 0.02, -d / 2 + 0.0925));
+      add(cyl(0.022, 0.006, steel(), 0, h + 0.005, -d / 2 + 0.09));
       break;
     }
     case 'vanity': {
@@ -121,7 +142,7 @@ export function buildFurniture(kind: FurnitureId, size: [number, number, number]
       break;
     }
     case 'washer': {
-      add(box(w, h, d, cabinet(color)));
+      add(box(w, h, d, shell(color)));
       const door = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 36), black());
       door.rotation.x = Math.PI / 2;
       door.position.set(0, h * 0.45, d / 2 + 0.01);

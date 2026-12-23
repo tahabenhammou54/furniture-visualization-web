@@ -9,6 +9,7 @@ import { fuseParts } from '../home-tour/fuse-parts';
 import { floorTexture } from '../home-tour/floor-materials';
 import { pieceOf } from '../home-tour/apartment-catalog';
 import { PHONE, weakGraphics } from '../home-tour/stage-look';
+import { withoutPictures } from '../home-tour/surfaces';
 import { FloorId, FurnitureId } from '../models/apartment.model';
 import { HOUSE_ROOMS, HOUSE_STYLES, HouseLevel, HouseStageOptions, HouseState, HouseStyle } from './house-types';
 
@@ -1273,7 +1274,7 @@ export class HouseStage {
     g.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = !flat; o.receiveShadow = true; } });
     fuseParts(g);
     const made = new Map<THREE.Material, THREE.Material>();
-    const own = (m: THREE.Material) => { let c = made.get(m); if (!c) { c = m.clone(); if (fades) seeThrough(c); made.set(m, c); } return c; };
+    const own = (m: THREE.Material) => { let c = made.get(m); if (!c) { c = withoutPictures(m.clone()); if (fades) seeThrough(c); made.set(m, c); } return c; };
     g.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);

@@ -3,6 +3,22 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 const KEPT = ['position', 'normal', 'uv'];
 
+/**
+ * Makes each plain part of a built object a hair larger than the one before it. Parts that end on the very same
+ * plane (a chair's back between its posts) otherwise show through each other in stripes that change with every step.
+ */
+export function partFaces(g: THREE.Object3D): void {
+  let i = 0;
+  const box = new THREE.Box3(), size = new THREE.Vector3();
+  g.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (o.type !== 'Mesh' || !m.geometry.getAttribute('position') || Object.keys(o.userData).some((k) => k !== 'noShadow')) return;
+    const hair = (i++ % 9) * 0.0006;
+    box.setFromBufferAttribute(m.geometry.getAttribute('position') as THREE.BufferAttribute).getSize(size);
+    for (const k of ['x', 'y', 'z'] as const) if (size[k] > 0.012) m.scale[k] *= 1 + hair / size[k];
+  });
+}
+
 interface FuseSet { material: THREE.Material; noShadow: boolean; cast: boolean; receive: boolean; geos: THREE.BufferGeometry[] }
 
 /**

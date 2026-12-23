@@ -286,13 +286,10 @@ kbd {
 .studio-title { display: grid; gap: 2px; margin-right: auto; min-width: 0; }
 .studio-kicker { font-size: 17px; font-weight: 780; letter-spacing: -0.4px; }
 .save-state { font-size: 11px; color: var(--cream-dim); white-space: nowrap; }
-// the dock's own Done button covers desktop; on phones the dock hides while editing
-.done {
-  display: none;
-  align-items: center; gap: 5px; height: 36px; padding: 0 13px 0 10px; margin-left: 4px; border-radius: 4px;
-  background: var(--amber); color: var(--amber-ink); font-size: 13px; font-weight: 750;
-  ion-icon { font-size: 16px; }
-  @media (max-width: 760px) { display: inline-flex; }
+.studio-close {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 38px; height: 38px; margin-left: 6px; border-radius: 4px;
+  background: var(--amber); color: var(--amber-ink);
+  ion-icon { font-size: 22px; }
 }
 .tabs {
   display: flex; gap: 2px; padding: 8px 10px 0; border-bottom: 1px solid var(--line);

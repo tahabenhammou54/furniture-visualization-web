@@ -78,6 +78,8 @@ export interface AptFurniture {
   model?: string;
   /** What the piece is, when it was detected ("low grey boucle sofa on oak legs"). */
   name?: string;
+  /** Built mirrored, left for right (a corner sofa whose corner is on the other side). */
+  flip?: boolean;
 }
 
 // ── Furniture recipes: build instructions the vision model wrote for a piece it saw in a photo ──
@@ -184,6 +186,10 @@ export interface Apartment {
   /** GET /apartment/:id only: the furniture on the plan and in the photos is being read (see POST :id/scan). */
   scanning?: boolean;
   scanError?: string | null;
+  /** The whole home is being read and built again (see POST :id/reread); `scanning` is true as well. */
+  rereading?: boolean;
+  /** It was read by an earlier, less exact version: it can be read again once, free of charge. */
+  canReread?: boolean;
   created_at: string;
   updated_at: string;
 }

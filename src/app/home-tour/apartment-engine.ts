@@ -1,15 +1,14 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
-import { freeFused, fuseParts } from './fuse-parts';
+import { freeFused, fuseParts, partFaces } from './fuse-parts';
 import { PHONE, SHADOW_MAP, SKY, weakGraphics } from './stage-look';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { floorPhoto, floorTexture } from './floor-materials';
+import { loadSurfaces, metreUVs, onSurfaceLoaded, paintedMaterial, plasterMaterial, surfaced } from './surfaces';
+import { RoomShade } from './room-shade';
+import { RoomSight } from './room-sight';
 import { ApartmentDesign, ApartmentSpec, AptDetected, AptFurniture, AptOpening, AptRoom, AptWall, FloorId, FurnitureId, FurnitureModel } from '../models/apartment.model';
 import { buildFurniture } from './apartment-fixtures';
 import { familyOf, pieceOf, isFrame, isScreen } from './apartment-catalog';
@@ -30,12 +29,13 @@ export type AptView = 'dollhouse' | 'plan' | 'room';
 export type TimeOfDay = 'day' | 'golden';
 
 export interface EngineOptions {
-  ambientOcclusion?: boolean;
   /**
-   * Where the picture quality starts: 0 = everything, 1 = no contact shading and lighter shadows, 2 = also fewer
+   * Where the picture quality starts: 0 = everything, 1 = fewer window lights and plain mirrors, 2 = also fewer
    * pixels. Left out, phones start at 1 and the rest at 0. It steps down by itself when frames come slowly.
    */
   quality?: 0 | 1 | 2;
+  /** Everything is loaded and the first picture is on the screen. */
+  onReady?: () => void;
   onRoomClick?: (roomId: string) => void;
   onRoomChange?: (roomId: string | null) => void;
   onSelect?: (piece: AptFurniture | null) => void;
@@ -110,9 +110,18 @@ const OUTDOOR_HEMI = 0.95;
  */
 const SKY_PHOTO = { crop: 0.7, sunAt: 0.45, eye: 1.6 };
 /** How many windows light the rooms at once, for each picture quality. */
-const WINDOW_LIGHTS = [3, 2, 0] as const;
+const WINDOW_LIGHTS = [2, 2, 0] as const;
 /** Mirrors that show the room (the rest are plain silver): only at the best picture quality, the nearest few. */
-const LIVE_MIRRORS = 2;
+const LIVE_MIRRORS = 1;
+/** Milliseconds a frame may take where it is measured: well under a screen's 16, since a laptop slows down once it is warm. */
+const FRAME_MS = 11;
+/** Up to here a picture with every pixel of the screen is kept: it is the sharpest there is, and a chip that has just woken up measures slower than it is. */
+const FULL_MS = 17;
+/** Seconds the window lights take to fade over from one room to the next. */
+const FADE = 0.4;
+/** The finest picture that is drawn: 4K. */
+const MAX_PIXELS = 3840 * 2160;
+const SNAPSHOT_WIDTH = 3840;
 const MIRROR_KINDS = new Set<FurnitureId>(['mirror', 'mirror-round', 'floor-mirror']);
 
 let lawn: THREE.CanvasTexture | null = null;
@@ -180,7 +189,8 @@ export class ApartmentEngine {
   private scene = new THREE.Scene();
   private camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
-  private composer: EffectComposer | null = null;
+  private shade: RoomShade;
+  private sight: RoomSight;
   private shell = new THREE.Group();          // floors, walls, ceilings: rebuilt when a finish changes
   private ceilingGroup = new THREE.Group();
   /** Around the home in the walk-in view: lawn, terrace, hedge and trees, the roof, the sky. */
@@ -219,9 +229,19 @@ export class ApartmentEngine {
   private anim: { from: [THREE.Vector3, THREE.Vector3]; to: [THREE.Vector3, THREE.Vector3]; t0: number; dur: number } | null = null;
   private disposed = false;
   private lastT = performance.now();
+  /** When the picture last changed, when it was last drawn, and the camera it was drawn with. */
+  private still = { since: 0, drawn: 0, seen: new THREE.Matrix4(), fov: 0, moved: true, placed: 0 };
+  /** The most points a picture may have on this device (see tryOut). The same for moving and standing still. */
+  private pixels = MAX_PIXELS;
+  /** Too slow even so: the quality goes down as soon as the walk is over. */
+  private simplerSoon = false;
   /** Picture quality in use (see EngineOptions.quality) and the frame times it is judged by. */
   private quality: 0 | 1 | 2 = 0;
-  private pace = { n: 0, slow: 0, sum: 0, skip: 1500 };
+  private pace = { n: 0, slow: 0, sum: 0, skip: 1500, before: false };
+  /** A surface chosen later on arrives after the picture was drawn. */
+  private offSurface = onSurfaceLoaded(() => this.wake());
+  /** The even light that belongs to where the walker is (see fadeLights). */
+  private even = { hemi: 1, env: 0.45, ground: new THREE.Color(0xcfc4b6) };
 
   // design state
   private furniture: AptFurniture[];
@@ -286,13 +306,17 @@ export class ApartmentEngine {
     this.styleRef = design?.style;
 
     this.quality = options.quality ?? (PHONE ? 1 : 0);
-    this.renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    // drawn straight to the screen, its edges smoothed by the graphics chip: nothing is added afterwards that could flicker
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.shade = new RoomShade(spec);
+    this.sight = new RoomSight(spec);
     // a computer without a real graphics card starts one step down, and does not have to find that out by stuttering first
     if (options.quality === undefined && this.quality === 0 && weakGraphics(this.renderer.getContext())) this.quality = 1;
     this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.setSize(Math.max(1, container.clientWidth), Math.max(1, container.clientHeight));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     container.appendChild(this.renderer.domElement);
@@ -349,26 +373,32 @@ export class ApartmentEngine {
   private prepare(): void {
     if (this.disposed) return;
     const start = () => {
-      if (this.ready) return;
+      if (this.ready || this.disposed) return;
       this.ready = true;
+      this.touch();
+      this.options.onReady?.();
       setTimeout(() => this.warmWalk(), 300);
     };
-    const giveUp = setTimeout(start, 6000); // never leave the stage empty
-    this.compileScene().then(() => { clearTimeout(giveUp); start(); }, () => { clearTimeout(giveUp); start(); });
+    const giveUp = setTimeout(start, 8000); // never leave the stage empty
+    // the photographed surfaces too: they would otherwise turn up one by one in the finished picture
+    Promise.all([this.compileScene(), this.loadPictures()]).then(() => { clearTimeout(giveUp); start(); }, () => { clearTimeout(giveUp); start(); });
   }
 
-  /** Builds the programs for the scene as it is lit and shown right now. Programs differ with what is drawn into: the same target as the real frames. */
+  /** Fetches every surface the home uses and hands it to the graphics chip, so that no first look at a room has to wait for it. */
+  private async loadPictures(): Promise<void> {
+    const floors = [...this.finishes.values()].map((f) => floorPhoto(f.floor).then((p) => (p ? [p.map, p.normalMap, p.roughnessMap] : [])));
+    const all = new Set(await loadSurfaces(this.scene));
+    for (const list of await Promise.all(floors)) for (const t of list) all.add(t);
+    if (!this.disposed) for (const t of all) this.renderer.initTexture(t);
+  }
+
+  /** Builds the programs for the scene as it is lit and shown right now. */
   private compileScene(): Promise<unknown> {
-    if (this.options.ambientOcclusion !== false) this.ensureComposer();
-    this.renderer.setRenderTarget(this.composer ? this.composer.readBuffer : null);
-    let done: Promise<unknown>;
     try {
-      done = this.renderer.compileAsync(this.scene, this.camera);
+      return this.renderer.compileAsync(this.scene, this.camera);
     } catch {
-      done = Promise.resolve();
+      return Promise.resolve();
     }
-    this.renderer.setRenderTarget(null);
-    return done;
   }
 
   private warmWalk(): void {
@@ -377,9 +407,65 @@ export class ApartmentEngine {
     const view = this.view;
     this.view = 'room'; // lit as when walked, for the length of this call only
     this.applyLight();
-    void this.compileScene().catch(() => undefined);
+    void this.compileScene().catch(() => undefined).then(() => this.tryOut());
     this.view = view;
     this.applyLight();
+    if (!this.skyAsked) this.loadSky();
+  }
+
+  /**
+   * Draws a room as it will be walked a few times, unseen, and measures it: from then on every picture has as many
+   * points as this device draws with ease. Settled beforehand and once, so that the picture never gets finer or
+   * coarser while someone looks around.
+   */
+  private tryOut(): void {
+    if (this.disposed || this.leader || this.view === 'room' || this.anim || this.quality === 2) return;
+    const { view, activeRoom } = this, cam = this.spec.cameras[0];
+    if (!cam) return;
+    const pos = this.camera.position.clone(), turn = this.camera.quaternion.clone(), fov = this.camera.fov;
+    const gl = this.renderer.getContext(), px = new Uint8Array(4);
+    this.view = 'room';
+    this.activeRoom = cam.room;
+    this.dressForView();
+    this.camera.position.set(cam.position[0], EYE, cam.position[2]);
+    this.camera.lookAt(...cam.target);
+    this.camera.fov = 62;
+    this.camera.updateProjectionMatrix();
+    const times: number[] = [], t0 = performance.now();
+    while (times.length < 5 || (performance.now() - t0 < 220 && times.length < 24)) {
+      const t = performance.now();
+      this.render();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); // waits until the frame is really there
+      times.push(performance.now() - t);
+    }
+    this.view = view;
+    this.activeRoom = activeRoom;
+    this.camera.position.copy(pos);
+    this.camera.quaternion.copy(turn);
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
+    this.dressForView();
+    const ms = Math.min(...times.slice(times.length >> 1)); // the first ones wake the chip up
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2()), drawn = size.x * size.y;
+    if (ms > FULL_MS) {
+      // about a quarter of a frame does not depend on its size
+      const share = Math.max(0.1, (FRAME_MS - ms * 0.25) / (ms * 0.75));
+      this.fitPixels(drawn * share);
+    }
+    this.render(); // the picture that belongs here again, before the page shows anything
+  }
+
+  /** Limits the points of a picture; a device that would get too coarse a one from that gets a simpler one instead. */
+  private fitPixels(points: number): void {
+    const least = Math.max(1, this.container.clientWidth) * Math.max(1, this.container.clientHeight) * 0.8;
+    this.pixels = Math.min(MAX_PIXELS, Math.max(least, points));
+    const next = (this.quality + 1) as 1 | 2;
+    if (points < least * 0.4 && next <= 2) {
+      // without the window lights every shader program is another one: not in the middle of a walk, which it would stop
+      if (this.view === 'room' && WINDOW_LIGHTS[next] !== WINDOW_LIGHTS[this.quality]) this.simplerSoon = true;
+      else { this.setQuality(next); return; }
+    }
+    this.resize();
   }
 
   // ─────────────────────────────────────────────────────────
@@ -396,6 +482,7 @@ export class ApartmentEngine {
     const H = this.spec.wallHeight;
     const Hc = this.wallTop();
     this.builtCut = this.cut;
+    this.touch();
     for (const room of this.spec.rooms) this.buildFloor(room);
 
     const solidMat = this.cached('solid', () => this.clip(new THREE.MeshStandardMaterial({ color: '#d9d5cc', roughness: 0.9 })));
@@ -412,15 +499,16 @@ export class ApartmentEngine {
     for (const w of this.spec.walls) this.buildWall(w, (byWall.get(w.id) ?? []).sort((a, b) => a.t - b.t));
 
     this.ceilingGroup = new THREE.Group();
-    const ceilMat = this.cached('ceiling', () => new THREE.MeshStandardMaterial({ color: '#f7f6f2', roughness: 0.95, side: THREE.BackSide }));
+    const ceilMat = this.cached('ceiling', () => this.shade.on(plasterMaterial('#f7f6f2', { ceiling: true })));
     for (const room of this.spec.rooms) {
       for (const [x0, z0, x1, z1] of room.rects) {
         const c = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), ceilMat);
-        c.rotation.x = -Math.PI / 2;
+        c.rotation.x = Math.PI / 2; // looks down
         c.position.set((x0 + x1) / 2, H, (z0 + z1) / 2);
         this.ceilingGroup.add(c);
       }
     }
+    metreUVs(this.ceilingGroup);
     fuseParts(this.ceilingGroup);
     this.ceilingGroup.visible = this.view === 'room';
     this.shell.add(this.ceilingGroup);
@@ -486,7 +574,8 @@ export class ApartmentEngine {
     }
     fuseParts(this.roof);
     this.yard.add(this.roof);
-    const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    // its top side throws the shadow: thrown by the underside, the sun reached the few centimetres of wall beside it and drew a bright line under every ceiling
+    const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, shadowSide: THREE.DoubleSide });
     for (const room of this.spec.rooms) {
       for (const [a, b, c, d] of room.rects) {
         const m = new THREE.Mesh(new THREE.BoxGeometry(c - a + over * 2, 0.25, d - b + over * 2), unseen);
@@ -545,8 +634,7 @@ export class ApartmentEngine {
     {
       if (this.disposed) { tex.dispose(); return; }
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.generateMipmaps = false;
-      tex.minFilter = THREE.LinearFilter;
+      tex.anisotropy = 4; // with its smaller versions: without them the leaves of far trees glitter
       // a ball around the spot the photo was taken from; what lies under the horizon is pulled in onto flat ground
       const R = 149, eye = SKY_PHOTO.eye;
       const geo = new THREE.SphereGeometry(R, 96, 150, 0, Math.PI * 2, 0, Math.PI * SKY_PHOTO.crop);
@@ -608,6 +696,7 @@ export class ApartmentEngine {
       mesh.raycast = () => undefined;
       if (this.ground) this.ground.renderOrder = -1;
       this.lawnPhoto = mesh;
+      this.touch();
       this.yard.add(mesh);
       this.applyLight();
     });
@@ -643,16 +732,20 @@ export class ApartmentEngine {
         mat = this.cached(`floor:${fin.floor}`, () => {
           const drawn = new THREE.MeshStandardMaterial({ map: tex.texture, roughness: tex.roughness, bumpMap: tex.texture, bumpScale: 0.7 });
           // wood: photographed boards take over from the drawn ones as soon as they have loaded
+          // the floor's own texture coordinates count in tiles of the drawing
+          if (fin.floor === 'concrete') return this.shade.on(surfaced(drawn, 'concrete', '#a7a49e', { roughness: 0.6, repeat: tex.tileM / 2.5 }));
+          if (fin.floor === 'carpet') return this.shade.on(surfaced(drawn, 'boucle', '#b9b0a2', { roughness: 1, relief: 0.8, repeat: tex.tileM / 0.336 }));
           void floorPhoto(fin.floor).then((p) => {
             if (!p || this.disposed) return;
+            this.touch();
             Object.assign(drawn, { map: p.map, normalMap: p.normalMap, roughnessMap: p.roughnessMap, bumpMap: null, roughness: 1.15 });
             drawn.color.setRGB(...p.tint);
             drawn.needsUpdate = true;
           });
-          return drawn;
+          return this.shade.on(drawn);
         });
       } else {
-        mat = this.cached(`floorc:${fin.floorColor}`, () => new THREE.MeshStandardMaterial({ color: fin.floorColor, roughness: 0.6 }));
+        mat = this.cached(`floorc:${fin.floorColor}`, () => this.shade.on(new THREE.MeshStandardMaterial({ color: fin.floorColor, roughness: 0.6 })));
       }
       const m = new THREE.Mesh(geo, mat);
       m.rotation.x = -Math.PI / 2;
@@ -665,7 +758,12 @@ export class ApartmentEngine {
   }
 
   private wallMat(hex: string): THREE.Material {
-    return this.cached(`wall:${hex}`, () => this.clip(new THREE.MeshStandardMaterial({ color: hex, roughness: 0.92 })));
+    // both faces throw the shadow: thrown by the far one alone, the sun drew a bright line down the corners beside a window
+    return this.cached(`wall:${hex}`, () => {
+      const m = this.clip(this.shade.on(plasterMaterial(hex)));
+      m.shadowSide = THREE.DoubleSide;
+      return m;
+    });
   }
 
   private buildWall(w: AptWall, openings: AptOpening[]): void {
@@ -682,19 +780,21 @@ export class ApartmentEngine {
     const posMat = this.wallMat(roomColor(w.rooms[1]));
     const topMat = this.cached('wall-top', () => this.clip(new THREE.MeshStandardMaterial({ color: WALL_TOP, roughness: 0.9 })));
     const endMat = this.wallMat('#efece6');
-    const skirtMat = this.cached('skirting', () => new THREE.MeshStandardMaterial({ color: '#f6f4ee', roughness: 0.4 }));
+    const skirtMat = this.cached('skirting', () => paintedMaterial('#f6f4ee', 0.4));
 
     const group = new THREE.Group();
     group.userData['outsidePos'] = w.rooms[1] === null;
     // local frame: x along the wall from a, z along the normal → BoxGeometry's +z face looks at rooms[1]
-    const piece = (u0: number, u1: number, y0: number, y1: number) => {
+    // `slim`: the end of the wall that reaches into the next one. A hair thinner and shorter than the wall, it stays inside
+    // that one: ending on the very same plane, the two showed through each other in flickering stripes.
+    const piece = (u0: number, u1: number, y0: number, y1: number, slim = 0) => {
       y0 = Math.min(y0, H); y1 = Math.min(y1, H);
       if (u1 - u0 < 0.005 || y1 - y0 < 0.005) return;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(u1 - u0, y1 - y0, v1 - v0), [endMat, endMat, topMat, topMat, posMat, negMat]);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(u1 - u0, y1 - y0, v1 - v0 - slim * 2), [endMat, endMat, topMat, endMat, posMat, negMat]);
       m.position.set((u0 + u1) / 2, (y0 + y1) / 2, (v0 + v1) / 2);
       m.castShadow = m.receiveShadow = true;
       group.add(m);
-      if (y0 > 0.001 || y1 < 0.3) return;
+      if (slim || y0 > 0.001 || y1 < 0.3) return;
       // a skirting board along the foot of the wall, on each side that is a room
       for (const [room, v] of [[w.rooms[0], v0 - 0.008], [w.rooms[1], v1 + 0.008]] as [string | null, number][]) {
         if (!room) continue;
@@ -704,7 +804,11 @@ export class ApartmentEngine {
         group.add(board);
       }
     };
-    let u = -w.extend[0];
+    const hair = 0.003;
+    if (w.extend[0] > 0) piece(-w.extend[0] + hair * 1.5, 0, 0, H, hair);
+    if (w.extend[1] > 0) piece(len, len + w.extend[1] - hair * 1.5, 0, H, hair);
+    // a hair into the next stretch of wall: ending exactly where it begins, the seam between them glitters
+    let u = w.extend[0] > 0 ? -0.0006 : 0;
     for (const o of openings) {
       const s = o.t - o.width / 2, e = o.t + o.width / 2;
       piece(u, s, 0, H);
@@ -714,7 +818,9 @@ export class ApartmentEngine {
       if (o.sill < H - 0.08) this.buildOpening(group, { ...o, height: Math.min(o.height, H - o.sill) }, v0, v1, o.sill + o.height > H);
       u = e;
     }
-    piece(u, len + w.extend[1], 0, H);
+    piece(u, len + (w.extend[1] > 0 ? 0.0006 : 0), 0, H);
+    this.wallDetails(group, w, len, openings, v0, v1);
+    metreUVs(group, (Number(w.id.replace(/\D/g, '')) * 0.618) % 1);
     // one mesh a material for the whole wall: built as it is, each stretch of it costs six draw calls
     fuseParts(group, false);
 
@@ -729,10 +835,50 @@ export class ApartmentEngine {
     this.wallMeshes.push({ mesh: group, outward, center: new THREE.Vector3((w.a[0] + w.b[0]) / 2, H / 2, (w.a[1] + w.b[1]) / 2) });
   }
 
+  /**
+   * The small things every lived-in wall has: a light switch beside each door, on the side the handle is, and a
+   * socket low on the longer stretches. Two hand-sized plates each, fused with the wall they sit on.
+   */
+  private wallDetails(group: THREE.Group, w: AptWall, len: number, openings: AptOpening[], v0: number, v1: number): void {
+    if (this.wallTop() < 1.4) return;
+    const plate = this.cached('plate', () => new THREE.MeshStandardMaterial({ color: '#f4f3ef', roughness: 0.35 }));
+    const dark = this.cached('plate-dark', () => new THREE.MeshStandardMaterial({ color: '#4c4a46', roughness: 0.6 }));
+    const free = (u: number, y: number) => u > 0.12 && u < len - 0.12 && !openings.some((o) => Math.abs(o.t - u) < o.width / 2 + 0.1 && y + 0.08 > o.sill && y < o.sill + o.height);
+    const put = (u: number, y: number, side: 1 | -1, socket: boolean) => {
+      const v = side > 0 ? v1 : v0;
+      const add = (geo: THREE.BufferGeometry, m: THREE.Material, dy: number, out: number) => {
+        const mesh = new THREE.Mesh(geo, m);
+        mesh.position.set(u, y + dy, v + side * out);
+        mesh.receiveShadow = true;
+        group.add(mesh);
+      };
+      add(new THREE.BoxGeometry(0.082, 0.082, 0.009), plate, 0, 0.0045);
+      if (socket) {
+        const cup = new THREE.CylinderGeometry(0.02, 0.02, 0.002, 20);
+        cup.rotateX(Math.PI / 2);
+        add(cup, dark, 0, 0.0095);
+      } else add(new THREE.BoxGeometry(0.05, 0.05, 0.006), plate, 0, 0.011);
+    };
+    for (const side of [1, -1] as const) {
+      if (!w.rooms[side > 0 ? 1 : 0]) continue;
+      for (const o of openings) {
+        if (o.type !== 'door') continue;
+        const u = o.t + o.width / 2 + 0.17;
+        const at = free(u, 1.05) ? u : o.t - o.width / 2 - 0.17;
+        if (free(at, 1.05)) put(at, 1.05, side, false);
+      }
+      const n = Math.floor(len / 2.6);
+      for (let i = 0; i < n; i++) {
+        const u = (len * (i + 0.5)) / n + side * 0.35;
+        if (free(u, 0.3)) put(u, 0.3, side, true);
+      }
+    }
+  }
+
   /** Door leaf / glass / frames inside an opening, in the wall's local frame. */
   private buildOpening(group: THREE.Group, o: AptOpening, v0: number, v1: number, cut = false): void {
     const s = o.t - o.width / 2, e = o.t + o.width / 2;
-    const frameMat = this.cached('frame', () => this.clip(new THREE.MeshStandardMaterial({ color: '#f2f0ea', roughness: 0.5 })));
+    const frameMat = this.cached('frame', () => this.clip(paintedMaterial('#f2f0ea', 0.45)));
     const add = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
       mesh.position.set(x, y + h / 2, z);
@@ -747,7 +893,7 @@ export class ApartmentEngine {
       const glass = this.cached('glass', () => this.clip(new THREE.MeshStandardMaterial({ color: '#e2edf0', roughness: 0.05, transparent: true, opacity: 0.14 })));
       // white satin frames: dark ones cut the view out of the wall like a picture stuck onto it
       const dark = this.cached('winframe', () => this.clip(new THREE.MeshStandardMaterial({ color: '#f3f2ee', roughness: 0.38 })));
-      add(o.width + 0.06, 0.03, T + 0.09, o.t, o.sill - 0.03, vm, frameMat); // the sill board, a little proud of the wall
+      add(o.width + 0.06, 0.03, T + 0.09, o.t, o.sill - 0.026, vm, frameMat); // the sill board, a little proud of the wall
       add(o.width, o.height, 0.012, o.t, o.sill, vm, glass).castShadow = false; // the sun comes in through it
       add(f, o.height, 0.06, s + f / 2, o.sill, vm, dark);
       add(f, o.height, 0.06, e - f / 2, o.sill, vm, dark);
@@ -758,12 +904,13 @@ export class ApartmentEngine {
       return;
     }
     const post = o.height + (cut ? 0 : 0.05), top = cut ? 0 : 0.02;
-    add(0.05, post, T + 0.03, s - 0.025, 0, vm, frameMat);
-    add(0.05, post, T + 0.03, e + 0.025, 0, vm, frameMat);
-    if (!cut) add(o.width + 0.1, 0.05, T + 0.03, o.t, o.height, vm, frameMat);
+    // a little proud of the wall on every side, the side of the doorway too
+    add(0.05, post, T + 0.03, s - 0.021, 0, vm, frameMat);
+    add(0.05, post, T + 0.03, e + 0.021, 0, vm, frameMat);
+    if (!cut) add(o.width + 0.092, 0.05, T + 0.026, o.t, o.height - 0.004, vm, frameMat);
     if (o.type === 'opening') return;
     const leafMat = this.cached(o.entrance ? 'leaf-entrance' : 'leaf', () =>
-      this.clip(new THREE.MeshStandardMaterial({ color: o.entrance ? '#3f4a44' : '#f7f6f2', roughness: 0.55 })));
+      this.clip(paintedMaterial(o.entrance ? '#3f4a44' : '#f7f6f2', 0.42)));
     if (o.type === 'sliding') {
       const half = o.width / 2 + 0.03;
       add(half, o.height - top, 0.03, s + half / 2, 0, vm - 0.02, leafMat);
@@ -775,10 +922,31 @@ export class ApartmentEngine {
     const panel = new THREE.Mesh(new THREE.BoxGeometry(o.width - 0.02, o.height - top, 0.04), leafMat);
     panel.position.set((o.width - 0.02) / 2, (o.height - top) / 2, 0);
     panel.castShadow = true;
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), this.cached('knob', () => new THREE.MeshStandardMaterial({ color: '#b9b4a8', metalness: 0.8, roughness: 0.3 })));
-    knob.position.set(o.width - 0.1, 1.0, 0.04);
     leaf.add(panel);
-    if (o.height > 1.1) leaf.add(knob);
+    if (o.height > 1.7) {
+      // two sunk panels framed by a moulding, and a lever handle, on both faces
+      const steel = this.cached('knob', () => new THREE.MeshStandardMaterial({ color: '#b9b4a8', metalness: 0.85, roughness: 0.28 }));
+      const lw = o.width - 0.02, lh = o.height - top, rail = 0.115, bar = 0.022;
+      const parts = new THREE.Group();
+      const slab = (bw: number, bh: number, bd: number, x: number, y: number, z: number, m: THREE.Material) => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m);
+        mesh.position.set(x, y, z);
+        mesh.receiveShadow = true;
+        parts.add(mesh);
+      };
+      for (const face of [1, -1]) {
+        for (const [y0, y1] of [[0.2, 0.86], [0.98, lh - 0.13]]) {
+          const z = face * 0.023, pw = lw - 2 * rail;
+          slab(pw, bar, 0.012, lw / 2, y0, z, leafMat); slab(pw, bar, 0.012, lw / 2, y1, z, leafMat);
+          slab(bar, y1 - y0, 0.012, rail, (y0 + y1) / 2, z, leafMat); slab(bar, y1 - y0, 0.012, lw - rail, (y0 + y1) / 2, z, leafMat);
+        }
+        slab(0.04, 0.15, 0.008, lw - 0.065, 1.0, face * 0.024, steel);
+        slab(0.016, 0.016, 0.045, lw - 0.065, 1.03, face * 0.045, steel);
+        slab(0.12, 0.016, 0.016, lw - 0.117, 1.03, face * 0.066, steel);
+      }
+      fuseParts(parts);
+      leaf.add(parts);
+    }
     panel.userData['leaf'] = true;
     this.doorLeaves.push(panel);
     // swings into the +normal side, except when that side is outside (front doors open inwards)
@@ -795,7 +963,7 @@ export class ApartmentEngine {
     this.sun.shadow.mapSize.setScalar(SHADOW_MAP[this.quality]);
     this.sun.shadow.bias = -0.0003;
     this.sun.shadow.normalBias = 0.02;
-    this.sun.shadow.radius = 4;
+    this.sun.shadow.radius = 3;
     this.scene.add(this.hemi, this.sun, this.sun.target);
     RectAreaLightUniformsLib.init();
     for (let i = 0; i < WINDOW_LIGHTS[0]; i++) {
@@ -877,20 +1045,23 @@ export class ApartmentEngine {
   }
 
   /** Points the window lights at the windows nearest (x, z), those of `room` first. None in the views from above. */
-  private aimWindowLights(x: number, z: number, room: string | null): void {
+  private aimWindowLights(x: number, z: number, room: string | null, fade = false): void {
     const n = this.view === 'room' ? WINDOW_LIGHTS[this.quality] : 0;
     const lit = !this.outside; // out in the garden they stay in place but dark: the sky lights the home there
     const k = INDOOR[this.time];
     const order = n ? [...this.windowRuns()].sort((p, q) => (p.room === room ? 0 : 100) + Math.hypot(p.x - x, p.z - z) - ((q.room === room ? 0 : 100) + Math.hypot(q.x - x, q.z - z))) : [];
+    // a light that already stands at one of the wanted windows stays there; the others take the windows left over
+    const want = order.slice(0, n), left = want.filter((w) => !this.windowLights.some((l) => l.userData['at'] === w));
     this.windowLights.forEach((l, i) => {
-      const win = i < n ? order[i] : undefined;
       l.visible = i < n; // the same number are on whatever they light, so nothing has to be compiled again on the way
-      l.intensity = win && lit ? k.window * (win.gain ?? 1) : 0;
       l.color.set(k.windowColor);
-      if (!win) return;
-      l.width = win.w; l.height = win.h;
-      l.position.set(win.x, win.y, win.z);
-      l.lookAt(win.x + win.nx, win.y, win.z + win.nz);
+      const at = l.userData['at'] as WindowSpot | undefined;
+      const win = at && want.includes(at) ? at : left.shift();
+      this.lead(l, win, win && lit ? k.window * (win.gain ?? 1) : 0, fade, () => {
+        l.width = win!.w; l.height = win!.h;
+        l.position.set(win!.x, win!.y, win!.z);
+        l.lookAt(win!.x + win!.nx, win!.y, win!.z + win!.nz);
+      });
     });
     // where the sun through the room's biggest sunny windows lands on the floor, the floor glows back up
     const nb = this.view === 'room' ? BOUNCE_LIGHTS[this.quality] : 0;
@@ -899,17 +1070,54 @@ export class ApartmentEngine {
     this.bounceLights.forEach((l, i) => {
       const win = i < nb ? sunny[i] : undefined;
       l.visible = i < nb;
-      l.intensity = win && lit ? k.bounce * (win.gain ?? 1) : 0;
-      if (!win) return;
-      const reach = win.y / slope; // how far into the room the middle of the window's light comes down
-      l.width = win.w;
-      l.height = Math.min(3, win.h / slope);
-      l.position.set(win.x - sx * reach, 0.05, win.z - sz * reach);
+      this.lead(l, win, win && lit ? k.bounce * (win.gain ?? 1) : 0, fade, () => {
+        const reach = win!.y / slope; // how far into the room the middle of the window's light comes down
+        l.width = win!.w;
+        l.height = Math.min(3, win!.h / slope);
+        l.position.set(win!.x - sx * reach, 0.05, win!.z - sz * reach);
+      });
     });
   }
 
+  /** Sends a light to a window: at once, or (`fade`) by dimming it where it is and letting it come up again over there. */
+  private lead(l: THREE.RectAreaLight, win: WindowSpot | undefined, strength: number, fade: boolean, place: () => void): void {
+    const u = l.userData;
+    u['strength'] = strength;
+    u['next'] = undefined;
+    if (!win) { if (!fade) l.intensity = 0; return; }
+    if (!fade || u['at'] === win || l.intensity === 0) {
+      place();
+      u['at'] = win;
+      if (!fade) l.intensity = strength;
+      return;
+    }
+    u['next'] = () => { place(); u['at'] = win; };
+  }
+
+  /** One step of the lights that are still on their way. */
+  private fadeLights(dt: number): void {
+    const e = this.even, h = this.hemi, off = Math.abs(h.intensity - e.hemi) + Math.abs(this.scene.environmentIntensity - e.env);
+    if (off > 0) {
+      const k = off < 0.004 ? 1 : 1 - Math.exp((-3 * dt) / FADE);
+      h.intensity += (e.hemi - h.intensity) * k;
+      this.scene.environmentIntensity += (e.env - this.scene.environmentIntensity) * k;
+      h.groundColor.lerp(e.ground, k);
+      this.wake();
+    }
+    for (const l of [...this.windowLights, ...this.bounceLights]) {
+      const next = l.userData['next'] as (() => void) | undefined, goal = next ? 0 : (l.userData['strength'] as number | undefined) ?? 0;
+      if (l.intensity === goal && !next) continue;
+      const step = (4 * dt) / (FADE / 2);
+      l.intensity = l.intensity < goal ? Math.min(goal, l.intensity + step) : Math.max(goal, l.intensity - step);
+      if (next && l.intensity === 0) { next(); l.userData['next'] = undefined; }
+      this.wake();
+    }
+  }
+
   /** Sets sun, sky and window light for the time of day and for the view: the open model from above, or the roofed home that is walked. */
-  private applyLight(): void {
+  private applyLight(fade = false): void {
+    // stepping from room to room the sun stays where it is: drawing its shadows again would only make that step stutter
+    if (fade) this.wake(); else this.touch();
     const s = SKY[this.time], k = INDOOR[this.time];
     const walk = this.view === 'room';
     const [x0, z0, x1, z1] = this.spec.bounds;
@@ -921,12 +1129,16 @@ export class ApartmentEngine {
     this.sun.intensity = s.sunI * (walk ? k.sun : 1);
     this.hemi.color.set(s.hemi);
     // where the window lights are switched off to keep up (the lowest picture quality), the light from above makes up for them
-    this.hemi.intensity = !walk ? s.hemiI : this.outside ? OUTDOOR_HEMI : k.hemi * (WINDOW_LIGHTS[this.quality] ? 1 : 1.7);
-    this.scene.environmentIntensity = walk && !this.outside ? k.env : 0.45;
-    this.hemi.groundColor.set(walk && !this.outside ? BOUNCE_COLOR : 0xcfc4b6);
+    this.even.hemi = !walk ? s.hemiI : this.outside ? OUTDOOR_HEMI : k.hemi * (WINDOW_LIGHTS[this.quality] ? 1 : 1.7);
+    this.even.env = walk && !this.outside ? k.env : 0.45;
+    this.even.ground.set(walk && !this.outside ? BOUNCE_COLOR : 0xcfc4b6);
+    if (!fade) {
+      this.hemi.intensity = this.even.hemi;
+      this.scene.environmentIntensity = this.even.env;
+      this.hemi.groundColor.copy(this.even.ground);
+    }
     this.renderer.toneMapping = walk ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = walk ? WALK_EXPOSURE : 1;
-    this.tuneAo();
     const [sx, sz] = this.sunSide(), up = THREE.MathUtils.degToRad(k.up);
     if (this.skyPhoto) {
       // the photo is turned so that its sun stands where the home's sun does, and warmed in the evening
@@ -936,7 +1148,7 @@ export class ApartmentEngine {
     if (this.lawnPhoto) (this.lawnPhoto.material as THREE.MeshBasicMaterial).color.setRGB(...k.sky);
     const dir: [number, number, number] = walk ? [sx * Math.cos(up), Math.sin(up), sz * Math.cos(up)] : s.dir;
     const who = this.avatarOn ? this.av : { x: this.camera.position.x, z: this.camera.position.z };
-    this.aimWindowLights(who.x, who.z, this.activeRoom);
+    this.aimWindowLights(who.x, who.z, this.activeRoom, fade);
     const d = new THREE.Vector3(...dir).normalize().multiplyScalar(span + 8);
     this.sun.position.set(cx + d.x, d.y, cz + d.z);
     this.sun.target.position.set(cx, 0, cz);
@@ -965,11 +1177,15 @@ export class ApartmentEngine {
   private makePiece(f: AptFurniture): THREE.Group {
     // a piece read off the user's photo is built from its recipe; anything else (or a recipe that fails) from the catalog
     const recipe = f.model ? this.models[f.model] : undefined;
-    const g = (recipe && buildModel(recipe, f.size, f.color)) || buildFurniture(f.kind, f.size, f.color);
+    let g = recipe ? buildModel(recipe, f.size, f.color) : null;
+    if (!g) { g = buildFurniture(f.kind, f.size, f.color); partFaces(g); }
     fuseParts(g); // a few meshes a piece, not one for every board and cushion
+    this.touch();
     g.position.set(f.x, f.y, f.z);
     g.rotation.y = f.yaw;
+    if (f.flip) g.scale.x = -1; // a corner sofa with its corner on the other side
     g.userData['id'] = f.id;
+    g.userData['room'] = f.room;
     g.visible = !(this.cut && f.y > CUT_HEIGHT - 0.3); // wall-hung pieces would float above cut walls
     if (f.art && this.art.has(f.art) && isFrame(f.kind)) {
       // the uploaded image, just in front of the frame's own canvas
@@ -1010,7 +1226,7 @@ export class ApartmentEngine {
     const inner = (v: number, half: number) => (Math.abs(v) > half + out - 0.001 ? v : Math.sign(v) * Math.max(half * 0.4, half - core));
     for (let i = 0; i < pos.count; i++) pos.setXY(i, inner(pos.getX(i), w / 2), inner(pos.getY(i), d / 2));
     geo.boundingBox = new THREE.Box3(new THREE.Vector3(), new THREE.Vector3()); // a dot to whoever measures the piece (the frame around a chosen piece)
-    const m = new THREE.Mesh(geo, this.cached('contact', () => new THREE.MeshBasicMaterial({ color: 0x1c1712, alphaMap: contactTexture(), transparent: true, opacity: 0.52, depthWrite: false })));
+    const m = new THREE.Mesh(geo, this.cached('contact', () => this.shade.under(new THREE.MeshBasicMaterial({ color: 0x1c1712, alphaMap: contactTexture(), transparent: true, opacity: 0.52, depthWrite: false }))));
     m.rotation.x = -Math.PI / 2;
     m.position.y = 0.028;
     m.raycast = () => undefined; // a tap on the shadow is a tap on the floor
@@ -1045,12 +1261,6 @@ export class ApartmentEngine {
     glass.visible = false;
     glass.userData['noShadow'] = true;
     glass.userData['reflector'] = true;
-    // the contact-shading pass draws everything once more in one flat material: no need to redo the reflection for it
-    const draw = glass.onBeforeRender;
-    glass.onBeforeRender = (renderer, scene, camera, ...rest) => {
-      if ((scene as THREE.Scene).overrideMaterial) return;
-      draw.call(glass, renderer, scene, camera, ...rest);
-    };
     glass.castShadow = false;
     host.add(glass);
     g.userData['glass'] = glass;
@@ -1059,7 +1269,6 @@ export class ApartmentEngine {
       const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
       if (o !== glass && m?.userData?.['silver']) g.userData['silver'] = o;
     });
-    g.userData['room'] = f.room;
   }
 
   private artTexture(key: string): THREE.Texture {
@@ -1068,6 +1277,7 @@ export class ApartmentEngine {
       t = new THREE.TextureLoader().load(this.art.get(key)!, (done) => {
         for (const fn of (done.userData['waiting'] as (() => void)[] | undefined) ?? []) fn();
         delete done.userData['waiting'];
+        this.touch();
       });
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 4;
@@ -1081,6 +1291,7 @@ export class ApartmentEngine {
   }
 
   private refreshSelection(): void {
+    this.touch();
     const obj = this.pieceObject(this.selectedId);
     this.selBox.visible = !!obj && this.editing;
     if (obj) this.selBox.setFromObject(obj);
@@ -1189,6 +1400,7 @@ export class ApartmentEngine {
   }
 
   private emitChange(): void {
+    this.touch();
     this.options.onChange?.(this.design());
   }
 
@@ -1749,6 +1961,7 @@ export class ApartmentEngine {
     const aspect = this.container.clientWidth / Math.max(1, this.container.clientHeight);
     const tall = aspect < 1;
     const fit = (span / (2 * Math.tan(THREE.MathUtils.degToRad(45 / 2)))) * 1.15 / (tall ? Math.max(aspect * 1.3, 0.5) : 1);
+    if (this.simplerSoon && view !== 'room') { this.simplerSoon = false; this.setQuality(2); }
     this.dressForView();
     this.controls.enabled = view !== 'room';
     this.applyCut();
@@ -1863,6 +2076,7 @@ export class ApartmentEngine {
   }
 
   setPlanOverlay(image: string | null, opacity = 0.55): void {
+    this.touch();
     if (this.overlay) {
       this.scene.remove(this.overlay);
       this.overlay.geometry.dispose();
@@ -1873,7 +2087,7 @@ export class ApartmentEngine {
     if (!image) return;
     const { width, height, offsetX, offsetZ } = this.spec.plan;
     const s = this.spec.scale.metersPerPx;
-    const tex = new THREE.TextureLoader().load(image);
+    const tex = new THREE.TextureLoader().load(image, () => this.touch());
     tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity, depthWrite: false });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(width * s, height * s), mat);
@@ -1885,22 +2099,35 @@ export class ApartmentEngine {
   }
 
   setFurnitureVisible(v: boolean): void {
+    this.touch();
     this.furnitureGroup.visible = v;
   }
 
   snapshotImage(): string {
     const sel = this.selBox.visible;
     this.selBox.visible = false;
+    // the picture to keep is drawn 4K wide on a computer, whatever the size of the window
+    const was = this.renderer.getPixelRatio(), w = Math.max(1, this.container.clientWidth), h = Math.max(1, this.container.clientHeight);
+    const big = this.quality === 0 && !PHONE ? Math.max(was, Math.min(SNAPSHOT_WIDTH, this.renderer.capabilities.maxTextureSize) / w, 1) : was;
+    const ratio = Math.min(big, Math.max(was, Math.sqrt((MAX_PIXELS * 1.4) / (w * h))));
+    if (ratio !== was) this.renderer.setPixelRatio(ratio);
     this.render();
     const url = this.renderer.domElement.toDataURL('image/jpeg', 0.92);
+    if (ratio !== was) this.renderer.setPixelRatio(was);
     this.selBox.visible = sel;
+    this.render(); // nothing of it shows on the page
     return url;
   }
 
   private setActiveRoom(id: string | null): void {
     if (this.activeRoom === id) return;
     this.activeRoom = id;
-    if (this.sun && !this.anim) this.applyLight(); // the window lights follow into the next room
+    // the window lights follow into the next room, softly for whoever walks there
+    if (this.sun && !this.anim) {
+      const who = this.avatarOn ? this.av : { x: this.camera.position.x, z: this.camera.position.z };
+      this.aimWindowLights(who.x, who.z, id, this.view === 'room');
+      this.wake();
+    }
     this.options.onRoomChange?.(id);
   }
 
@@ -1908,7 +2135,7 @@ export class ApartmentEngine {
     if (this.outside === on) return;
     this.outside = on;
     if (on) this.setActiveRoom(null);
-    if (this.sun) this.applyLight();
+    if (this.sun) this.applyLight(this.view === 'room' && !this.anim); // the eye gets used to it, stepping through the door
     this.options.onOutsideChange?.(on);
   }
 
@@ -2320,6 +2547,9 @@ export class ApartmentEngine {
     this.avatar.root.rotation.y = this.av.yaw;
   }
 
+  /** How high the camera behind the visitor may go where it is (m). */
+  private headroom = 2.4;
+
   /** Camera behind the visitor, pulled in where a wall or a tall piece is closer than the usual distance. */
   private thirdPerson(blend: number): { pos: THREE.Vector3; look: THREE.Vector3 } {
     const bx = Math.sin(this.yaw), bz = Math.cos(this.yaw);
@@ -2332,7 +2562,17 @@ export class ApartmentEngine {
     }
     this.av.dist += (d - this.av.dist) * blend;
     const dist = this.av.dist;
-    const y = THREE.MathUtils.clamp(1.5 + dist * 0.22 - Math.sin(this.pitch) * dist * 0.7, 0.5, this.spec.wallHeight - 0.12);
+    // through a doorway it looks from under the lintel: any higher and it would hang in the wall above the door
+    const ex = bx * (dist + 0.3), ez = bz * (dist + 0.3);
+    const doorway = this.spec.walls.some((w) => {
+      const ux = w.b[0] - w.a[0], uz = w.b[1] - w.a[1], ax = w.a[0] - this.av.x, az = w.a[1] - this.av.z, det = ex * uz - ez * ux;
+      if (Math.abs(det) < 1e-9) return false;
+      const s = (ax * uz - az * ux) / det, t = (ax * ez - az * ex) / det;
+      return s > -0.1 && s < 1 && t > 0 && t < 1;
+    });
+    const top = doorway ? 1.8 : this.spec.wallHeight - 0.12;
+    this.headroom += (top - this.headroom) * blend;
+    const y = THREE.MathUtils.clamp(1.5 + dist * 0.22 - Math.sin(this.pitch) * dist * 0.7, 0.5, this.headroom);
     return {
       pos: new THREE.Vector3(this.av.x + bx * dist, y, this.av.z + bz * dist),
       look: new THREE.Vector3(this.av.x - bx * 0.6, 1.3 + Math.sin(this.pitch) * 1.2, this.av.z - bz * 0.6),
@@ -2421,7 +2661,7 @@ export class ApartmentEngine {
   private frame(): void {
     if (this.disposed) return;
     const now = performance.now();
-    this.paceCheck(now - this.lastT);
+    if (now - this.still.drawn < 1500) this.paceCheck(now - this.lastT);
     const dt = Math.min(0.05, (now - this.lastT) / 1000);
     this.lastT = now;
     this.tick++;
@@ -2441,9 +2681,9 @@ export class ApartmentEngine {
     // outside walls between the camera and the apartment hide in the dollhouse view
     const tmp = new THREE.Vector3();
     for (const w of this.wallMeshes) {
-      if (!w.outward || this.view !== 'dollhouse' || this.cut) { w.mesh.visible = true; continue; }
-      tmp.subVectors(this.camera.position, w.center).setY(0).normalize();
-      w.mesh.visible = tmp.dot(w.outward) < 0.25;
+      const was = w.mesh.visible;
+      w.mesh.visible = !w.outward || this.view !== 'dollhouse' || this.cut || tmp.subVectors(this.camera.position, w.center).setY(0).normalize().dot(w.outward) < 0.25;
+      if (was !== w.mesh.visible) this.touch(); // its shadow comes or goes with it
     }
     // a door leaf right beside the camera would fill the view: hide it while that close
     const lp = new THREE.Vector3();
@@ -2451,7 +2691,8 @@ export class ApartmentEngine {
       const leaf = panel.parent!;
       if (this.view !== 'room') { leaf.visible = true; continue; }
       panel.getWorldPosition(lp);
-      leaf.visible = Math.hypot(lp.x - this.camera.position.x, lp.z - this.camera.position.z) > 1.25;
+      const seen = Math.hypot(lp.x - this.camera.position.x, lp.z - this.camera.position.z) > 1.25;
+      if (seen !== leaf.visible) { leaf.visible = seen; this.touch(); }
     }
     // gliding down into the home, the roof would hide the rooms: it is there once the camera is under it
     this.roof.visible = this.camera.position.y < this.spec.wallHeight;
@@ -2466,109 +2707,125 @@ export class ApartmentEngine {
       if (silver) silver.visible = !on;
       if (on) live++;
     }
+    if (this.view === 'room') this.fadeLights(dt);
     if (this.selBox.visible) this.selBox.update();
     this.updateLabels();
-    if (this.ready) this.render();
+    if (this.ready) this.draw(now);
   }
 
-  private render(): void {
-    if (this.options.ambientOcclusion !== false) this.ensureComposer();
-    if (this.composer) this.composer.render();
-    else this.renderer.render(this.scene, this.camera);
+  /** Something in the picture changed: it is drawn afresh, shadows included. */
+  private touch(): void {
+    this.wake();
+    if (this.renderer) this.renderer.shadowMap.needsUpdate = true;
   }
 
-  private pixelRatio(): number {
-    return Math.min(window.devicePixelRatio || 1, this.quality === 2 ? 1.25 : 2);
+  /** The same for a change that leaves the shadows as they are. */
+  private wake(): void {
+    this.still.since = performance.now();
+    this.still.moved = true;
   }
 
   /**
-   * Watches how long frames take and steps the picture quality down when the device cannot keep up: most
-   * frames of a stretch (48 frames, or 2.5 seconds on a very slow device) slower than about 24 a second.
-   * The first second and a half after a change is left out, and so are long gaps (a hidden tab, a paused
-   * app); one hitch in a smooth stretch changes nothing.
+   * One turn of the loop. Whether something moves or not, it is the same picture: as fine, lit and shaded the same
+   * way. Once nothing has changed for a moment nothing is drawn at all, so a tour left open does not keep the
+   * computer busy. (A frame a second still is, for a change nobody announced.)
+   */
+  private draw(now: number): void {
+    const s = this.still, cam = this.camera;
+    cam.updateMatrixWorld();
+    if (!s.seen.equals(cam.matrixWorld) || s.fov !== cam.fov || this.drag || this.anim || this.leader || (this.view === 'room' && this.avatarOn)) {
+      s.seen.copy(cam.matrixWorld);
+      s.fov = cam.fov;
+      s.since = now;
+    }
+    // the sun stands still: its shadows are only drawn again when a thing moved, or a wall was hidden or shown
+    if (this.avatarOn || this.drag || this.leader || (this.editing && this.view !== 'room')) this.renderer.shadowMap.needsUpdate = true;
+    if (now - s.since > 250 && now - s.drawn < 1000) return;
+    s.drawn = now;
+    // while only the camera moves, everything in the home is where it was: no need to work out hundreds of places again
+    const busy = s.moved || this.editing || this.view !== 'room' || this.avatarOn || !!this.drag || !!this.anim || !!this.leader || now - s.placed > 1000;
+    if (busy) s.placed = now;
+    s.moved = false;
+    this.scene.matrixWorldAutoUpdate = busy;
+    this.render();
+    this.scene.matrixWorldAutoUpdate = true;
+  }
+
+  /** Draws the picture; furniture in rooms that cannot be seen from here is left out. */
+  private render(): void {
+    const hidden = this.renderer.shadowMap.needsUpdate ? [] : this.outOfSight(); // its shadow may well be seen
+    for (const o of hidden) o.visible = false;
+    this.renderer.render(this.scene, this.camera);
+    for (const o of hidden) o.visible = true;
+  }
+
+  private outOfSight(): THREE.Object3D[] {
+    if (this.view !== 'room' || this.avatarOn || this.anim) return [];
+    const { x, z } = this.camera.position, room = this.roomAt(x, z);
+    if (!room) return [];
+    const seen = this.sight.from(x, z, room.id);
+    // a mirror looks through doorways of its own
+    for (const c of this.furnitureGroup.children) {
+      if ((c.userData['glass'] as THREE.Object3D | undefined)?.visible && this.activeRoom) for (const r of this.sight.from(c.position.x, c.position.z, this.activeRoom)) seen.add(r);
+    }
+    if (seen.size >= this.spec.rooms.length) return [];
+    return this.furnitureGroup.children.filter((c) => {
+      if (!c.visible) return false;
+      const home = c.userData['room'] as string | undefined, now = this.roomAt(c.position.x, c.position.z)?.id;
+      return !!now && !seen.has(now) && (!home || !seen.has(home));
+    });
+  }
+
+  /** Every pixel of the screen, up to what the device draws with ease (see tryOut). The same while moving and standing still. */
+  private pixelRatio(): number {
+    const w = Math.max(1, this.container.clientWidth), h = Math.max(1, this.container.clientHeight);
+    return Math.min(window.devicePixelRatio || 1, this.quality === 2 ? 1.25 : PHONE ? 2 : 3, Math.max(0.8, Math.sqrt(this.pixels / (w * h))));
+  }
+
+  /**
+   * The safety net under tryOut: when a device gets much slower later on (hot, or on battery), most frames of
+   * two long stretches in a row slower than about 28 a second, the picture gets coarser once and stays so, and
+   * simpler when that is not enough. The first second and a half after a change is left out, and so are long gaps
+   * (a hidden tab, a paused app).
    */
   private paceCheck(ms: number): void {
     if (this.quality === 2 || this.leader || ms <= 0 || ms > 1500) return;
     const p = this.pace;
     if (p.skip > 0) { p.skip -= ms; return; }
-    p.sum += ms;
     p.n++;
-    if (ms > 42) p.slow++;
-    if (p.n < 48 && p.sum < 2500) return;
-    const slow = p.slow > p.n / 2;
-    p.n = 0; p.slow = 0; p.sum = 0;
-    if (slow) this.setQuality((this.quality + 1) as 1 | 2);
+    p.sum += ms;
+    if (ms > 36) p.slow++;
+    if (p.n < 90 && p.sum < 4000) return;
+    const slow = p.slow > p.n / 2, again = slow && p.before;
+    this.pace = { n: 0, slow: 0, sum: 0, skip: again ? 1500 : 0, before: slow && !again };
+    if (!again) return;
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    this.fitPixels(size.x * size.y * 0.55);
   }
 
-  /** Changes the picture quality (see EngineOptions.quality): shadows, contact shading and pixel count. */
+  /** Changes the picture quality (see EngineOptions.quality): shadows, window lights, mirrors and pixel count. */
   setQuality(q: 0 | 1 | 2): void {
     if (q === this.quality) return;
     this.quality = q;
-    this.pace = { n: 0, slow: 0, sum: 0, skip: 1500 };
-    this.renderer.setPixelRatio(this.pixelRatio());
+    this.pace = { n: 0, slow: 0, sum: 0, skip: 1500, before: false };
     this.sun.shadow.mapSize.setScalar(SHADOW_MAP[q]);
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
     this.applyLight();
-    this.composer?.dispose();
-    this.composer = null;
     this.resize();
     // another number of lights means another set of programs: have the walked view's ready again before it is needed
     this.warmed = false;
     setTimeout(() => this.warmWalk(), 300);
   }
 
-  private ensureComposer(): void {
-    if (this.composer) return;
-    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-    // some phone GPUs cannot draw into half-float targets: plain 8-bit colour there
-    const ext = this.renderer.extensions;
-    const float = ext.has('EXT_color_buffer_half_float') || ext.has('EXT_color_buffer_float');
-    const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: float ? THREE.HalfFloatType : THREE.UnsignedByteType, samples: 4 });
-    const composer = new EffectComposer(this.renderer, rt);
-    composer.addPass(new RenderPass(this.scene, this.camera));
-    if (this.quality === 0) try {
-      const w = Math.max(1, this.container.clientWidth), h = Math.max(1, this.container.clientHeight);
-      const ao = new GTAOPass(this.scene, this.camera, w, h);
-      ao.updateGtaoMaterial({ radius: 0.35, distanceExponent: 1.5, thickness: 1.5, scale: 1.1, samples: 16, distanceFallOff: 1, screenSpaceRadius: false });
-      ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
-      ao.blendIntensity = 0.8;
-      const [x0, z0, x1, z1] = this.spec.bounds;
-      ao.setSceneClipBox(new THREE.Box3(new THREE.Vector3(x0 - 1, -0.5, z0 - 1), new THREE.Vector3(x1 + 1, this.spec.wallHeight + 0.5, z1 + 1)));
-      // the soft shadows under the furniture are pictures, not things: the contact shading must not see them as a shelf above the floor
-      const shade = ao.render.bind(ao);
-      ao.render = (...args: Parameters<GTAOPass['render']>) => {
-        const flat: THREE.Object3D[] = [];
-        this.furnitureGroup.traverse((o) => { if (o.userData['contact'] && o.visible) { o.visible = false; flat.push(o); } });
-        shade(...args);
-        for (const o of flat) o.visible = true;
-      };
-      composer.addPass(ao);
-    } catch {
-      /* no AO on this GPU */
-    }
-    composer.addPass(new OutputPass());
-    composer.setPixelRatio(this.renderer.getPixelRatio());
-    composer.setSize(Math.max(1, this.container.clientWidth), Math.max(1, this.container.clientHeight));
-    this.composer = composer;
-    this.tuneAo();
-  }
-
-  /** Contact shading reaches further when the rooms are walked: there it also stands in for the light that corners lose. */
-  private tuneAo(): void {
-    const ao = this.composer?.passes.find((p) => p instanceof GTAOPass) as GTAOPass | undefined;
-    if (!ao) return;
-    const walk = this.view === 'room';
-    ao.updateGtaoMaterial({ radius: walk ? 0.7 : 0.35 });
-    ao.blendIntensity = walk ? 1 : 0.8;
-  }
-
   private resize(): void {
     const w = Math.max(1, this.container.clientWidth), h = Math.max(1, this.container.clientHeight);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.setSize(w, h);
-    this.composer?.setSize(w, h);
+    this.wake();
+    if (this.ready) this.render(); // a resized picture is an empty one until it is drawn
   }
 
   // ─────────────────────────────────────────────────────────
@@ -2833,7 +3090,8 @@ export class ApartmentEngine {
     for (const t of this.artTex.values()) t.dispose();
     (this.skyPhoto?.material as THREE.MeshBasicMaterial | undefined)?.map?.dispose();
     (this.lawnPhoto?.material as THREE.MeshBasicMaterial | undefined)?.map?.dispose();
-    this.composer?.dispose();
+    this.offSurface();
+    this.shade.dispose();
     this.controls.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss(); // phones allow few WebGL contexts: give this one back now

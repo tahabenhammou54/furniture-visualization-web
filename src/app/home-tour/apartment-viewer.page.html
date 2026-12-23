@@ -11,7 +11,7 @@
           </div>
           <button type="button" class="sq" (click)="undo()" [disabled]="!canUndo()" title="Undo"><ion-icon name="arrow-undo-outline"></ion-icon></button>
           <button type="button" class="sq" (click)="redo()" [disabled]="!canRedo()" title="Redo"><ion-icon name="arrow-redo-outline"></ion-icon></button>
-          <button type="button" class="done" (click)="toggleEdit()"><ion-icon name="checkmark-outline"></ion-icon>Done</button>
+          <button type="button" class="studio-close" (click)="toggleEdit()" title="Close" aria-label="Close the redesign panel"><ion-icon name="close-outline"></ion-icon></button>
         </header>
 
         @if (selected(); as p) {
@@ -112,6 +112,12 @@
                 <p class="lead">Tap a piece in the home to edit it, or add a new one.</p>
                 @if (!localSpec()) {
                   <div class="label first">From your plan and photos</div>
+                  @if (apt()?.canReread || rereading()) {
+                    <button type="button" class="btn-solid wide" (click)="readAgain()" [disabled]="rereading() || scanning()">
+                      <ion-icon name="sparkles-outline" [class.spin]="rereading()"></ion-icon>{{ rereading() ? 'Reading your plan and photos…' : 'Read my home again, more exactly' }}
+                    </button>
+                    <p class="fine">{{ rereading() ? 'This takes a few minutes. You can keep looking around; the new home opens when it is ready.' : 'Our reading got better since this tour was made: furniture stands where your photos show it. Free, once.' }}</p>
+                  }
                   @if (found() === undefined) {
                     <button type="button" class="btn-solid wide" (click)="findFurniture()" [disabled]="scanning()">
                       <ion-icon name="scan-outline" [class.spin]="scanning()"></ion-icon>{{ scanning() ? 'Reading your plan and photos…' : 'Find my furniture' }}
@@ -234,6 +240,10 @@
           <button type="button" class="amber-sm" (click)="useCompared()"><ion-icon name="checkmark-outline"></ion-icon>Use this</button>
           <button type="button" class="rail-btn" (click)="closeCompare()" title="Close comparison"><ion-icon name="close-outline"></ion-icon></button>
         </div>
+      }
+
+      @if (spec() && !furnished() && !error()) {
+        <div class="center"><div class="state-card"><div class="spinner"></div><div class="state-title">Furnishing the rooms…</div></div></div>
       }
 
       @if (!spec() && !error()) {

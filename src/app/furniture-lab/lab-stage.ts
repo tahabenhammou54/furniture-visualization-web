@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { FurnitureId, FurnitureModel, ModelPart } from '../models/apartment.model';
 import { buildFurniture } from '../home-tour/apartment-fixtures';
 import { buildModel } from '../home-tour/furniture-model';
+import { onSurfaceLoaded } from '../home-tour/surfaces';
 
 const FOV = 30;
 
@@ -22,6 +23,7 @@ export class LabStage {
   private centre = new THREE.Vector3();
   private radius = 0.5;
   private readonly observer: ResizeObserver;
+  private readonly offSurface: () => void;
   /** True when the last `show` fell back to the catalog shape because the recipe could not be built. */
   fallback = false;
 
@@ -59,6 +61,7 @@ export class LabStage {
     this.controls.enableDamping = false;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.02;
     this.controls.addEventListener('change', () => this.render());
+    this.offSurface = onSurfaceLoaded(() => this.render());
 
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas.parentElement ?? canvas);
@@ -204,6 +207,7 @@ export class LabStage {
 
   dispose(): void {
     this.observer.disconnect();
+    this.offSurface();
     this.clear();
     this.controls.dispose();
     this.env.dispose();

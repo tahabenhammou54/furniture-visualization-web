@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FurnitureModel, ModelMaterial, ModelPart } from '../models/apartment.model';
+import { boxUV, paintedMaterial, surfaced, SurfaceName, tileOf, woodMaterial } from './surfaces';
 
 /**
  * Builds a piece of furniture from a recipe: the parts list the vision model wrote for a piece it saw in
@@ -25,9 +26,9 @@ function rand(seed: number) {
   };
 }
 
-type Surface = 'weave' | 'linen' | 'boucle' | 'leather' | 'grain' | 'marble' | 'stone' | 'cane' | 'chevron';
+type Surface = 'marble' | 'cane' | 'chevron';
 /** Metres covered by one repeat of each surface texture. */
-const TILE: Record<Surface, number> = { weave: 0.09, linen: 0.07, boucle: 0.16, leather: 0.22, grain: 0.75, marble: 1.3, stone: 0.5, cane: 0.07, chevron: 0.2 };
+const TILE: Record<Surface, number> = { marble: 1.3, cane: 0.07, chevron: 0.2 };
 
 const textures = new Map<Surface, THREE.Texture>();
 
@@ -35,7 +36,7 @@ const textures = new Map<Surface, THREE.Texture>();
 function surface(kind: Surface): THREE.Texture {
   let t = textures.get(kind);
   if (t) return t;
-  const size = kind === 'marble' || kind === 'grain' ? 1024 : 512;
+  const size = kind === 'marble' ? 1024 : 512;
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d')!;
@@ -44,22 +45,6 @@ function surface(kind: Surface): THREE.Texture {
   g.fillStyle = grey(236);
   g.fillRect(0, 0, size, size);
   switch (kind) {
-    case 'weave':
-    case 'linen': {
-      // warp and weft threads, each a little lighter or darker than its neighbours
-      const n = kind === 'weave' ? 32 : 56, w = size / n;
-      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-        const over = (i + j) % 2 === 0;
-        const v = (over ? 244 : 214) + Math.round((r() - 0.5) * (kind === 'weave' ? 22 : 30));
-        g.fillStyle = grey(v);
-        g.fillRect(i * w + (over ? 0 : w * 0.12), j * w + (over ? w * 0.12 : 0), over ? w : w * 0.76, over ? w * 0.76 : w);
-      }
-      if (kind === 'linen') for (let i = 0; i < 60; i++) { // slubs
-        g.fillStyle = grey(255, 0.25);
-        g.fillRect(r() * size, r() * size, 20 + r() * 60, 2);
-      }
-      break;
-    }
     case 'chevron': {
       // dark zigzags woven into pale cloth
       g.fillStyle = grey(246);
@@ -76,56 +61,6 @@ function surface(kind: Surface): THREE.Texture {
       for (let i = 0; i < 2600; i++) { // the weave shows through the print
         g.fillStyle = grey(r() > 0.5 ? 255 : 0, 0.07);
         g.fillRect(r() * size, r() * size, 6 + r() * 10, 1.5);
-      }
-      break;
-    }
-    case 'boucle': {
-      g.fillStyle = grey(206);
-      g.fillRect(0, 0, size, size);
-      for (let i = 0; i < 2600; i++) {
-        const x = r() * size, y = r() * size, rad = 5 + r() * 9;
-        g.strokeStyle = grey(225 + Math.round(r() * 30), 0.9);
-        g.lineWidth = 3 + r() * 3;
-        g.beginPath();
-        g.arc(x, y, rad, r() * 6.3, r() * 6.3 + 2.5 + r() * 3);
-        g.stroke();
-      }
-      break;
-    }
-    case 'leather': {
-      for (let i = 0; i < 5000; i++) {
-        g.fillStyle = grey(190 + Math.round(r() * 30), 0.5);
-        g.beginPath();
-        g.arc(r() * size, r() * size, 0.8 + r() * 1.6, 0, 6.3);
-        g.fill();
-      }
-      for (let i = 0; i < 90; i++) { // creases
-        g.strokeStyle = grey(200, 0.35);
-        g.lineWidth = 1;
-        g.beginPath();
-        let x = r() * size, y = r() * size;
-        g.moveTo(x, y);
-        for (let k = 0; k < 6; k++) { x += (r() - 0.5) * 60; y += (r() - 0.5) * 60; g.lineTo(x, y); }
-        g.stroke();
-      }
-      break;
-    }
-    case 'grain': {
-      // long fibres running along u, with a few wider figure bands
-      for (let i = 0; i < 420; i++) {
-        const y0 = r() * size, amp = 1 + r() * 5, freq = 0.002 + r() * 0.006, ph = r() * 6.3;
-        g.strokeStyle = r() > 0.45 ? grey(120, 0.05 + r() * 0.1) : grey(255, 0.06 + r() * 0.1);
-        g.lineWidth = 0.6 + r() * 2.6;
-        g.beginPath();
-        for (let x = 0; x <= size; x += 16) {
-          const y = y0 + Math.sin(x * freq + ph) * amp;
-          if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
-        }
-        g.stroke();
-      }
-      for (let i = 0; i < 9; i++) {
-        g.fillStyle = grey(150, 0.06);
-        g.fillRect(0, r() * size, size, 14 + r() * 50);
       }
       break;
     }
@@ -149,13 +84,6 @@ function surface(kind: Surface): THREE.Texture {
           }
           g.stroke();
         }
-      }
-      break;
-    }
-    case 'stone': {
-      for (let i = 0; i < 9000; i++) {
-        g.fillStyle = grey(170 + Math.round(r() * 85), 0.5);
-        g.fillRect(r() * size, r() * size, 1 + r() * 3, 1 + r() * 3);
       }
       break;
     }
@@ -187,7 +115,11 @@ function surface(kind: Surface): THREE.Texture {
 }
 
 const SURFACE_OF: Partial<Record<ModelMaterial, Surface>> = {
-  fabric: 'weave', linen: 'linen', boucle: 'boucle', leather: 'leather', wood: 'grain', marble: 'marble', stone: 'stone', rattan: 'cane', print: 'chevron',
+  marble: 'marble', rattan: 'cane', print: 'chevron',
+};
+/** Materials with a photographed surface (surfaces.ts); the three above are drawn. */
+const PHOTO_OF: Partial<Record<ModelMaterial, SurfaceName>> = {
+  fabric: 'weave', linen: 'linen', boucle: 'boucle', velvet: 'velvet', leather: 'leather', wood: 'wood', painted: 'wood', stone: 'concrete',
 };
 const SOFT = new Set<ModelMaterial>(['fabric', 'boucle', 'velvet', 'linen', 'leather', 'print']);
 
@@ -203,34 +135,26 @@ function material(m: ModelMaterial, hex: string): THREE.Material {
   switch (m) {
     case 'fabric':
     case 'linen':
-      mat = new THREE.MeshPhysicalMaterial({
-        color: col, roughness: 0.96, sheen: 1, sheenRoughness: 0.6, sheenColor: lighter(0.3),
-        map: surface(SURFACE_OF[m]!), bumpMap: surface(SURFACE_OF[m]!), bumpScale: 1.4,
-      });
+      mat = surfaced(new THREE.MeshPhysicalMaterial({ sheen: 0.55, sheenRoughness: 0.6, sheenColor: lighter(0.3) }), m === 'linen' ? 'linen' : 'weave', hex, { roughness: 0.96 });
       break;
     case 'boucle':
-      mat = new THREE.MeshPhysicalMaterial({
-        color: col, roughness: 1, sheen: 1, sheenRoughness: 0.8, sheenColor: lighter(0.4),
-        map: surface('boucle'), bumpMap: surface('boucle'), bumpScale: 3,
-      });
+      mat = surfaced(new THREE.MeshPhysicalMaterial({ sheen: 0.7, sheenRoughness: 0.8, sheenColor: lighter(0.4) }), 'boucle', hex, { roughness: 1, relief: 1.4 });
       break;
     case 'velvet':
-      mat = new THREE.MeshPhysicalMaterial({ color: col.clone().multiplyScalar(0.82), roughness: 1, sheen: 1, sheenRoughness: 0.32, sheenColor: lighter(0.55) });
+      mat = surfaced(new THREE.MeshPhysicalMaterial({ sheen: 1, sheenRoughness: 0.32, sheenColor: lighter(0.55) }), 'velvet', col.clone().multiplyScalar(0.82), { roughness: 1, relief: 0.7 });
       break;
     case 'print':
       // the pattern carries the dark: the cloth itself stays pale, only tinted by the colour
       mat = new THREE.MeshPhysicalMaterial({ color: lighter(0.82), roughness: 0.96, sheen: 0.6, sheenRoughness: 0.6, sheenColor: lighter(0.9), map: surface('chevron') });
       break;
     case 'leather':
-      mat = new THREE.MeshPhysicalMaterial({
-        color: col, roughness: 0.5, clearcoat: 0.18, clearcoatRoughness: 0.55, map: surface('leather'), bumpMap: surface('leather'), bumpScale: 0.9,
-      });
+      mat = surfaced(new THREE.MeshPhysicalMaterial({ clearcoat: 0.15, clearcoatRoughness: 0.55 }), 'leather', hex, { roughness: 0.5 });
       break;
     case 'wood':
-      mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.52, map: surface('grain'), bumpMap: surface('grain'), bumpScale: 0.35 });
+      mat = woodMaterial(hex, 0.5);
       break;
     case 'painted':
-      mat = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.42, clearcoat: 0.15, clearcoatRoughness: 0.4 });
+      mat = paintedMaterial(hex, 0.42);
       break;
     case 'metal':
       // dark metal is powder-coated steel; light metal is brushed
@@ -261,7 +185,7 @@ function material(m: ModelMaterial, hex: string): THREE.Material {
       mat = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.16, clearcoat: 0.3, clearcoatRoughness: 0.2, map: surface('marble') });
       break;
     case 'stone':
-      mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.78, map: surface('stone'), bumpMap: surface('stone'), bumpScale: 0.6 });
+      mat = surfaced(new THREE.MeshStandardMaterial(), 'concrete', hex, { roughness: 0.7, relief: 0.8 });
       break;
     case 'ceramic':
       mat = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.2, clearcoat: 0.55, clearcoatRoughness: 0.15 });
@@ -504,26 +428,6 @@ function leavesGeometry(d: [number, number, number], habit: string, seed: number
   return geo;
 }
 
-/** Texture coordinates in metres, projected along the face's main axis; u runs along `along` (wood grain). */
-function boxUV(geo: THREE.BufferGeometry, tile: number, along: number, offset: number): void {
-  const pos = geo.attributes['position'] as THREE.BufferAttribute;
-  const nor = geo.attributes['normal'] as THREE.BufferAttribute;
-  const uv = new Float32Array(pos.count * 2);
-  const n = [0, 0, 0];
-  for (let i = 0; i + 2 < pos.count; i += 3) {
-    n[0] = n[1] = n[2] = 0;
-    for (let k = 0; k < 3; k++) { n[0] += Math.abs(nor.getX(i + k)); n[1] += Math.abs(nor.getY(i + k)); n[2] += Math.abs(nor.getZ(i + k)); }
-    const drop = n[0] >= n[1] && n[0] >= n[2] ? 0 : n[1] >= n[2] ? 1 : 2;
-    let [a, b] = [0, 1, 2].filter((x) => x !== drop);
-    if (b === along) [a, b] = [b, a];
-    for (let k = 0; k < 3; k++) {
-      uv[(i + k) * 2] = pos.getComponent(i + k, a) / tile + offset;
-      uv[(i + k) * 2 + 1] = pos.getComponent(i + k, b) / tile + offset * 1.7;
-    }
-  }
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-}
-
 /** Mirror image of a geometry across the plane axis = 0 (triangle winding put right again). */
 function reflected(geo: THREE.BufferGeometry, axis: 0 | 2): THREE.BufferGeometry {
   const g = geo.clone();
@@ -556,7 +460,10 @@ const vec3 = (v: unknown, fallback: [number, number, number]): [number, number, 
   Array.isArray(v) && v.length >= 3 ? [num(v[0], fallback[0]), num(v[1], fallback[1]), num(v[2], fallback[2])] : fallback;
 
 function partGeometry(part: ModelPart, index: number): THREE.BufferGeometry | null {
-  const d = vec3(part.d, [0.1, 0.1, 0.1]).map((v) => clamp(Math.abs(v), 0.002, 5)) as [number, number, number];
+  // A recipe often ends two parts on the very same plane (a drawer front flush with its cabinet): both would show, in
+  // stripes that change with every step. A hair more for each next part, and the later one, the detail, lies on top.
+  const hair = (index % 12) * 0.0005;
+  const d = vec3(part.d, [0.1, 0.1, 0.1]).map((v) => clamp(Math.abs(v), 0.002, 5) + (Math.abs(v) > 0.012 ? hair : 0)) as [number, number, number];
   const soft = SOFT.has(part.m);
   const r = part.r === undefined ? undefined : clamp(num(part.r), 0, 0.6);
   switch (part.s) {
@@ -601,10 +508,10 @@ function build(model: FurnitureModel): Built | null {
     if (!geo || !geo.attributes['position']?.count) return;
     if (!geo.attributes['normal']) geo.computeVertexNormals();
     const d = vec3(part.d, [0, 0, 0]);
-    const surf = SURFACE_OF[part.m];
+    const surf = SURFACE_OF[part.m], photo = PHOTO_OF[part.m];
     // wood grain runs along the part's longest side
     const along = part.s === 'cyl' || part.s === 'lathe' ? 1 : d.indexOf(Math.max(...d));
-    if (surf) boxUV(geo, TILE[surf], along, (index * 0.37) % 1);
+    if (surf || photo) boxUV(geo, photo ? tileOf(photo) : TILE[surf!], along, (index * 0.37) % 1);
     else if (!geo.attributes['uv']) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array((geo.attributes['position'] as THREE.BufferAttribute).count * 2), 2));
     for (const name of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(name)) geo.deleteAttribute(name);
 

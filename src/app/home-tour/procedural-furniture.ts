@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clothMaterial, paintedMaterial, woodMaterial } from './surfaces';
 
 /**
  * Parametric furniture built from primitives: no assets, no licences, instant.
@@ -18,39 +19,6 @@ function rand(seed: number) {
     s = (s * 16807) % 2147483647;
     return (s - 1) / 2147483646;
   };
-}
-
-/** Light grey wood grain; multiplied by the material colour. */
-function grainTexture(): THREE.Texture {
-  let t = texCache.get('grain');
-  if (t) return t;
-  const size = 512;
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#e6e6e6';
-  ctx.fillRect(0, 0, size, size);
-  const r = rand(5);
-  for (let i = 0; i < 140; i++) {
-    const y0 = r() * size;
-    const amp = 2 + r() * 6;
-    const freq = 0.004 + r() * 0.01;
-    ctx.strokeStyle = r() > 0.5 ? `rgba(0,0,0,${0.03 + r() * 0.08})` : `rgba(255,255,255,${0.04 + r() * 0.06})`;
-    ctx.lineWidth = 0.6 + r() * 2.2;
-    ctx.beginPath();
-    for (let x = 0; x <= size; x += 8) {
-      const y = y0 + Math.sin(x * freq + i) * amp;
-      if (x === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-  }
-  t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
-  texCache.set('grain', t);
-  return t;
 }
 
 /** Simple abstract artwork for picture frames. */
@@ -146,23 +114,17 @@ function rugTexture(): THREE.CanvasTexture {
   return rugTex;
 }
 
-const fabric = (color: THREE.ColorRepresentation) =>
-  new THREE.MeshPhysicalMaterial({
-    bumpMap: weave(), bumpScale: 0.45,
-    color, roughness: 0.92, sheen: 1, sheenRoughness: 0.7,
-    sheenColor: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.35),
-  });
-const wood = (color: THREE.ColorRepresentation, roughness = 0.55) =>
-  new THREE.MeshStandardMaterial({ color, roughness, map: grainTexture() });
-const lacquer = (color: THREE.ColorRepresentation, roughness = 0.4) =>
-  new THREE.MeshStandardMaterial({ color, roughness });
+const fabric = (color: THREE.ColorRepresentation) => clothMaterial(color, 'weave');
+const linen = (color: THREE.ColorRepresentation) => clothMaterial(color, 'linen');
+const wood = (color: THREE.ColorRepresentation, roughness = 0.5) => woodMaterial(color, roughness);
+const lacquer = (color: THREE.ColorRepresentation, roughness = 0.4) => paintedMaterial(color, roughness);
 const metal = (color: THREE.ColorRepresentation = '#2b2b2b', roughness = 0.35) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.85 });
 const matte = (color: THREE.ColorRepresentation, roughness = 0.85) =>
   new THREE.MeshStandardMaterial({ color, roughness });
 
 /** Light woods read as wood; very light / very dark / saturated colours read as painted. */
-function isWoody(color: string): boolean {
+export function isWoody(color: string): boolean {
   const hsl = { h: 0, s: 0, l: 0 };
   new THREE.Color(color).getHSL(hsl);
   return hsl.h > 0.03 && hsl.h < 0.13 && hsl.s > 0.2 && hsl.l > 0.15 && hsl.l < 0.7;
@@ -341,13 +303,13 @@ export function buildProcedural(id: string, size: [number, number, number], colo
       const frame = fabric(new THREE.Color(color).multiplyScalar(0.8));
       add(...legs(w, d, 0.08, 0.05, darkWood, 0.05, true));
       add(box(w, frameH - 0.08, d, frame, 0, 0.08, 0, 0.03));
-      add(box(w - 0.06, matt, d - 0.08, matte('#f4f1ea', 0.95), 0, frameH, 0.02, 0.05));
+      add(box(w - 0.06, matt, d - 0.08, linen('#f4f1ea'), 0, frameH, 0.02, 0.05));
       add(box(w + 0.04, h, 0.1, frame, 0, 0.08, -d / 2 + 0.05, 0.05));                     // upholstered headboard
-      add(box(w - 0.02, 0.07, d * 0.62, fabric(color), 0, frameH + matt - 0.02, d * 0.17, 0.035)); // duvet
+      add(box(w - 0.02, 0.07, d * 0.62, linen(color), 0, frameH + matt - 0.02, d * 0.17, 0.035)); // duvet
       const pillows = id === 'bed-double' ? 2 : 1;
       const pw = (w - 0.2) / pillows;
       for (let i = 0; i < pillows; i++) {
-        add(box(pw - 0.05, 0.13, 0.36, fabric('#ffffff'), -w / 2 + 0.1 + pw * (i + 0.5), frameH + matt - 0.01, -d / 2 + 0.32, 0.06));
+        add(box(pw - 0.05, 0.13, 0.36, linen('#fbfaf7'), -w / 2 + 0.1 + pw * (i + 0.5), frameH + matt - 0.01, -d / 2 + 0.32, 0.06));
       }
       break;
     }

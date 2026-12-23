@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { buildProcedural } from './procedural-furniture';
+import { buildProcedural, isWoody } from './procedural-furniture';
+import { clothMaterial, woodMaterial } from './surfaces';
 import { FurnitureId } from '../models/apartment.model';
 
 /**
@@ -23,11 +24,11 @@ function mat(key: string, make: () => THREE.Material): THREE.Material {
   if (!m) { m = make(); mats.set(key, m); }
   return m;
 }
-const paint = (color: string, roughness = 0.5) => mat(`p:${color}:${roughness}`, () => new THREE.MeshStandardMaterial({ color, roughness }));
+/** Furniture in a wood colour is wood; the rest is painted. */
+const paint = (color: string, roughness = 0.5) => mat(`p:${color}:${roughness}`, () =>
+  (roughness >= 0.44 && roughness <= 0.52 && isWoody(color) ? woodMaterial(color, roughness) : new THREE.MeshStandardMaterial({ color, roughness })));
 const metal = (color = '#2a2a2a', roughness = 0.35) => mat(`m:${color}:${roughness}`, () => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.85 }));
-const cloth = (color: string) => mat(`c:${color}`, () => new THREE.MeshPhysicalMaterial({
-  color, roughness: 0.94, sheen: 1, sheenRoughness: 0.75, sheenColor: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.35), side: THREE.DoubleSide,
-}));
+const cloth = (color: string) => mat(`c:${color}`, () => Object.assign(clothMaterial(color, 'linen'), { side: THREE.DoubleSide }));
 const glow = (color: string, k = 0.9) => mat(`g:${color}:${k}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.8, emissive: new THREE.Color('#ffdcae'), emissiveIntensity: k, side: THREE.DoubleSide }));
 const glass = () => mat('glass', () => new THREE.MeshStandardMaterial({ color: '#dfeef0', roughness: 0.05, transparent: true, opacity: 0.3 }));
 const screen = () => mat('screen', () => new THREE.MeshStandardMaterial({ color: '#0d1420', roughness: 0.06, metalness: 0.2 }));
@@ -498,7 +499,7 @@ export function buildDecor(kind: FurnitureId, size: [number, number, number], co
     case 'basket':
     case 'laundry-basket': {
       const r = Math.min(w, d) / 2;
-      add(cyl(r, r * 0.8, h, mat(`weave:${color}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.95, side: THREE.DoubleSide })), 0, 0, 0, 32, true), cyl(r * 0.8, r * 0.8, 0.01, paint(shade(color, 0.8), 1), 0, 0, 0, 24));
+      add(cyl(r, r * 0.8, h, mat(`weave:${color}`, () => Object.assign(clothMaterial(color, 'weave'), { side: THREE.DoubleSide })), 0, 0, 0, 32, true), cyl(r * 0.8, r * 0.8, 0.01, paint(shade(color, 0.8), 1), 0, 0, 0, 24));
       const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 8, 36), paint(shade(color, 0.85), 0.9));
       rim.rotation.x = Math.PI / 2; rim.position.y = h;
       add(rim);

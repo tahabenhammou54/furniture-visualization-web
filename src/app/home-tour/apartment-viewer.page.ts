@@ -12,7 +12,7 @@ import {
   arrowUndoOutline, arrowRedoOutline, trashOutline, copyOutline, colorPaletteOutline, bookmarkOutline, scanOutline,
   reorderTwoOutline, locateOutline, brushOutline, returnUpBackOutline, returnUpForwardOutline,
   walkOutline, gitCompareOutline, imagesOutline, imageOutline, checkmarkOutline, bedOutline, cutOutline, footstepsOutline,
-  flagOutline, arrowUpOutline, arrowDownOutline, arrowForwardOutline, chevronUpOutline, chevronDownOutline, leafOutline,
+  flagOutline, arrowUpOutline, arrowDownOutline, arrowForwardOutline, chevronUpOutline, chevronDownOutline, leafOutline, sparklesOutline,
 } from 'ionicons/icons';
 import { ApartmentService } from '../services/apartment.service';
 import { AuthService } from '../services/auth.service';
@@ -55,6 +55,8 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
   view = signal<AptView>('dollhouse');
   activeRoom = signal<string | null>(null);
   overlay = signal(false);
+  /** The home is drawn once everything in it is loaded; until then the stage says so. */
+  furnished = signal(false);
   furniture = signal(true);
   infoOpen = signal(false);
   helpOpen = signal(false);
@@ -132,6 +134,8 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
 
   // furniture found on the plan and in the photos
   scanning = signal(false);
+  /** The whole home is being read and built again. */
+  rereading = signal(false);
   /** Pictures of the pieces found in the photos, by AptDetected.id. */
   thumbs = signal<Record<string, string>>({});
   /** Pictures of the catalogue's pieces by kind, made a category at a time. */
@@ -206,7 +210,7 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
       arrowUndoOutline, arrowRedoOutline, trashOutline, copyOutline, colorPaletteOutline, bookmarkOutline, scanOutline,
       reorderTwoOutline, locateOutline, brushOutline, returnUpBackOutline, returnUpForwardOutline,
       walkOutline, gitCompareOutline, imagesOutline, imageOutline, checkmarkOutline, bedOutline, cutOutline, footstepsOutline,
-      flagOutline, arrowUpOutline, arrowDownOutline, arrowForwardOutline, chevronUpOutline, chevronDownOutline, leafOutline,
+      flagOutline, arrowUpOutline, arrowDownOutline, arrowForwardOutline, chevronUpOutline, chevronDownOutline, leafOutline, sparklesOutline,
     });
     // pictures of the catalogue's pieces, a category at a time, the first time it is shown
     effect(() => {
@@ -273,7 +277,8 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
       if (this.poll) { clearInterval(this.poll); this.poll = null; }
       if (a.status === 'failed' || !a.spec) { this.error.set(a.error || 'This apartment could not be built.'); return; }
       this.show(a.spec, a.design ?? null);
-      if (a.scanning) this.findFurniture(); // a reading started before the page was opened: wait for it
+      if (a.rereading) this.readAgain(true);
+      else if (a.scanning) this.findFurniture(); // a reading started before the page was opened: wait for it
     } catch {
       this.error.set('Apartment not found.');
     }
@@ -284,6 +289,7 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
     this.engine?.dispose();
     this.thumbs.set({});
     this.spec.set(spec);
+    this.furnished.set(false);
     // engine callbacks fire from raw DOM events: run them in Angular's zone so the UI updates
     const inZone = <T>(fn: (v: T) => void) => (v: T) => this.zone.run(() => fn(v));
     this.engine = new ApartmentEngine(this.stage.nativeElement, spec, {
@@ -294,6 +300,7 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
       onChange: inZone((d) => this.onDesignChange(d)),
       onMessage: inZone((m) => this.toast.warning(m)),
       onOutsideChange: inZone((out) => this.outside.set(out)),
+      onReady: () => this.zone.run(() => this.furnished.set(true)),
     }, design);
     this.engine.nudgeStep = this.nudgeStep();
     this.view.set('dollhouse');
@@ -545,6 +552,36 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
       this.toast.error(e?.error?.message || 'We could not read the furniture right now. Please try again.');
     } finally {
       this.scanning.set(false);
+    }
+  }
+
+  /**
+   * For a tour read by an earlier version: the server reads the stored plan and photos again, more exactly, and
+   * builds the home anew. It takes some minutes; the tour stays open, and the new home replaces it when it is ready.
+   */
+  async readAgain(started = false) {
+    if (this.rereading() || this.scanning() || this.localSpec()) return;
+    if (!started && !confirm('Read your plan and photos again and rebuild the home? Walls, rooms and furniture are placed anew. Changes you made yourself to furniture, paint and floors are not carried over.')) return;
+    this.rereading.set(true);
+    try {
+      let a = started ? await firstValueFrom(this.api.get(this.id)) : await firstValueFrom(this.api.reread(this.id));
+      const t0 = Date.now();
+      while (a.rereading && Date.now() - t0 < 16 * 60_000) {
+        await new Promise((r) => setTimeout(r, 4000));
+        if (this.destroyed) return;
+        a = await firstValueFrom(this.api.get(this.id)).catch(() => a); // one lost answer is no reason to stop waiting
+      }
+      if (a.rereading) { this.toast.warning('Still reading your plan and photos. Open the tour again in a few minutes.'); return; }
+      if (a.scanError || !a.spec) { this.toast.error(a.scanError || 'We could not read this home again right now. Please try again.'); return; }
+      // a change to the old home that is still waiting to be saved must not land on the new one
+      if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
+      this.apt.set(a);
+      this.show(a.spec, a.design ?? null);
+      this.toast.success('Your home was read again and rebuilt.');
+    } catch (e: any) {
+      this.toast.error(e?.error?.message || 'We could not read this home again right now. Please try again.');
+    } finally {
+      this.rereading.set(false);
     }
   }
 

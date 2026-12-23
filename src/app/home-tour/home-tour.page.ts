@@ -23,6 +23,7 @@ const MAX_BYTES = 20 * 1024 * 1024;
 const STAGES: Record<string, string> = {
   'reading-plan': 'Reading the floor plan…',
   'reading-photos': 'Matching photos to rooms…',
+  'placing-furniture': 'Putting each piece where your photos show it…',
   building: 'Building your 3D home…',
 };
 

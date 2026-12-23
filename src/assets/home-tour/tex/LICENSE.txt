@@ -7,5 +7,16 @@ garden-sky.jpg, garden-sky-small.jpg, lawn.jpg
   seen from straight above and made to repeat.
   https://polyhaven.com/a/noon_grass
 
+mat/ (furniture, walls and concrete floors; colours taken out, evened and made lighter, so that any colour can be laid over them)
+  wood      "Oak Veneer 01" by Jenelle van Heerden        https://polyhaven.com/a/oak_veneer_01
+  walnut    "Walnut Veneer" by Jenelle van Heerden        https://polyhaven.com/a/walnut_veneer
+  linen     "Rough Linen" by colormass, Rico Cilliers     https://polyhaven.com/a/rough_linen
+  weave     "Poly Wool Herringbone" by colormass, Rico Cilliers   https://polyhaven.com/a/poly_wool_herringbone
+  boucle    "Curly Teddy Natural" by colormass, Rico Cilliers     https://polyhaven.com/a/curly_teddy_natural
+  velvet    "Velour Velvet" by colormass, Rico Cilliers   https://polyhaven.com/a/velour_velvet
+  leather   "Leather White" by Rob Tuytel                 https://polyhaven.com/a/leather_white
+  plaster   "Painted Plaster Wall" by Amal Kumar          https://polyhaven.com/a/painted_plaster_wall
+  concrete  "Brushed Concrete" by Dario Barresi, Dimitrios Savva  https://polyhaven.com/a/brushed_concrete
+
 All released under CC0 1.0 (public domain): https://creativecommons.org/publicdomain/zero/1.0/
 Resized and recompressed for the app.

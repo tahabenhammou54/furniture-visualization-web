@@ -48,6 +48,14 @@ export class ApartmentService {
     return this.http.post<Apartment>(`${this.api}/${id}/scan`, {});
   }
 
+  /**
+   * Reads the stored plan and photos again with the current, more exact reading and builds the home anew. The
+   * answer has `rereading: true`; poll get() until it is false. Free, once for each version of the reading.
+   */
+  reread(id: string): Observable<Apartment> {
+    return this.http.post<Apartment>(`${this.api}/${id}/reread`, {});
+  }
+
   saveDesign(id: string, design: ApartmentDesign): Observable<{ ok: boolean; savedAt: string }> {
     return this.http.put<{ ok: boolean; savedAt: string }>(`${this.api}/${id}/design`, { design });
   }
