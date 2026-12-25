@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FurnitureModel, ModelMaterial, ModelPart } from '../models/apartment.model';
+import { clamp, cordGeometry, leafGeometry, LeafShape, lerp, outline, P3, pillowGeometry, pillowSeam, softGeometry } from './furniture-shapes';
 import { boxUV, paintedMaterial, surfaced, SurfaceName, tileOf, woodMaterial } from './surfaces';
 
 /**
@@ -216,73 +217,48 @@ function material(m: ModelMaterial, hex: string): THREE.Material {
 // Shapes (each centred on its own origin unless noted)
 // ─────────────────────────────────────────────────────────────
 
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
-/** Coordinates across one side of a rounded block: fine steps through each rounded edge, even ones between. */
-function edgeSteps(half: number, r: number, inner: number): number[] {
-  const out: number[] = [];
-  const round = 5;
-  for (let k = round; k >= 1; k--) out.push(-(half - r) - r * Math.tan((k / round) * (Math.PI / 4)));
-  for (let k = 0; k <= inner; k++) out.push(-(half - r) + (2 * (half - r) * k) / inner);
-  for (let k = 1; k <= round; k++) out.push(half - r + r * Math.tan((k / round) * (Math.PI / 4)));
-  return out;
-}
+/** Cloths sewn with a cord along the seam. Boucle is too thick for one to show. */
+const PIPED = new Set<ModelMaterial>(['fabric', 'linen', 'velvet', 'leather', 'print']);
 
 /**
- * A soft block: a box with generously rounded edges whose two big faces swell towards the middle, the way
- * a filled cushion, mattress or padded arm does.
+ * A soft block, the way a filled cushion, mattress or padded arm looks: generously rounded, its two big faces
+ * swollen and slightly creased, a cord sewn round both edges. A small upright one in a colour of its own is a
+ * loose pillow: thin at the seam, with corners.
  */
-function cushionGeometry(dx: number, dy: number, dz: number, r: number | undefined): THREE.BufferGeometry {
-  const dims = [dx, dy, dz];
-  const min = Math.min(...dims);
-  const thin = dims.indexOf(min);
+function cushionGeometry(d: [number, number, number], r: number | undefined, m: ModelMaterial, loose: boolean, seed: number): THREE.BufferGeometry {
+  const min = Math.min(...d), thin = d.indexOf(min);
+  const [a, b] = [0, 1, 2].filter((k) => k !== thin), long = Math.max(d[a], d[b]);
+  if (loose && thin !== 1 && long < 0.66 && long / Math.min(d[a], d[b]) < 1.9 && min < long * 0.5) {
+    const w = thin === 2 ? d[0] : d[2], h = d[1];
+    const geos = [pillowGeometry(w, h, min, seed), cordGeometry(pillowSeam(w, h), 0.0032, [0, 0, 1], 5)];
+    const pillow = mergeGeometries(geos)!;
+    return thin === 2 ? pillow : pillow.rotateY(Math.PI / 2);
+  }
   const rad = clamp(r ?? min * 0.3, min * 0.12, min * 0.48);
   const crown = lerp(0.1, 0.34, clamp(rad / (min / 2), 0, 1)); // swell of the big faces, as a share of the thickness
-  const half = dims.map((v) => v / 2);
-  const lines = half.map((h, i) => edgeSteps(h, rad, i === thin ? 2 : 8));
-  const verts: number[] = [], idx: number[] = [];
-  // six faces, each a grid over the two other axes
-  for (let axis = 0; axis < 3; axis++) {
-    const [u, v] = [0, 1, 2].filter((i) => i !== axis);
-    for (const sign of [-1, 1]) {
-      const base = verts.length / 3;
-      const nu = lines[u].length, nv = lines[v].length;
-      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-        const p = [0, 0, 0];
-        p[axis] = sign * half[axis]; p[u] = lines[u][i]; p[v] = lines[v][j];
-        // pull the corners and edges in onto the rounded surface
-        const q = p.map((c, k) => clamp(c, -(half[k] - rad), half[k] - rad));
-        const off = [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
-        const len = Math.hypot(off[0], off[1], off[2]) || 1;
-        const s = q.map((c, k) => c + (off[k] / len) * rad);
-        // swell through the thickness, strongest in the middle of the face
-        const [a, b] = [0, 1, 2].filter((k) => k !== thin);
-        const fa = s[a] / half[a], fb = s[b] / half[b];
-        s[thin] *= (1 + crown * (1 - fa * fa) * (1 - fb * fb)) / (1 + crown);
-        verts.push(s[0], s[1], s[2]);
-      }
-      // (u, v, axis) is right-handed for axis 0 and 2, left-handed for axis 1
-      const flip = (sign > 0) === (axis === 1);
-      for (let i = 0; i < nu - 1; i++) for (let j = 0; j < nv - 1; j++) {
-        const A = base + i * nv + j, B = base + (i + 1) * nv + j, C = base + (i + 1) * nv + j + 1, D = base + i * nv + j + 1;
-        if (flip) idx.push(A, C, B, A, D, C); else idx.push(A, B, C, A, C, D);
-      }
-    }
-  }
-  let geo: THREE.BufferGeometry = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-  geo.setIndex(idx);
-  geo = mergeVertices(geo, 1e-5);
-  geo.computeVertexNormals();
-  return geo.toNonIndexed();
+  const body = softGeometry(d[0], d[1], d[2], { r: rad, crown, wrinkle: Math.min(0.0035, min * 0.03), seed });
+  if (!PIPED.has(m) || min < 0.05 || long < 0.2) return body;
+  const off = rad * 0.29, level = (min / 2 - off) / (1 + crown), n: P3 = [0, 0, 0];
+  n[thin] = 1;
+  const cords = [-1, 1].map((side) => cordGeometry(outline(d[a] - off * 1.6, d[b] - off * 1.6, rad, 3).map(([u, v]) => {
+    const p: P3 = [0, 0, 0];
+    p[a] = u; p[b] = v; p[thin] = side * level;
+    return p;
+  }), 0.004, n, 5));
+  return mergeGeometries([body, ...cords])!;
+}
+
+/** A thin ring lying flat: the seam of a round pouf, the wire edge of a lampshade. */
+function ringAt(radius: number, y: number, cord: number): THREE.BufferGeometry {
+  const line = Array.from({ length: 48 }, (_, i): P3 => [Math.cos((i / 48) * Math.PI * 2) * radius, y, Math.sin((i / 48) * Math.PI * 2) * radius]);
+  return cordGeometry(line, cord, [0, 1, 0], 5);
 }
 
 function boxGeometry(dx: number, dy: number, dz: number, r: number): THREE.BufferGeometry {
   const min = Math.min(dx, dy, dz);
   const rad = Math.min(r, min / 2 - 0.0004);
   if (rad < 0.0015) return new THREE.BoxGeometry(dx, dy, dz).toNonIndexed();
-  return new RoundedBoxGeometry(dx, dy, dz, rad > 0.012 ? 4 : 2, rad).toNonIndexed();
+  return new RoundedBoxGeometry(dx, dy, dz, rad > 0.012 ? 4 : 2, rad); // comes without an index already
 }
 
 /** Upright cylinder / cone; `edge` rounds the rims (upholstered poufs, thick tops). */
@@ -354,41 +330,7 @@ function prismGeometry(raw: number[][], thick: number, r: number): THREE.BufferG
   geo.rotateX(-Math.PI / 2);
   geo.translate(0, -depth / 2, 0);
   geo.computeVertexNormals();
-  return geo.toNonIndexed();
-}
-
-/** One leaf: a strip that tapers at both ends, cups across its width and droops along its length. */
-function leafStrip(origin: THREE.Vector3, dir: THREE.Vector3, length: number, width: number, droop: number, roll: number): THREE.BufferGeometry {
-  const up = new THREE.Vector3(0, 1, 0);
-  const side = new THREE.Vector3().crossVectors(dir, up);
-  if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
-  side.normalize().applyAxisAngle(dir, roll);
-  const lift = new THREE.Vector3().crossVectors(side, dir).normalize(); // "up" as seen from the leaf
-  const rows = 7;
-  const verts: number[] = [], idx: number[] = [];
-  const at = new THREE.Vector3().copy(origin), heading = dir.clone(), across = side.clone(), raise = lift.clone();
-  const step = length / (rows - 1);
-  for (let i = 0; i < rows; i++) {
-    const t = i / (rows - 1);
-    const w = width * Math.pow(Math.sin(Math.PI * (0.06 + 0.94 * t) * 0.96), 0.7) * (1 - 0.25 * t);
-    const cup = w * 0.22;
-    const l = at.clone().addScaledVector(across, -w / 2).addScaledVector(raise, cup);
-    const r = at.clone().addScaledVector(across, w / 2).addScaledVector(raise, cup);
-    verts.push(l.x, l.y, l.z, at.x, at.y, at.z, r.x, r.y, r.z);
-    if (i < rows - 1) {
-      const o = i * 3;
-      idx.push(o, o + 1, o + 3, o + 1, o + 4, o + 3, o + 1, o + 2, o + 4, o + 2, o + 5, o + 4);
-      // bend the heading down for the next row
-      heading.applyAxisAngle(across, -droop / (rows - 1));
-      raise.applyAxisAngle(across, -droop / (rows - 1));
-      at.addScaledVector(heading, step);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  return geo.toNonIndexed();
+  return geo.index ? geo.toNonIndexed() : geo;
 }
 
 /** Foliage filling a box (centred on the origin) the way a plant of this habit grows. */
@@ -397,10 +339,12 @@ function leavesGeometry(d: [number, number, number], habit: string, seed: number
   const [hx, hy, hz] = [d[0] / 2, d[1] / 2, d[2] / 2];
   const R = Math.min(hx, hz);
   const cfg =
-    habit === 'palm' ? { n: 13, el: [30, 72], len: [0.85, 1.1], w: 0.17, droop: [0.9, 1.5], spread: 0.08, rise: 0.12 }
+    habit === 'palm' ? { n: 13, el: [30, 72], len: [0.85, 1.1], w: 0.26, droop: [0.9, 1.5], spread: 0.08, rise: 0.12 }
     : habit === 'tall' ? { n: 11, el: [62, 86], len: [0.6, 1.0], w: 0.26, droop: [0.15, 0.6], spread: 0.25, rise: 0.25 }
     : habit === 'trailing' ? { n: 30, el: [-8, 30], len: [0.5, 1.0], w: 0.13, droop: [1.7, 2.4], spread: 0.5, rise: 0 }
     : { n: 44, el: [18, 82], len: [0.5, 0.98], w: 0.4, droop: [0.3, 0.95], spread: 0.3, rise: 0.5 };
+  // a palm's frond is cut into fingers; the broad leaves come to a point
+  const shape: LeafShape = habit === 'palm' ? { rows: 35, notch: 0.82 } : { rows: 8 };
   const geos: THREE.BufferGeometry[] = [];
   for (let i = 0; i < cfg.n; i++) {
     const az = (i / cfg.n) * Math.PI * 2 + r() * 0.9;
@@ -416,7 +360,7 @@ function leavesGeometry(d: [number, number, number], habit: string, seed: number
     if (habit === 'tall') reach = Math.min(reach, d[1]);
     const length = Math.max(0.04, reach * lerp(cfg.len[0], cfg.len[1], r()));
     const width = Math.min(length * cfg.w, R * 1.1);
-    geos.push(leafStrip(o, dir, length, width, lerp(cfg.droop[0], cfg.droop[1], r()), (r() - 0.5) * 0.8));
+    geos.push(leafGeometry(o, dir, length, width, lerp(cfg.droop[0], cfg.droop[1], r()), (r() - 0.5) * 0.8, shape));
   }
   // drooping leaves spill past the box: bring the whole crown back to exactly the size asked for
   const geo = mergeGeometries(geos)!;
@@ -470,9 +414,17 @@ function partGeometry(part: ModelPart, index: number): THREE.BufferGeometry | nu
     case 'box':
       return boxGeometry(d[0], d[1], d[2], r ?? (soft ? Math.min(0.02, Math.min(...d) * 0.25) : Math.min(0.004, Math.min(...d) * 0.2)));
     case 'cushion':
-      return cushionGeometry(d[0], d[1], d[2], r);
-    case 'cyl':
-      return cylGeometry(d[0], d[1], d[2], r ?? (soft ? Math.min(0.03, d[1] * 0.3) : d[1] > 0.012 && Math.max(d[0], d[2]) > 0.2 ? 0.004 : 0), part.m === 'shade');
+      return cushionGeometry(d, r, part.m, part.c !== 'main', index);
+    case 'cyl': {
+      const edge = r ?? (soft ? Math.min(0.03, d[1] * 0.3) : d[1] > 0.012 && Math.max(d[0], d[2]) > 0.2 ? 0.004 : 0);
+      const g = cylGeometry(d[0], d[1], d[2], edge, part.m === 'shade'), h = d[1] / 2;
+      if (part.m === 'shade' && d[1] > 0.06) return mergeGeometries([g, ringAt(d[0] / 2, h - 0.002, 0.0025), ringAt(d[2] / 2, 0.002 - h, 0.0025)]);
+      if (PIPED.has(part.m) && d[1] > 0.05 && Math.min(d[0], d[2]) > 0.24) {
+        const off = Math.min(edge, h) * 0.29;
+        return mergeGeometries([g, ringAt(d[0] / 2 - off, h - off, 0.004), ringAt(d[2] / 2 - off, off - h, 0.004)]);
+      }
+      return g;
+    }
     case 'sphere': {
       const g = new THREE.SphereGeometry(0.5, 36, 24).toNonIndexed();
       g.scale(d[0], d[1], d[2]);

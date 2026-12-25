@@ -89,7 +89,7 @@ export async function loadSurfaces(root: THREE.Object3D): Promise<THREE.Texture[
 export function withoutPictures<M extends THREE.Material>(mat: M): M {
   const m = mat as unknown as THREE.MeshStandardMaterial;
   if (!m.userData['tile']) return mat;
-  if (m.map) m.color.multiplyScalar(MEAN);
+  if (m.map) m.color.multiplyScalar((m.userData['mean'] as number | undefined) ?? MEAN);
   if (m.roughnessMap) m.roughness *= m.userData['gloss'] ?? 1;
   m.map = m.normalMap = m.roughnessMap = null;
   return mat;

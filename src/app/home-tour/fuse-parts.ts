@@ -9,13 +9,17 @@ const KEPT = ['position', 'normal', 'uv'];
  */
 export function partFaces(g: THREE.Object3D): void {
   let i = 0;
-  const box = new THREE.Box3(), size = new THREE.Vector3();
+  const box = new THREE.Box3(), size = new THREE.Vector3(), mid = new THREE.Vector3(), was = new THREE.Vector3();
   g.traverse((o) => {
     const m = o as THREE.Mesh;
     if (o.type !== 'Mesh' || !m.geometry.getAttribute('position') || Object.keys(o.userData).some((k) => k !== 'noShadow')) return;
-    const hair = (i++ % 9) * 0.0006;
+    const hair = (i++ % 9) * 0.00025;
     box.setFromBufferAttribute(m.geometry.getAttribute('position') as THREE.BufferAttribute).getSize(size);
+    box.getCenter(mid);
+    was.copy(m.scale);
     for (const k of ['x', 'y', 'z'] as const) if (size[k] > 0.012) m.scale[k] *= 1 + hair / size[k];
+    // it grows about its own middle, wherever in the piece that is: a thin bar far from the origin would be carried off
+    m.position.add(was.sub(m.scale).multiply(mid).applyQuaternion(m.quaternion));
   });
 }
 
