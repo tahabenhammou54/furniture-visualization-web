@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, signal } from '@angular/core';
 import { TranslatePipe } from '../pipes/translate.pipe';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -16,9 +16,11 @@ import { AuthService } from '../services/auth.service';
 import { AuthModalService } from '../services/auth-modal.service';
 import { ToastService } from '../services/toast.service';
 import { Apartment, TourQuota } from '../models/apartment.model';
+import { EXAMPLE_HOMES } from './examples';
 import { CAN_UPGRADE, TOUCH } from './platform';
 
-const MAX_PHOTOS = 12;
+/** Photos a tour may have until the server says how many the plan allows. */
+const MAX_PHOTOS = 6;
 const MAX_BYTES = 20 * 1024 * 1024;
 const STAGES: Record<string, string> = {
   'reading-plan': 'Reading the floor plan…',
@@ -37,6 +39,7 @@ const STAGES: Record<string, string> = {
 })
 export class HomeTourPage implements OnInit, OnDestroy {
   quota = signal<TourQuota | null>(null);
+  maxPhotos = computed(() => this.quota()?.maxPhotos ?? MAX_PHOTOS);
   apartments = signal<Apartment[]>([]);
   loading = signal(true);
 
@@ -50,6 +53,10 @@ export class HomeTourPage implements OnInit, OnDestroy {
   dragOver = signal<'plan' | 'photos' | null>(null);
   readonly canUpgrade = CAN_UPGRADE;
   readonly touch = TOUCH;
+  readonly examples = EXAMPLE_HOMES;
+  /** Tours of one's own home come with a plan: everyone else sees the example homes and what a plan gives. */
+  readonly signedIn = signal(false);
+  readonly locked = computed(() => !this.signedIn() || (this.quota()?.plan === 'free' && !this.quota()!.limit));
 
   private poll: ReturnType<typeof setInterval> | null = null;
 
@@ -87,6 +94,7 @@ export class HomeTourPage implements OnInit, OnDestroy {
   }
 
   async refresh() {
+    this.signedIn.set(!!this.auth.token);
     if (!this.auth.token) return; // tours belong to an account: nothing to list before signing in
     await Promise.all([
       firstValueFrom(this.apartmentsApi.list()).then((l) => this.apartments.set(l), () => undefined),
@@ -96,6 +104,10 @@ export class HomeTourPage implements OnInit, OnDestroy {
 
   upgrade() {
     this.router.navigate(['/tabs/subscription']);
+  }
+
+  signIn() {
+    this.authModal.open(() => this.refresh());
   }
 
   stageLabel(a: Apartment | null): string {
@@ -116,7 +128,7 @@ export class HomeTourPage implements OnInit, OnDestroy {
   onPhotos(files: FileList | null) {
     const list = [...this.photos()];
     for (const f of Array.from(files ?? [])) {
-      if (list.length >= MAX_PHOTOS) { this.toast.warning(`Up to ${MAX_PHOTOS} photos.`); break; }
+      if (list.length >= this.maxPhotos()) { this.toast.warning(`Up to ${this.maxPhotos()} photos.`); break; }
       if (this.checkFile(f)) list.push({ file: f, url: URL.createObjectURL(f) });
     }
     this.photos.set(list);
@@ -160,7 +172,7 @@ export class HomeTourPage implements OnInit, OnDestroy {
     if (!this.auth.token) { this.authModal.open(async () => { await this.refresh(); this.build(); }); return; }
     // where there is no plans page to go to, say so here instead of asking the server for a refusal
     const q = this.quota();
-    if (!CAN_UPGRADE && q && q.remaining <= 0) { this.toast.warning('Your 3D home tours for this month are used. Each one comes back 30 days after you made it.'); return; }
+    if (!CAN_UPGRADE && q && q.remaining <= 0) { this.toast.warning(q.days ? `Your 3D home tours are used. Each one comes back ${q.days} days after you made it.` : '3D tours of your own home come with a plan.'); return; }
     this.busy.set(true);
     try {
       const apt = await firstValueFrom(
@@ -207,9 +219,9 @@ export class HomeTourPage implements OnInit, OnDestroy {
     this.router.navigate(['/tabs/home-tour', a._id]);
   }
 
-  /** The furnished sample home that ships with the app. */
-  openSample() {
-    this.router.navigate(['/tabs/home-tour', 'showcase']);
+  /** A furnished home that ships with the app. */
+  openExample(id: string) {
+    this.router.navigate(['/tabs/home-tour', id]);
   }
 
   async remove(a: Apartment, e: Event) {

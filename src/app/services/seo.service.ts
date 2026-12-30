@@ -97,7 +97,7 @@ const ROUTE_META: Record<string, SeoConfig> = {
   },
   '/tabs/subscription': {
     title: 'Pricing & Plans — AI Interior Design | HomeSketch AI',
-    description: 'Start free with 1 AI design a day. Paid plans from $5.99 give design credits for up to 10 designs a day and up to 8 home tours in 3D a month. Cancel anytime.',
+    description: 'Try one AI tool for free. Paid plans from $5.99 give design credits for up to 10 designs a day and up to 5 home tours in 3D a month. Cancel anytime.',
     canonical: `${BASE_URL}/tabs/subscription`,
   },
   '/tabs/history': {
@@ -171,8 +171,8 @@ export class SeoService {
   private configFor(route: string, url: string): SeoConfig {
     if (route === '/tabs/exterior-design' && /[?&]mode=garden(&|$)/.test(url)) return GARDEN_META;
     if (ROUTE_META[route]) return ROUTE_META[route];
-    if (route === '/tabs/home-tour/showcase') return SHOWCASE_META;
-    if (route.startsWith('/tabs/home-tour/') || route.startsWith('/tabs/furniture-lab') || route.startsWith('/auth/')) return PRIVATE_META;
+    if (route === '/tabs/home-tour/showcase' || route.startsWith('/tabs/home-tour/example-')) return SHOWCASE_META; // one page for search
+    if (route.startsWith('/tabs/home-tour/') || route.startsWith('/tabs/furniture-lab') || route.startsWith('/tabs/admin') || route.startsWith('/auth/')) return PRIVATE_META;
     return ROUTE_META['/'];
   }
 
@@ -245,7 +245,7 @@ const FAQ_SCHEMA = {
       'name': 'Is HomeSketch AI free to use?',
       'acceptedAnswer': {
         '@type': 'Answer',
-        'text': 'Yes, HomeSketch AI is free to start. You can redesign rooms, try different styles, and explore features at no cost. The free plan includes 1 design a day; paid plans include 10 a day and more 3D home tours.',
+        'text': 'Yes, HomeSketch AI is free to start. A free account can try one AI tool of your choice, once, and walk through the 3D example homes; paid plans open every tool, with up to 10 designs a day and 3D tours of your own home.',
       },
     },
     {

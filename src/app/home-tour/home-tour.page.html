@@ -11,18 +11,34 @@
           <h1 class="page-title truncate flex items-center gap-2">3D Home Tour <span class="exp-badge" [title]="'tour.experimental_note' | t">{{ 'studio.tag.hometour' | t }}</span></h1>
           <p class="page-subtitle truncate">Floor plan + room photos → walk through the whole home in 3D</p>
         </div>
-        <button type="button" class="btn-secondary flex-shrink-0" (click)="openSample()">Sample home</button>
       </div>
     </div>
 
     @if (loading()) {
       <div class="max-w-6xl mx-auto px-5 md:px-10 pt-10 text-center text-sm opacity-60">Loading…</div>
     } @else {
+      @if (locked()) { <ng-container [ngTemplateOutlet]="examplesTpl" /> }
+
       <div class="max-w-6xl mx-auto px-5 md:px-10 pt-6 grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
 
         <!-- New apartment -->
         <section class="panel">
-          @if (job(); as j) {
+          @if (locked()) {
+            <h2 class="hero-title">Now see your own home like this</h2>
+            <p class="hero-desc">3D tours of your own home come with every plan.</p>
+            <ol class="how">
+              <li><b>1</b><span><strong>Upload your floor plan</strong>A photo or a screenshot of the listing is enough.</span></li>
+              <li><b>2</b><span><strong>Add photos of your rooms</strong>Up to {{ maxPhotos() }}: your walls, floors and furniture are rebuilt from them.</span></li>
+              <li><b>3</b><span><strong>Walk through it in about a minute</strong>Move furniture, change colours, try whole new looks and compare them.</span></li>
+            </ol>
+            @if (canUpgrade) {
+              <button type="button" class="btn-flare w-full mt-5" (click)="upgrade()">Get a plan and build my home</button>
+              <p class="hint text-center mt-2">2 tours a week from $5.99, or 5 a month from $14.99. Cancel any time.</p>
+            }
+            @if (!signedIn()) {
+              <p class="hint text-center mt-2">Already have a plan? <button type="button" class="quota-link" (click)="signIn()">Sign in</button></p>
+            }
+          } @else if (job(); as j) {
             <div class="job">
               @if (j.status === 'failed') {
                 <ion-icon name="alert-circle-outline" class="job-icon text-red-500"></ion-icon>
@@ -33,7 +49,7 @@
                 <div class="spinner"></div>
                 <div class="font-semibold mt-4">{{ stageLabel(j) }}</div>
                 <div class="bar mt-3"><div class="bar-fill" [style.width.%]="j.progress * 100"></div></div>
-                <p class="text-xs opacity-60 mt-3">Usually 4 to 8 minutes: every room photo is measured against your plan. You can leave this page; it keeps building.</p>
+                <p class="text-xs opacity-60 mt-3">Usually about a minute: every room photo is measured against your plan. You can leave this page; it keeps building.</p>
               }
             </div>
           } @else {
@@ -50,7 +66,7 @@
               }
             </label>
 
-            <h2 class="section-title mt-6">2. Room photos <span class="opt">optional, up to 12</span></h2>
+            <h2 class="section-title mt-6">2. Room photos <span class="opt">optional, up to {{ maxPhotos() }}</span></h2>
             <p class="hint">One or more photos per room. They set each room's wall colour, floor and furniture. Rooms without a photo are furnished by type.</p>
             <div class="photos">
               @for (p of photos(); track p.url; let i = $index) {
@@ -59,7 +75,7 @@
                   <button type="button" class="thumb-x" (click)="removePhoto(i)" aria-label="Remove photo"><ion-icon name="close-outline"></ion-icon></button>
                 </div>
               }
-              @if (photos().length < 12) {
+              @if (photos().length < maxPhotos()) {
                 <label class="thumb thumb--add" [class.drop--over]="dragOver() === 'photos'"
                   (dragover)="$event.preventDefault(); dragOver.set('photos')" (dragleave)="dragOver.set(null)" (drop)="drop($event, 'photos')">
                   <input type="file" accept="image/*,.heic,.heif" multiple hidden (change)="onPhotos($any($event.target).files); $any($event.target).value = ''" />
@@ -87,8 +103,8 @@
             </button>
             @if (quota(); as q) {
               <p class="quota" [class.quota--out]="q.remaining <= 0">
-                {{ q.remaining }} of {{ q.limit }} new tours left this month
-                @if (canUpgrade && (q.remaining <= 0 || q.plan === 'free')) { · <button type="button" class="quota-link" (click)="upgrade()">Get more</button> }
+                {{ q.remaining }} of {{ q.limit }} new tours left{{ q.days === 7 ? ' this week' : ' this month' }}
+                @if (canUpgrade && q.remaining <= 0) { · <button type="button" class="quota-link" (click)="upgrade()">Get more</button> }
               </p>
             }
             <p class="hint text-center mt-2">Same plan + same photos → the same home, every time (and it does not count again).</p>
@@ -96,6 +112,12 @@
         </section>
 
         <!-- Apartments -->
+        @if (locked() && !apartments().length) {
+          <button type="button" class="peek" (click)="openExample('example-house')">
+            <img src="assets/home-tour/example-house-room.webp" alt="The living room of an example home, seen from inside the 3D tour" loading="lazy" />
+            <span>Inside the family house</span>
+          </button>
+        } @else {
         <section>
           <h2 class="section-title mb-3">Your tours</h2>
           @if (!apartments().length) {
@@ -123,7 +145,30 @@
             }
           </div>
         </section>
+        }
       </div>
+
+      @if (!locked()) { <ng-container [ngTemplateOutlet]="examplesTpl" /> }
     }
+
+    <!-- Example homes: open to everyone -->
+    <ng-template #examplesTpl>
+      <section class="max-w-6xl mx-auto px-5 md:px-10 pt-6">
+        <h2 class="section-title">Walk through an example home</h2>
+        <p class="hint">Open one and look around: no account needed. Turn it, step inside, change the furniture and the colours.</p>
+        <div class="examples">
+          @for (h of examples; track h.id) {
+            <button type="button" class="ex" (click)="openExample(h.id)">
+              <span class="ex__plan"><img [src]="'assets/home-tour/' + h.id + '-plan.webp'" [alt]="'Floor plan of the ' + h.name.toLowerCase()" loading="lazy" /><em>The floor plan</em></span>
+              <span class="ex__view">
+                <img [src]="'assets/home-tour/' + h.id + '-3d.webp'" [alt]="h.name + ' in 3D, seen from above'" loading="lazy" />
+                <img class="ex__room" [src]="'assets/home-tour/' + h.id + '-room.webp'" [alt]="h.name + ': the living room'" loading="lazy" />
+              </span>
+              <span class="ex__text"><strong>{{ h.name }}</strong><small dir="auto">{{ h.rooms }} rooms · {{ h.area }} m² · {{ h.about }}</small><b>Walk through it</b></span>
+            </button>
+          }
+        </div>
+      </section>
+    </ng-template>
   </div>
 </ion-content>

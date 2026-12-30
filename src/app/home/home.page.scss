@@ -124,6 +124,14 @@
     @media (max-width: 767px) { top: 8px; left: 8px; padding: 4px 7px; font-size: 8.5px; }
   }
 
+  // a free account cannot use this tool (any more): it comes with a plan
+  &__plan {
+    position: absolute; bottom: 10px; inset-inline-end: 10px; z-index: 2;
+    display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 2px;
+    background: var(--hs-navy); color: #fff; font-size: 11px; font-weight: 600;
+    @media (max-width: 767px) { bottom: 8px; inset-inline-end: 8px; font-size: 10px; padding: 4px 7px; }
+  }
+
   // title block under the picture
   &__block {
     display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px;

@@ -273,7 +273,7 @@ ${sections}
 <section class="band"><div class="wrap">
 <div class="idx" style="color:#ff6a2b">Free to start</div>
 <h2 style="margin-top:8px">Your next room starts with <span class="em">a photo.</span></h2>
-<p>One free design every day, no card needed. Works in any browser and on Android.</p>
+<p>Try one AI tool for free, no card needed. Works in any browser and on Android.</p>
 <a class="btn" href="${p.cta.href}">${p.cta.label} →</a>
 </div></section>
 </main>

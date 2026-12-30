@@ -1,0 +1,42 @@
+@if (auth.verifyOpen()) {
+  <div class="fixed inset-0 z-[9995] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" [attr.aria-label]="'verify.title' | t">
+    <div class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
+
+    <div class="relative w-full max-w-md bg-white dark:bg-[#0b1f33] rounded-t-3xl md:rounded-3xl px-6 pt-8 pb-8 animate-slide-up text-center">
+      <button type="button" (click)="close()" [attr.aria-label]="'verify.later' | t"
+              class="absolute top-4 end-4 w-8 h-8 rounded-full bg-cream-dark dark:bg-forest flex items-center justify-center">
+        <ion-icon name="close-outline" class="text-[#57697a] dark:text-cream/50 text-lg"></ion-icon>
+      </button>
+
+      <div class="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4">
+        <ion-icon name="mail-outline" class="text-primary text-2xl"></ion-icon>
+      </div>
+      <h2 class="text-xl font-bold text-[#0b1f33] dark:text-cream">{{ 'verify.title' | t }}</h2>
+      <p class="text-sm text-[#57697a] dark:text-cream/60 mt-2">
+        {{ 'verify.intro' | t }}<br><strong class="text-[#0b1f33] dark:text-cream" dir="ltr">{{ auth.currentUser?.email }}</strong>
+      </p>
+      <p class="text-sm text-[#57697a] dark:text-cream/60 mt-2">{{ 'verify.why' | t }}</p>
+
+      <form (ngSubmit)="confirm()" class="mt-6">
+        <input type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" name="code" dir="ltr"
+               [ngModel]="code()" (ngModelChange)="type($event)" [disabled]="busy()"
+               [attr.aria-label]="'verify.code' | t" placeholder="000000"
+               class="w-full bg-white dark:bg-forest/40 border border-cream-dark dark:border-forest-light/40 rounded-2xl py-4
+                      text-center text-2xl font-bold tracking-[0.4em] text-[#0b1f33] dark:text-cream placeholder-[#cfccc2] dark:placeholder-cream/20
+                      focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50">
+        @if (error()) { <p class="text-red-500 text-sm mt-2" role="alert">{{ error() }}</p> }
+
+        <button type="submit" [disabled]="!ready() || busy()"
+                class="w-full bg-primary text-white rounded-2xl py-4 font-semibold text-sm mt-4 disabled:opacity-60 flex items-center justify-center gap-2">
+          @if (busy()) { <ion-spinner name="crescent" class="w-4 h-4 text-white"></ion-spinner> }
+          {{ 'verify.confirm' | t }}
+        </button>
+      </form>
+
+      <button type="button" (click)="send()" [disabled]="wait() > 0" class="mt-4 text-sm font-semibold text-primary disabled:text-[#57697a] dark:disabled:text-cream/40">
+        @if (wait() > 0) { {{ 'verify.wait' | t }} <span class="hs-num">{{ wait() }} s</span> } @else { {{ 'verify.resend' | t }} }
+      </button>
+      <p class="text-xs text-[#57697a] dark:text-cream/40 mt-3">{{ 'verify.spam' | t }}</p>
+    </div>
+  </div>
+}

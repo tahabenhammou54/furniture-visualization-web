@@ -22,6 +22,7 @@ import {
 } from '../models/sketch.model';
 import { StyleSelectorComponent } from '../components/style-selector/style-selector.component';
 import { ResultActionsComponent } from '../components/result-actions/result-actions.component';
+import { UpgradeNoteComponent } from '../components/upgrade-note/upgrade-note.component';
 import { AiLoaderComponent } from '../components/ai-loader/ai-loader.component';
 import { PalettePickerComponent } from '../components/palette-picker/palette-picker.component';
 import { SketchComposerComponent } from '../components/sketch-composer/sketch-composer.component';
@@ -42,7 +43,7 @@ interface SketchStep { id: 'sketch' | 'type' | 'style' | 'finish' | 'result'; la
   standalone: true,
   imports: [
     CommonModule, FormsModule, IonContent, IonIcon,
-    StyleSelectorComponent, ResultActionsComponent, PalettePickerComponent, SketchComposerComponent,
+    StyleSelectorComponent, UpgradeNoteComponent, ResultActionsComponent, PalettePickerComponent, SketchComposerComponent,
     AiLoaderComponent, TranslatePipe,
   ],
   templateUrl: './sketch.page.html',

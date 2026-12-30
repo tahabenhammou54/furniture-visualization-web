@@ -22,7 +22,8 @@ import { accentDesign, paletteOf, PALETTES, presetOf, PRESETS, styleDesign, Styl
 import { ApartmentEngine, AptView, TimeOfDay } from './apartment-engine';
 import { APT_CATALOG, CATEGORIES, CatalogPiece, familyOf, FLOORS, isFrame, isScreen, PIECE_COLORS, pieceOf, WALL_PAINTS } from './apartment-catalog';
 import { renderThumbs } from './piece-thumbs';
-import { CAN_FULLSCREEN, saveFile, TOUCH } from './platform';
+import { isExample } from './examples';
+import { CAN_FULLSCREEN, CAN_UPGRADE, saveFile, TOUCH } from './platform';
 import { WalkStickComponent } from './walk-stick.component';
 
 interface SavedVersion { name: string; savedAt: string; design: ApartmentDesign }
@@ -99,6 +100,9 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
   presenting = signal(false);
   /** A spec loaded from a JSON file replaces the server one locally (not saved). */
   localSpec = signal(false);
+  /** An example home, open to everyone: says so, and leads to building one's own. */
+  example = signal(false);
+  readonly canUpgrade = CAN_UPGRADE;
 
   // redesign
   editing = signal(false);
@@ -253,20 +257,30 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
     this.engine?.dispose();
   }
 
-  /** The sample home that ships with the app: nothing is read from the account and nothing is saved. */
+  /** An example home that ships with the app: nothing is read from the account and nothing is saved. */
   private async loadShowcase() {
     try {
-      const spec = (await (await fetch('assets/home-tour/showcase.json')).json()) as ApartmentSpec;
+      const spec = (await (await fetch(`assets/home-tour/${this.id}.json`)).json()) as ApartmentSpec;
       this.localSpec.set(true);
-      this.apt.set({ _id: 'showcase', name: spec.name, status: 'ready', stage: null, progress: 1, error: null, photoCount: 0, areaM2: null, spec, created_at: '', updated_at: '' });
+      this.apt.set({ _id: this.id, name: spec.name, status: 'ready', stage: null, progress: 1, error: null, photoCount: 0, areaM2: null, spec, created_at: '', updated_at: '' });
       this.show(spec, null);
     } catch {
-      this.error.set('The sample home could not be loaded.');
+      this.error.set('The example home could not be loaded.');
     }
   }
 
+  mayBuild(): boolean {
+    return !!this.auth.token && !this.auth.freeTries();
+  }
+
+  /** From an example home to one's own: the form for those who may build, the plans for the others. */
+  buildMine() {
+    if (this.mayBuild()) this.router.navigate(['/tabs/home-tour']);
+    else this.auth.openPlans('PLAN_NEEDED');
+  }
+
   private async load() {
-    if (this.id === 'showcase') { await this.loadShowcase(); return; }
+    if (isExample(this.id)) { this.example.set(true); await this.loadShowcase(); return; }
     try {
       const a = await firstValueFrom(this.api.get(this.id));
       this.apt.set(a);
@@ -561,7 +575,7 @@ export class ApartmentViewerPage implements AfterViewInit, OnDestroy {
    */
   async readAgain(started = false) {
     if (this.rereading() || this.scanning() || this.localSpec()) return;
-    if (!started && !confirm('Read your plan and photos again and rebuild the home? Walls, rooms and furniture are placed anew. Changes you made yourself to furniture, paint and floors are not carried over.')) return;
+    if (!started && !confirm('Read your plan and photos again and rebuild the home? Walls, rooms and furniture are placed anew. Changes you made yourself to furniture, paint and floors are not carried over. It counts as one new tour.')) return;
     this.rereading.set(true);
     try {
       let a = started ? await firstValueFrom(this.api.get(this.id)) : await firstValueFrom(this.api.reread(this.id));

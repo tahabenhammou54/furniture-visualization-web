@@ -20,7 +20,7 @@
           } @else {
             <div class="credits-chip">
               <ion-icon name="flash-outline" class="text-xs shrink-0"></ion-icon>
-              <span class="leading-none hs-num">{{ auth.dailyRemaining() }}/{{ auth.dailyLimit() }}</span>
+              <span class="leading-none hs-num">{{ (auth.tryUsed('build-room') ? 'try.used' : 'try.free') | t }}</span>
             </div>
           }
         }
@@ -244,7 +244,8 @@
                 </div>
                 <div class="mt-4">
                   <app-result-actions [imageUrl]="generationResult()!.imageUrl" [generationId]="generationResult()!.id"
-                    [showRegenerate]="true" (regenerate)="onRegenerate()" />
+                    [showRegenerate]="!auth.tryUsed('build-room')" (regenerate)="onRegenerate()" />
+                  @if (auth.tryUsed('build-room')) { <app-upgrade-note feature="build-room" /> }
                 </div>
               </div>
             } @else {
@@ -262,6 +263,7 @@
 
       <!-- Navigation -->
       @if (!isResultStep()) {
+        @if (isLastWizardStep()) { <app-upgrade-note feature="build-room" /> }
         @if (blockReason(); as reason) {
           <p class="block-hint"><ion-icon name="information-circle-outline"></ion-icon>{{ reason | t }}</p>
         }
@@ -278,10 +280,14 @@
               <ion-icon name="chevron-forward-outline"></ion-icon>
             </button>
           } @else {
-            <button type="button" class="generate-btn" [disabled]="!canGenerate()" (click)="onGenerateAndAdvance()">
-              <ion-icon name="sparkles-outline" class="text-lg"></ion-icon>
-              {{ 'build.build' | t }}
-            </button>
+            @if (auth.tryUsed('build-room')) {
+              <button type="button" class="generate-btn" (click)="auth.openPlans()"><ion-icon name="lock-closed-outline" class="text-lg"></ion-icon>{{ 'un.upgrade' | t }}</button>
+            } @else {
+              <button type="button" class="generate-btn" [disabled]="!canGenerate()" (click)="onGenerateAndAdvance()">
+                <ion-icon name="sparkles-outline" class="text-lg"></ion-icon>
+                {{ 'build.build' | t }}
+              </button>
+            }
           }
         </div>
       } @else if (!isGenerating()) {
@@ -291,10 +297,14 @@
             {{ 'build.new_design' | t }}
           </button>
           @if (!generationResult()) {
-            <button type="button" class="generate-btn" (click)="onGenerate()">
-              <ion-icon name="sparkles-outline" class="text-lg"></ion-icon>
-              {{ 'try_again' | t }}
-            </button>
+            @if (auth.tryUsed('build-room')) {
+              <button type="button" class="generate-btn" (click)="auth.openPlans()"><ion-icon name="lock-closed-outline" class="text-lg"></ion-icon>{{ 'un.upgrade' | t }}</button>
+            } @else {
+              <button type="button" class="generate-btn" (click)="onGenerate()">
+                <ion-icon name="sparkles-outline" class="text-lg"></ion-icon>
+                {{ 'try_again' | t }}
+              </button>
+            }
           }
         </div>
       }

@@ -24,6 +24,9 @@ import {
 import { AuthService } from '../services/auth.service';
 import { FurnitureLabService } from '../services/furniture-lab.service';
 import { TranslatePipe } from '../pipes/translate.pipe';
+import { UpgradeNoteComponent } from '../components/upgrade-note/upgrade-note.component';
+import { FreeFeature } from '../models/user.model';
+import { CAN_UPGRADE } from '../home-tour/platform';
 
 /** The shelves of the studio: what each tool is for. */
 export type FeatureGroup = 'plan' | 'design' | 'edit' | 'surface' | 'team';
@@ -48,7 +51,7 @@ export interface StudioFeature {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, IonContent, IonIcon, TranslatePipe, RouterLink],
+  imports: [CommonModule, IonContent, IonIcon, TranslatePipe, RouterLink, UpgradeNoteComponent],
   templateUrl: './home.page.html',
   styleUrls: ['./home.page.scss'],
 })
@@ -239,6 +242,19 @@ export class HomePage {
       available: true,
     },
   ];
+
+  readonly canUpgrade = CAN_UPGRADE;
+
+  /** The AI feature behind a card, where it is not named the same. */
+  private static readonly USES: Record<string, FreeFeature> = {
+    hometour: 'tour', interior: 'build-room', garden: 'exterior', style: 'style-transfer',
+  };
+
+  /** A free account cannot use this tool (any more), or nobody is signed in and it is not one to try. */
+  needsPlan(f: StudioFeature): boolean {
+    if (f.id === 'lab' || f.id === 'floorplan') return false; // drawing a plan is free, only its AI is not
+    return this.auth.token ? this.auth.tryUsed(HomePage.USES[f.id] ?? (f.id as FreeFeature)) : f.id === 'hometour';
+  }
 
   get userInitials(): string {
     const name = this.auth.currentUser?.name || '';

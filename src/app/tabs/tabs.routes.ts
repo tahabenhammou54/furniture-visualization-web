@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { TabsPage } from './tabs.page';
+import { adminGuard } from '../admin/admin.guard';
 
 export const routes: Routes = [
   {
@@ -75,6 +76,16 @@ export const routes: Routes = [
         path: 'home-tour/:id',
         loadComponent: () =>
           import('../home-tour/apartment-viewer.page').then((m) => m.ApartmentViewerPage),
+      },
+      {
+        path: 'admin',
+        canActivate: [adminGuard],
+        loadComponent: () => import('../admin/admin.page').then((m) => m.AdminPage),
+      },
+      {
+        path: 'admin/user/:id',
+        canActivate: [adminGuard],
+        loadComponent: () => import('../admin/admin-user.page').then((m) => m.AdminUserPage),
       },
       {
         path: 'floor-plan',

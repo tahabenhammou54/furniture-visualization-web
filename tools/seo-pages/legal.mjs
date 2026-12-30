@@ -19,10 +19,10 @@ export function englishTexts(file) {
 
 // Same prices and credits as the plans page and Creem (scripts/creem-setup.js in the API).
 export const PLANS = [
-  ['Free', '$0', 'Free forever', '1 per day', '1 per month'],
-  ['Weekly', '$5.99', 'per week, renews automatically', '50 design credits a week (up to 10 a day)', '4 per month'],
-  ['Monthly', '$14.99', 'per month, renews automatically', '150 design credits a month (up to 10 a day)', '8 per month'],
-  ['Yearly', '$129.99', 'per year, renews automatically', '1,800 design credits a year (up to 10 a day)', '8 per month'],
+  ['Free', '$0', 'Free forever', 'One try with one tool of your choice', 'Example homes to walk through'],
+  ['Weekly', '$5.99', 'per week, renews automatically', '50 design credits a week (up to 10 a day)', '2 per week, up to 6 photos each'],
+  ['Monthly', '$14.99', 'per month, renews automatically', '120 design credits a month (up to 10 a day)', '5 per month, up to 6 photos each'],
+  ['Yearly', '$129.99', 'per year, renews automatically', '1,440 design credits a year (up to 10 a day)', '5 per month, up to 6 photos each'],
 ];
 
 const MAIL = 'homesketchai@gmail.com';
@@ -42,7 +42,7 @@ export function legalPages(t) {
   return [
     {
       slug: 'pricing', nav: 'Pricing', title: 'Pricing — HomeSketch AI',
-      description: 'HomeSketch AI plans: free with 1 AI design a day, or design credits for up to 10 designs a day and more 3D home tours from $5.99. Cancel anytime.',
+      description: 'HomeSketch AI plans: try one AI tool for free, or get every tool, up to 10 designs a day and 3D tours of your own home from $5.99. Cancel anytime.',
       updated: null,
       intro: '<p>HomeSketch AI is an online interior and exterior design tool. Upload a photo of a room, a house exterior or a garden, choose a style, and get an AI redesign of your own space. You can also change walls, flooring and furniture, turn a sketch into a room image, and turn a floor plan and photos into a 3D home tour.</p>',
       sections: [
@@ -50,7 +50,7 @@ export function legalPages(t) {
           title: 'Plans',
           body: `<div style="overflow-x:auto"><table><thead><tr><th scope="col">Plan</th><th scope="col">Price (US dollars)</th><th scope="col">AI designs</th><th scope="col">3D home tours</th></tr></thead><tbody>${PLANS.map(([name, price, billing, designs, tours]) => `<tr><th scope="row">${name}</th><td><b>${price}</b> ${billing}</td><td>${designs}</td><td>${tours}</td></tr>`).join('')}</tbody></table></div><p><a class="btn" style="color:#f2f1ec" href="/tabs/subscription">Choose a plan →</a></p>`,
         },
-        { title: 'What is included', body: '<ul><li>Every design tool and style, on every plan</li><li>Interior, exterior and garden redesigns from your photos</li><li>Wall, flooring and furniture changes, and an object eraser</li><li>3D home tours from a floor plan (experimental)</li><li>Use it on the website and in the app</li></ul><p>Each AI design uses one design credit. Your plan adds its credits to your account when you pay and again at each renewal; unused credits do not carry over to the next period. A request that our content check blocks, or that fails, uses no credit.</p><p>Access starts right after payment. Everything is delivered online; nothing is shipped.</p>' },
+        { title: 'What is included', body: '<ul><li>Every design tool and style, on every paid plan</li><li>Interior, exterior and garden redesigns from your photos</li><li>Wall, flooring and furniture changes, and an object eraser</li><li>3D home tours from a floor plan (experimental)</li><li>Use it on the website and in the app</li></ul><p>Each AI design uses one design credit. Your plan adds its credits to your account when you pay and again at each renewal; unused credits do not carry over to the next period. A request that our content check blocks, or that fails, uses no credit.</p><p>Access starts right after payment. Everything is delivered online; nothing is shipped.</p>' },
         { title: 'Payment and cancellation', body: `${p('terms.payments_desc')}<p>You can cancel auto-renew at any time from the plans page and keep your plan until the end of the period you paid for.</p>` },
         { title: esc(t('terms.refunds_title')), body: `${p('terms.refunds_desc')}${others}` },
       ],

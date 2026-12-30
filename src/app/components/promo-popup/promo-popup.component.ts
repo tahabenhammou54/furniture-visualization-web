@@ -20,7 +20,7 @@ import { PromoPopupService } from '../../services/promo-popup.service';
 export class PromoPopupComponent {
   readonly benefits = [
     { text: 'Up to 10 AI designs a day' },
-    { text: 'Up to 8 home tours in 3D a month' },
+    { text: 'Up to 5 home tours in 3D a month' },
     { text: 'Every design tool and style' },
   ];
 

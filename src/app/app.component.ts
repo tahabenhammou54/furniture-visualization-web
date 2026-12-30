@@ -3,11 +3,12 @@ import { Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { IonApp, IonRouterOutlet } from '@ionic/angular/standalone';
 import { SeoService } from './services/seo.service';
+import { VerifyEmailComponent } from './components/verify-email/verify-email.component';
 
 @Component({
   selector: 'app-root',
   templateUrl: 'app.component.html',
-  imports: [IonApp, IonRouterOutlet],
+  imports: [IonApp, IonRouterOutlet, VerifyEmailComponent],
 })
 export class AppComponent implements OnInit {
   private router = inject(Router);

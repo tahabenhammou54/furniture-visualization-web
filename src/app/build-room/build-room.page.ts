@@ -26,6 +26,7 @@ import { RoomGalleryComponent } from '../components/room-gallery/room-gallery.co
 import { StyleSelectorComponent } from '../components/style-selector/style-selector.component';
 import { FurnitureMultiUploadComponent } from '../components/furniture-multi-upload/furniture-multi-upload.component';
 import { ResultActionsComponent } from '../components/result-actions/result-actions.component';
+import { UpgradeNoteComponent } from '../components/upgrade-note/upgrade-note.component';
 import { AiLoaderComponent } from '../components/ai-loader/ai-loader.component';
 import { PalettePickerComponent } from '../components/palette-picker/palette-picker.component';
 import { resizeImage, urlToFile } from '../utils/image.utils';
@@ -44,7 +45,7 @@ const MAX_FURNITURE = 5;
   imports: [
     CommonModule, FormsModule, IonContent, IonIcon, RouterLink,
     PhotoPickerComponent, RoomGalleryComponent, StyleSelectorComponent,
-    FurnitureMultiUploadComponent, ResultActionsComponent, PalettePickerComponent,
+    FurnitureMultiUploadComponent, UpgradeNoteComponent, ResultActionsComponent, PalettePickerComponent,
     AiLoaderComponent, TranslatePipe,
   ],
   templateUrl: './build-room.page.html',

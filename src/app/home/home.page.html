@@ -15,7 +15,11 @@
           @if (auth.isPro()) {
             <span class="studio-quota studio-quota--pro"><ion-icon name="flash-outline"></ion-icon>PRO</span>
           } @else {
-            <span class="studio-quota"><ion-icon name="flash-outline"></ion-icon><span class="hs-num">{{ auth.dailyRemaining() }}/{{ auth.dailyLimit() }}</span></span>
+            @if (canUpgrade) {
+              <button type="button" class="studio-quota" (click)="auth.openPlans()"><ion-icon name="flash-outline"></ion-icon>{{ (auth.tryOpen() ? 'try.pick' : auth.freeTries() ? 'un.upgrade' : 'un.plans') | t }}</button>
+            } @else if (auth.freeTries()) {
+              <span class="studio-quota"><ion-icon name="flash-outline"></ion-icon>{{ (auth.tryOpen() ? 'try.pick' : 'try.used') | t }}</span>
+            }
           }
         }
       </div>
@@ -41,6 +45,7 @@
 
     <!-- ── Tool sheets, one shelf after the other ── -->
     <div class="max-w-7xl mx-auto px-4 md:px-8 pt-6 pb-8">
+      <app-upgrade-note />
       @for (section of sections(); track section.id; let s = $index) {
         <section class="studio-shelf" [attr.aria-labelledby]="'shelf-' + section.id">
           <div class="hs-lab hs-rule mb-2"><span [id]="'shelf-' + section.id"><b class="studio-idx">{{ (s + 1).toString().padStart(2, '0') }}</b> {{ 'studio.group.' + section.id | t }}</span></div>
@@ -69,6 +74,9 @@
                     <ion-icon [name]="feature.icon"></ion-icon>
                     <span>{{ feature.tagKey | t }}</span>
                   </span>
+                  @if (needsPlan(feature)) {
+                    <span class="gallery-card__plan"><ion-icon name="lock-closed-outline"></ion-icon>{{ 'un.with_plan' | t }}</span>
+                  }
     
                   @if (!feature.available) {
                     <div class="gallery-card__soon">

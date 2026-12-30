@@ -1,0 +1,160 @@
+<ion-content [fullscreen]="true">
+  <div class="ad">
+    <header class="ad-head">
+      <div>
+        <h1>Admin</h1>
+        <p>Every account, what it uses, how long it takes and what it costs. Only admin accounts can open this page.</p>
+      </div>
+      <div class="ad-tools">
+        <div class="ad-seg" role="group" aria-label="Period">
+          @for (r of ranges; track r) { <button type="button" [class.on]="days() === r" [attr.aria-pressed]="days() === r" (click)="setDays(r)">{{ r === 365 ? '1 year' : r + ' days' }}</button> }
+        </div>
+        <button type="button" class="ad-btn" (click)="refresh()" [disabled]="busy()">Refresh</button>
+      </div>
+    </header>
+
+    @if (error()) { <p class="ad-error" role="alert">{{ error() }} <button type="button" (click)="refresh()">Try again</button></p> }
+
+    @if (stats(); as s) {
+      @if (!s.recordedSince) {
+        <p class="ad-info">No use has been written down yet. Uses, times, costs and models count from the moment this version is live. Designs and tours made earlier are on each account's own page.</p>
+      }
+      <div [class.ad-old]="busy()">
+        <div class="ad-tiles">
+          <div class="tile"><span>Accounts</span><strong>{{ count(s.users.total) }}</strong><small>{{ s.users.new }} new in {{ s.days }} days</small></div>
+          <div class="tile"><span>Paying</span><strong>{{ count(s.users.paying) }}</strong><small>@for (p of s.users.plans; track p.name) { @if (p.name !== 'free') { {{ p.n }} {{ p.name }}&ngsp; } } @empty { none }</small></div>
+          <div class="tile"><span>Used the AI</span><strong>{{ count(s.users.active) }}</strong><small>accounts in {{ s.days }} days</small></div>
+          <div class="tile"><span>AI uses</span><strong>{{ count(s.total.uses) }}</strong><small>{{ s.total.failed }} failed, {{ s.total.refused }} refused</small></div>
+          <div class="tile"><span>AI cost</span><strong>{{ money(s.total.cost) }}</strong><small>{{ s.total.uses ? money(s.total.cost / s.total.uses) + ' a use' : 'what Google charges' }}</small></div>
+          <div class="tile"><span>Average time</span><strong>{{ time(s.total.avgMs) }}</strong><small>longest {{ time(s.total.maxMs) }}</small></div>
+        </div>
+
+        <section class="ad-card">
+          <div class="ad-row"><h2>Free accounts this month</h2><span class="ad-num"><b>{{ money(s.freeBudget.spent) }}</b> of {{ money(s.freeBudget.limit) }}</span></div>
+          <div class="meter" role="meter" aria-label="Free budget used" aria-valuemin="0" [attr.aria-valuemax]="s.freeBudget.limit" [attr.aria-valuenow]="s.freeBudget.spent"><i [style.width.%]="budgetPart()" [class.full]="budgetPart() >= 100"></i></div>
+          <p class="ad-note">{{ budgetPart() >= 100 ? 'The limit is reached: free tries are stopped until the 1st. Paying customers go on as normal.' : 'When this is full, free tries stop until the 1st. Paying customers always go on.' }}</p>
+        </section>
+
+        <section class="ad-card">
+          <div class="ad-row">
+            <h2>AI uses a day</h2>
+            <div class="legend">@for (x of series; track x.id) { <span><i [class]="'k-' + x.id"></i>{{ x.name }}</span> }</div>
+            <button type="button" class="ad-link" (click)="chartTable.set(!chartTable())">{{ chartTable() ? 'Show the chart' : 'Show as a table' }}</button>
+          </div>
+          @if (!chartTable()) {
+            <div class="chart" (pointerleave)="hover.set(null)">
+              <div class="chart-y">@for (t of ticks(); track $index) { <span>{{ count(t) }}</span> }</div>
+              <div class="plot">
+                @for (t of ticks(); track $index) { <hr [style.bottom.%]="(t / top()) * 100" /> }
+                <div class="bars">
+                  @for (d of s.series; track d.day; let i = $index) {
+                    <button type="button" class="day" [class.on]="hover() === i" [attr.aria-label]="dayLabel(d)" (pointerenter)="hover.set(i)" (focus)="hover.set(i)" (blur)="hover.set(null)">
+                      <span class="col" [class.col--tight]="s.days > 60" [style.height.%]="(d.uses / top()) * 100">
+                        @for (x of series; track x.id) { @if (d[x.id]) { <i [class]="'k-' + x.id" [style.flex-grow]="d[x.id]"></i> } }
+                      </span>
+                    </button>
+                  }
+                </div>
+                @if (hovered(); as d) {
+                  <div class="tip" [style.left.%]="((hover()! + 0.5) / s.series.length) * 100" [class.tip--end]="hover()! > s.series.length * 0.6">
+                    <b>{{ d.day | date: 'EEE d MMM' }}</b>
+                    <span><strong>{{ d.uses }}</strong> uses</span>
+                    @for (x of series; track x.id) { <span><i [class]="'k-' + x.id"></i><strong>{{ d[x.id] }}</strong> {{ x.name }}</span> }
+                    <span><strong>{{ d.signups }}</strong> new accounts</span>
+                  </div>
+                }
+              </div>
+              <div class="chart-x"><span>{{ s.series[0].day | date: 'd MMM' }}</span><span>{{ s.series[s.series.length - 1].day | date: 'd MMM' }}</span></div>
+            </div>
+          } @else {
+            <div class="ad-scroll ad-scroll--tall"><table>
+              <thead><tr><th>Day</th><th class="n">Uses</th><th class="n">Free</th><th class="n">Paying</th><th class="n">Team</th><th class="n">New accounts</th></tr></thead>
+              <tbody>@for (d of s.series.slice().reverse(); track d.day) { <tr><td>{{ d.day | date: 'd MMM y' }}</td><td class="n">{{ d.uses }}</td><td class="n">{{ d.free }}</td><td class="n">{{ d.paid }}</td><td class="n">{{ d.tester }}</td><td class="n">{{ d.signups }}</td></tr> }</tbody>
+            </table></div>
+          }
+        </section>
+
+        <section class="ad-card">
+          <h2>Tools</h2>
+          <div class="ad-scroll"><table>
+            <thead><tr><th>Tool</th><th>Uses</th><th class="n">Failed</th><th class="n">Refused</th><th class="n">Average time</th><th class="n">Longest</th><th class="n">Cost</th><th class="n">Cost a use</th></tr></thead>
+            <tbody>
+              @for (f of s.features; track f.name) {
+                <tr>
+                  <th scope="row">{{ featureName(f.name) }}</th>
+                  <td class="ad-bar"><span><i [style.width.%]="(f.uses / most()) * 100"></i></span>{{ f.uses }}</td>
+                  <td class="n">{{ f.failed || '–' }}</td><td class="n">{{ f.refused || '–' }}</td>
+                  <td class="n">{{ time(f.avgMs) }}</td><td class="n">{{ time(f.maxMs) }}</td>
+                  <td class="n">{{ money(f.cost) }}</td><td class="n">{{ f.uses ? money(f.cost / f.uses) : '–' }}</td>
+                </tr>
+              } @empty { <tr><td colspan="8" class="ad-none">Nothing in this period.</td></tr> }
+            </tbody>
+          </table></div>
+        </section>
+
+        <section class="ad-card">
+          <h2>AI models</h2>
+          <div class="ad-scroll"><table>
+            <thead><tr><th>Model</th><th class="n">Calls</th><th class="n">Errors</th><th class="n">Average time</th><th class="n">Longest</th><th class="n">Pictures</th><th class="n">Words in / out</th><th class="n">Cost</th></tr></thead>
+            <tbody>
+              @for (m of s.models; track m.name) {
+                <tr>
+                  <th scope="row"><code>{{ m.name }}</code></th><td class="n">{{ count(m.calls) }}</td><td class="n">{{ m.errors || '–' }}</td>
+                  <td class="n">{{ time(m.avgMs) }}</td><td class="n">{{ time(m.maxMs) }}</td><td class="n">{{ m.images || '–' }}</td>
+                  <td class="n">{{ count(m.in) }} / {{ count(m.out) }}</td><td class="n">{{ money(m.cost) }}</td>
+                </tr>
+              } @empty { <tr><td colspan="8" class="ad-none">Nothing in this period.</td></tr> }
+            </tbody>
+          </table></div>
+          <p class="ad-note">Words are counted in tokens, the way Google charges them (about three quarters of a word each).</p>
+        </section>
+
+        @if (s.problems.length) {
+          <section class="ad-card">
+            <h2>What went wrong</h2>
+            <ul class="problems">
+              @for (p of s.problems; track $index) { <li><b>{{ p.n }}×</b><span class="st st--{{ p.status }}">{{ p.status }}</span><span>{{ reasonText(p.reason) }}</span></li> }
+            </ul>
+          </section>
+        }
+      </div>
+    } @else if (!error()) {
+      <p class="ad-note">Loading…</p>
+    }
+
+    <section class="ad-card">
+      <div class="ad-row"><h2>Accounts</h2><span class="ad-num">{{ count(userTotal()) }}</span></div>
+      <div class="ad-filters">
+        <input type="search" placeholder="Search a name or an email" aria-label="Search accounts" [value]="search()" (input)="onSearch($any($event.target).value)" />
+        <select aria-label="Order" [value]="sort()" (change)="sort.set($any($event.target).value); filterUsers()">
+          <option value="new">Newest first</option><option value="active">Last active first</option><option value="uses">Most uses first</option><option value="cost">Highest cost first</option>
+        </select>
+        <select aria-label="Plan" [value]="plan()" (change)="plan.set($any($event.target).value); filterUsers()">
+          <option value="">Everyone</option><option value="paid">Paying</option><option value="free">Free</option>
+        </select>
+      </div>
+      @if (usersError()) { <p class="ad-error" role="alert">{{ usersError() }}</p> }
+      <div class="ad-scroll" [class.ad-old]="usersBusy()"><table class="ad-users">
+        <thead><tr><th>Account</th><th>Plan</th><th>Joined</th><th>Last use</th><th class="n">Uses</th><th class="n">Designs</th><th class="n">Tours</th><th class="n">Cost</th></tr></thead>
+        <tbody>
+          @for (u of users(); track u.id) {
+            <tr>
+              <th scope="row"><a [routerLink]="['/tabs/admin/user', u.id]"><strong>{{ u.name || u.email }}</strong><small>{{ u.email }}{{ u.verified ? '' : ', not confirmed' }}</small></a></th>
+              <td><span class="pl" [class.pl--on]="u.plan !== 'free'">{{ u.tester ? 'team' : u.plan }}</span></td>
+              <td>{{ u.joined | date: 'd MMM y' }}</td><td>{{ u.lastUse ? (u.lastUse | date: 'd MMM, HH:mm') : '–' }}</td>
+              <td class="n">{{ u.uses || '–' }}</td><td class="n">{{ u.designs || '–' }}</td><td class="n">{{ u.tours || '–' }}</td><td class="n">{{ u.cost ? money(u.cost) : '–' }}</td>
+            </tr>
+          } @empty { <tr><td colspan="8" class="ad-none">{{ usersBusy() ? 'Loading…' : 'No account fits.' }}</td></tr> }
+        </tbody>
+      </table></div>
+      @if (userPages() > 1) {
+        <div class="ad-pages"><button type="button" class="ad-btn" [disabled]="userPage() <= 1" (click)="goUsers(userPage() - 1)">Back</button><span>{{ userPage() }} of {{ userPages() }}</span><button type="button" class="ad-btn" [disabled]="userPage() >= userPages()" (click)="goUsers(userPage() + 1)">Next</button></div>
+      }
+    </section>
+
+    <section class="ad-card">
+      <h2>Every use, newest first</h2>
+      <app-jobs-table [round]="round()" />
+    </section>
+  </div>
+</ion-content>

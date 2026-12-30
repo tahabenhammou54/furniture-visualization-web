@@ -134,7 +134,7 @@ export const paletteOf = (id: string | undefined) => PALETTES.find((p) => p.id =
 export interface StyleExtra { room: string; kind: FurnitureId; color: string }
 
 const WET: RoomType[] = ['bathroom', 'laundry'];
-const KEEP_FLOOR: RoomType[] = ['bathroom', 'laundry', 'balcony'];
+const KEEP_FLOOR: RoomType[] = ['bathroom', 'laundry', 'balcony', 'garage'];
 
 /** The colour a preset + palette gives a piece, or null to leave it as it is (fixtures, plants, TVs…). */
 function colorFor(kind: FurnitureId, p: StylePreset, pal: Palette): string | null {
@@ -166,7 +166,7 @@ export function styleDesign(spec: ApartmentSpec, current: ApartmentDesign, prese
     const keepFloor = KEEP_FLOOR.includes(r.type);
     return {
       id: r.id,
-      wallColor: WET.includes(r.type) ? preset.wallBath : preset.accentRooms.includes(r.type) ? palette.soft : preset.wall,
+      wallColor: r.type === 'balcony' ? cur.wallColor : WET.includes(r.type) ? preset.wallBath : preset.accentRooms.includes(r.type) ? palette.soft : preset.wall,
       floor: keepFloor ? cur.floor : preset.floor,
       floorColor: keepFloor ? cur.floorColor : floorSwatch,
     };

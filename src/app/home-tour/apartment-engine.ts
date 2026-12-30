@@ -9,7 +9,8 @@ import { floorPhoto, floorTexture } from './floor-materials';
 import { loadSurfaces, metreUVs, onSurfaceLoaded, paintedMaterial, plasterMaterial, surfaced } from './surfaces';
 import { RoomShade } from './room-shade';
 import { RoomSight } from './room-sight';
-import { ApartmentDesign, ApartmentSpec, AptDetected, AptFurniture, AptOpening, AptRoom, AptWall, FloorId, FurnitureId, FurnitureModel } from '../models/apartment.model';
+import { buildStairs, cutOut, OpenAir, railing, walkThrough } from './open-air';
+import { ApartmentDesign, ApartmentSpec, AptDetected, AptFurniture, AptOpening, AptRoom, AptWall, FloorId, FurnitureId, FurnitureModel, Rect } from '../models/apartment.model';
 import { buildFurniture } from './apartment-fixtures';
 import { familyOf, pieceOf, isFrame, isScreen } from './apartment-catalog';
 import { buildModel } from './furniture-model';
@@ -63,6 +64,8 @@ const YARD = 8;
 const SKY_DOME: Record<TimeOfDay, [string, string]> = { day: ['#e3edf1', '#8fb9dc'], golden: ['#f7dcb4', '#93a5c6'] };
 const CUT_HEIGHT = 1.15;
 const EYE = 1.6;
+/** How far the shaft over a flight of stairs goes on above the ceiling (m). */
+const SHAFT = 1.3;
 /** How close a walker's centre comes to furniture (m). */
 const BODY = 0.2;
 /** Seats slide under tables: these pairs may overlap. */
@@ -190,6 +193,7 @@ export class ApartmentEngine {
   private camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
   private shade: RoomShade;
+  private readonly air: OpenAir;
   private sight: RoomSight;
   private shell = new THREE.Group();          // floors, walls, ceilings: rebuilt when a finish changes
   private ceilingGroup = new THREE.Group();
@@ -216,7 +220,7 @@ export class ApartmentEngine {
   private hedge = new THREE.Group();
   private furnitureGroup = new THREE.Group();
   private floorMeshes: THREE.Mesh[] = [];
-  private solidMeshes: THREE.Mesh[] = [];
+  private solidMeshes: THREE.Object3D[] = [];
   private wallMeshes: { mesh: THREE.Object3D; outward: THREE.Vector3 | null; center: THREE.Vector3 }[] = [];
   private doorLeaves: THREE.Object3D[] = [];
   private overlay: THREE.Mesh | null = null;
@@ -308,8 +312,9 @@ export class ApartmentEngine {
     this.quality = options.quality ?? (PHONE ? 1 : 0);
     // drawn straight to the screen, its edges smoothed by the graphics chip: nothing is added afterwards that could flicker
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.shade = new RoomShade(spec);
-    this.sight = new RoomSight(spec);
+    this.air = new OpenAir(spec);
+    this.shade = new RoomShade(spec, this.air);
+    this.sight = new RoomSight(spec, this.air);
     // a computer without a real graphics card starts one step down, and does not have to find that out by stuttering first
     if (options.quality === undefined && this.quality === 0 && weakGraphics(this.renderer.getContext())) this.quality = 1;
     this.renderer.setPixelRatio(this.pixelRatio());
@@ -487,7 +492,7 @@ export class ApartmentEngine {
 
     const solidMat = this.cached('solid', () => this.clip(new THREE.MeshStandardMaterial({ color: '#d9d5cc', roughness: 0.9 })));
     const topMat = this.cached('wall-top', () => this.clip(new THREE.MeshStandardMaterial({ color: WALL_TOP, roughness: 0.9 })));
-    for (const [x0, z0, x1, z1] of this.spec.solids) {
+    for (const [x0, z0, x1, z1] of [...this.spec.solids, ...(this.spec.columns ?? [])]) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, Hc, z1 - z0), [solidMat, solidMat, topMat, solidMat, solidMat, solidMat]);
       m.position.set((x0 + x1) / 2, Hc / 2, (z0 + z1) / 2);
       m.castShadow = m.receiveShadow = true;
@@ -497,16 +502,29 @@ export class ApartmentEngine {
     const byWall = new Map<string, AptOpening[]>();
     for (const o of this.spec.openings) byWall.set(o.wall, [...(byWall.get(o.wall) ?? []), o]);
     for (const w of this.spec.walls) this.buildWall(w, (byWall.get(w.id) ?? []).sort((a, b) => a.t - b.t));
+    this.buildStairs(H, Hc);
 
     this.ceilingGroup = new THREE.Group();
     const ceilMat = this.cached('ceiling', () => this.shade.on(plasterMaterial('#f7f6f2', { ceiling: true })));
+    const wells = this.wells();
     for (const room of this.spec.rooms) {
-      for (const [x0, z0, x1, z1] of room.rects) {
+      if (this.air.sky(room.id)) continue;
+      for (const [x0, z0, x1, z1] of cutOut(room.rects, wells)) {
         const c = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), ceilMat);
         c.rotation.x = Math.PI / 2; // looks down
         c.position.set((x0 + x1) / 2, H, (z0 + z1) / 2);
         this.ceilingGroup.add(c);
       }
+    }
+    // stairs go on up: a shaft over them instead of the ceiling
+    for (const [x0, z0, x1, z1] of wells) {
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, SHAFT, z1 - z0), this.cached('shaft', () => { const m = plasterMaterial('#f1eee7'); m.side = THREE.BackSide; return m; }));
+      shaft.position.set((x0 + x1) / 2, H + SHAFT / 2, (z0 + z1) / 2);
+      shaft.geometry.deleteAttribute('uv1');
+      const idx = shaft.geometry.index!, keep = [...idx.array].filter((_, i) => Math.floor(i / 6) !== 3); // open at the bottom
+      shaft.geometry.setIndex(keep);
+      shaft.geometry.clearGroups();
+      this.ceilingGroup.add(shaft);
     }
     metreUVs(this.ceilingGroup);
     fuseParts(this.ceilingGroup);
@@ -534,7 +552,8 @@ export class ApartmentEngine {
     const grass = lawnTexture();
     grass.repeat.setScalar(100); // the circle is 300 m across: the drawing repeats every 3 m
     Object.assign(this.ground.material as THREE.MeshStandardMaterial, { map: grass });
-    flat(new THREE.PlaneGeometry(x1 - x0 + 3.4, z1 - z0 + 3.4), '#d6d1c4', -0.012);
+    // paving along the walls, but not around a home with a balcony: seen through its railing it would look like a board
+    if (!this.spec.walls.some((w) => this.air.role(w) === 'railing')) flat(new THREE.PlaneGeometry(x1 - x0 + 3.4, z1 - z0 + 3.4), '#d6d1c4', -0.012);
 
     const ex = (x1 - x0) / 2 + YARD, ez = (z1 - z0) / 2 + YARD;
     const leafy = lawnTexture();
@@ -564,19 +583,26 @@ export class ApartmentEngine {
 
     // a flat roof over every room, a little past the outside walls. It casts no shadow: the rooms stay as bright as from above
     const over = Math.max(0.2, ...this.spec.walls.filter((w) => w.exterior).map((w) => w.thickness)) + 0.3;
+    const roofed = this.spec.rooms.filter((r) => !this.air.sky(r.id)), wells = this.wells();
     const roofMat = new THREE.MeshStandardMaterial({ color: '#cdc8bb', roughness: 0.95 });
-    for (const room of this.spec.rooms) {
-      for (const [a, b, c, d] of room.rects) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(c - a + over * 2, 0.2, d - b + over * 2), roofMat);
+    for (const room of roofed) {
+      for (const [a, b, c, d] of cutOut(room.rects.map(([a, b, c, d]): Rect => [a - over, b - over, c + over, d + over]), wells)) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(c - a, 0.2, d - b), roofMat);
         m.position.set((a + c) / 2, H + 0.105, (b + d) / 2);
         this.roof.add(m);
       }
+    }
+    // the stairs come out in a small head of their own on the roof
+    for (const [a, b, c, d] of wells) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(c - a + 0.2, SHAFT + 0.06, d - b + 0.2), [roofMat, roofMat, roofMat, new THREE.MeshBasicMaterial({ visible: false }), roofMat, roofMat]);
+      m.position.set((a + c) / 2, H + SHAFT / 2 + 0.03, (b + d) / 2);
+      this.roof.add(m);
     }
     fuseParts(this.roof);
     this.yard.add(this.roof);
     // its top side throws the shadow: thrown by the underside, the sun reached the few centimetres of wall beside it and drew a bright line under every ceiling
     const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, shadowSide: THREE.DoubleSide });
-    for (const room of this.spec.rooms) {
+    for (const room of roofed) {
       for (const [a, b, c, d] of room.rects) {
         const m = new THREE.Mesh(new THREE.BoxGeometry(c - a + over * 2, 0.25, d - b + over * 2), unseen);
         m.position.set((a + c) / 2, H + 0.075, (b + d) / 2); // from just under the top of the walls: no slit of light between them
@@ -766,7 +792,60 @@ export class ApartmentEngine {
     });
   }
 
+  /** Where stairs go up through the ceiling. */
+  private wells(): Rect[] { return (this.spec.stairs ?? []).filter((s) => !s.below).map((s) => s.rect); }
+
+  private buildStairs(H: number, Hc: number): void {
+    const step = this.wallMat('#efece6');
+    const tread = this.cached('tread', () => surfaced(new THREE.MeshStandardMaterial({ color: '#a8794d', roughness: 0.55 }), 'wood', '#a8794d', { roughness: 0.55 }));
+    for (const s of this.spec.stairs ?? []) {
+      const g = buildStairs(s, H, Hc, { step, tread, steel: this.steel(), dark: this.cached('well', () => new THREE.MeshBasicMaterial({ color: '#1d1b19' })) });
+      g.updateMatrixWorld(true);
+      metreUVs(g);
+      fuseParts(g, false);
+      this.shell.add(g);
+      this.solidMeshes.push(g);
+    }
+  }
+
+  private steel(): THREE.Material {
+    return this.cached('rail-steel', () => new THREE.MeshStandardMaterial({ color: '#3c3f41', metalness: 0.6, roughness: 0.42 }));
+  }
+
+  private glassMat(): THREE.Material {
+    // plain see-through glass: the kind that bends what is behind it makes the whole home be drawn a second time, every frame
+    return this.cached('glass', () => this.clip(new THREE.MeshStandardMaterial({ color: '#e2edf0', roughness: 0.05, transparent: true, opacity: 0.14 })));
+  }
+
+  /** The open side of a balcony or a porch. */
+  private buildRailing(w: AptWall, openings: AptOpening[]): void {
+    const H = this.wallTop(), role = this.air.role(w);
+    const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+    const dir = new THREE.Vector3((w.b[0] - w.a[0]) / len, 0, (w.b[1] - w.a[1]) / len), normal = new THREE.Vector3(dir.z, 0, dir.x);
+    const z = w.rooms[0] === null ? -0.05 : w.rooms[1] === null ? 0.05 : 0; // just outside the balcony's floor
+    const group = new THREE.Group();
+    const box = (bw: number, h: number, d: number, x: number, y: number, bz: number, m: THREE.Material) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, h, d), m);
+      mesh.position.set(x, y + h / 2, bz);
+      mesh.castShadow = mesh.receiveShadow = true;
+      group.add(mesh);
+      return mesh;
+    };
+    const kerb = this.cached('kerb', () => new THREE.MeshStandardMaterial({ color: '#bdb8ac', roughness: 0.9 }));
+    if (role === 'railing') railing(box, w, len, openings, z, H, { kerb, steel: this.steel(), glass: this.glassMat() });
+    // a roof over it stands on posts at its free corners
+    if (w.rooms.some((r) => r && !this.air.sky(r))) w.extend.forEach((x, i) => { if (x > 0) box(0.13, H, 0.13, i ? len : 0, 0, z, kerb); });
+    if (!group.children.length) return;
+    fuseParts(group, false);
+    const m4 = new THREE.Matrix4().makeBasis(dir, new THREE.Vector3(0, 1, 0), normal);
+    m4.setPosition(w.a[0], 0, w.a[1]);
+    group.applyMatrix4(m4);
+    this.shell.add(group);
+    this.wallMeshes.push({ mesh: group, outward: null, center: new THREE.Vector3((w.a[0] + w.b[0]) / 2, H / 2, (w.a[1] + w.b[1]) / 2) });
+  }
+
   private buildWall(w: AptWall, openings: AptOpening[]): void {
+    if (!this.air.tall(w)) return this.buildRailing(w, openings);
     const H = this.wallTop();
     const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
     const dir = new THREE.Vector3((w.b[0] - w.a[0]) / len, 0, (w.b[1] - w.a[1]) / len);
@@ -783,7 +862,7 @@ export class ApartmentEngine {
     const skirtMat = this.cached('skirting', () => paintedMaterial('#f6f4ee', 0.4));
 
     const group = new THREE.Group();
-    group.userData['outsidePos'] = w.rooms[1] === null;
+    group.userData['outsidePos'] = this.air.outdoors(w.rooms[1]);
     // local frame: x along the wall from a, z along the normal → BoxGeometry's +z face looks at rooms[1]
     // `slim`: the end of the wall that reaches into the next one. A hair thinner and shorter than the wall, it stays inside
     // that one: ending on the very same plane, the two showed through each other in flickering stripes.
@@ -797,7 +876,7 @@ export class ApartmentEngine {
       if (slim || y0 > 0.001 || y1 < 0.3) return;
       // a skirting board along the foot of the wall, on each side that is a room
       for (const [room, v] of [[w.rooms[0], v0 - 0.008], [w.rooms[1], v1 + 0.008]] as [string | null, number][]) {
-        if (!room) continue;
+        if (this.air.outdoors(room)) continue;
         const board = new THREE.Mesh(new THREE.BoxGeometry(u1 - u0, 0.11, 0.016), skirtMat);
         board.position.set((u0 + u1) / 2, 0.055, v);
         board.receiveShadow = true;
@@ -815,7 +894,7 @@ export class ApartmentEngine {
       if (o.sill > 0) piece(s, e, 0, o.sill);
       piece(s, e, Math.min(H, o.sill + o.height), H);
       // cut walls: openings are cut too, and windows that start above the cut are just wall
-      if (o.sill < H - 0.08) this.buildOpening(group, { ...o, height: Math.min(o.height, H - o.sill) }, v0, v1, o.sill + o.height > H);
+      if (o.sill < H - 0.08) this.buildOpening(group, { ...o, height: Math.min(o.height, H - o.sill) }, v0, v1, o.sill + o.height > H, this.glazed(w, o));
       u = e;
     }
     piece(u, len + (w.extend[1] > 0 ? 0.0006 : 0), 0, H);
@@ -831,7 +910,7 @@ export class ApartmentEngine {
     group.applyMatrix4(m4);
     this.shell.add(group);
 
-    const outward = w.exterior ? normal.clone().multiplyScalar(w.rooms[0] === null ? -1 : 1) : null;
+    const indoors = this.air.indoorSide(w), outward = indoors === null ? null : normal.clone().multiplyScalar(indoors === 1 ? -1 : 1);
     this.wallMeshes.push({ mesh: group, outward, center: new THREE.Vector3((w.a[0] + w.b[0]) / 2, H / 2, (w.a[1] + w.b[1]) / 2) });
   }
 
@@ -860,7 +939,7 @@ export class ApartmentEngine {
       } else add(new THREE.BoxGeometry(0.05, 0.05, 0.006), plate, 0, 0.011);
     };
     for (const side of [1, -1] as const) {
-      if (!w.rooms[side > 0 ? 1 : 0]) continue;
+      if (this.air.outdoors(w.rooms[side > 0 ? 1 : 0])) continue;
       for (const o of openings) {
         if (o.type !== 'door') continue;
         const u = o.t + o.width / 2 + 0.17;
@@ -875,8 +954,13 @@ export class ApartmentEngine {
     }
   }
 
+  /** Doors to a balcony, and sliding doors to the garden, are glass: light comes in through them. */
+  private glazed(w: AptWall, o: AptOpening): boolean {
+    return this.air.role(w) === 'facade' && !o.entrance && (o.type === 'sliding' || (o.type === 'door' && w.rooms.some((r) => this.air.room(r))));
+  }
+
   /** Door leaf / glass / frames inside an opening, in the wall's local frame. */
-  private buildOpening(group: THREE.Group, o: AptOpening, v0: number, v1: number, cut = false): void {
+  private buildOpening(group: THREE.Group, o: AptOpening, v0: number, v1: number, cut = false, glazed = false): void {
     const s = o.t - o.width / 2, e = o.t + o.width / 2;
     const frameMat = this.cached('frame', () => this.clip(paintedMaterial('#f2f0ea', 0.45)));
     const add = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material) => {
@@ -889,8 +973,7 @@ export class ApartmentEngine {
     const vm = (v0 + v1) / 2, T = v1 - v0;
     const f = 0.045;
     if (o.type === 'window') {
-      // plain see-through glass: the kind that bends what is behind it makes the whole home be drawn a second time, every frame
-      const glass = this.cached('glass', () => this.clip(new THREE.MeshStandardMaterial({ color: '#e2edf0', roughness: 0.05, transparent: true, opacity: 0.14 })));
+      const glass = this.glassMat();
       // white satin frames: dark ones cut the view out of the wall like a picture stuck onto it
       const dark = this.cached('winframe', () => this.clip(new THREE.MeshStandardMaterial({ color: '#f3f2ee', roughness: 0.38 })));
       add(o.width + 0.06, 0.03, T + 0.09, o.t, o.sill - 0.026, vm, frameMat); // the sill board, a little proud of the wall
@@ -911,6 +994,52 @@ export class ApartmentEngine {
     if (o.type === 'opening') return;
     const leafMat = this.cached(o.entrance ? 'leaf-entrance' : 'leaf', () =>
       this.clip(paintedMaterial(o.entrance ? '#3f4a44' : '#f7f6f2', 0.42)));
+    if (o.type === 'garage') {
+      // a sectional door, shut: wide panels with a groove between them
+      const panel = this.cached('garage-door', () => paintedMaterial('#dcdad3', 0.5)), n = Math.max(1, Math.round((o.height - top) / 0.5)), h = (o.height - top) / n;
+      for (let i = 0; i < n; i++) {
+        add(o.width, h - 0.012, 0.045, o.t, i * h + 0.006, vm, panel);
+        const cells = Math.max(2, Math.round(o.width / 0.7));
+        for (let k = 0; k < cells; k++) add(o.width / cells - 0.12, h - 0.16, 0.065, s + (o.width / cells) * (k + 0.5), i * h + 0.08, vm, panel);
+      }
+      add(o.width, o.height - top, 0.03, o.t, 0, vm, this.steel());
+      add(o.width, 0.03, T, o.t, -0.029, vm, this.cached('kerb', () => new THREE.MeshStandardMaterial({ color: '#bdb8ac', roughness: 0.9 })));
+      return;
+    }
+    if (glazed) {
+      const glass = this.glassMat(), bar = this.cached('winframe', () => this.clip(new THREE.MeshStandardMaterial({ color: '#f3f2ee', roughness: 0.38 })));
+      const pane = (to: THREE.Object3D, w: number, x: number, z: number) => {
+        const h = o.height - top, put = (bw: number, bh: number, bd: number, bx: number, by: number, m: THREE.Material) => {
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m);
+          mesh.position.set(x + bx, by, z);
+          mesh.castShadow = m !== glass;
+          to.add(mesh);
+          return mesh;
+        };
+        for (const k of [-1, 1]) put(0.06, h, 0.04, k * (w / 2 - 0.03), h / 2, bar);
+        put(w - 0.12, 0.09, 0.04, 0, 0.045, bar);
+        if (!cut) put(w - 0.12, 0.06, 0.04, 0, h - 0.03, bar);
+        return put(w - 0.12, h - 0.1, 0.012, 0, h / 2 + 0.02, glass);
+      };
+      if (o.type === 'sliding') {
+        // one half slid most of the way behind the other
+        const half = o.width / 2 + 0.03;
+        pane(group, half, s + half / 2, vm - 0.024);
+        pane(group, half, s + half / 2 + o.width * 0.12, vm + 0.024);
+        return;
+      }
+      const swing = new THREE.Group(), lw = o.width - 0.02;
+      const glassPane = pane(swing, lw, lw / 2, 0);
+      const lever = this.cached('knob', () => new THREE.MeshStandardMaterial({ color: '#b9b4a8', metalness: 0.85, roughness: 0.28 }));
+      if (o.height > 1.7) for (const k of [-1, 1]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.018, 0.018), lever); l.position.set(lw - 0.08, 1.03, k * 0.05); swing.add(l); }
+      glassPane.userData['leaf'] = true;
+      this.doorLeaves.push(glassPane);
+      const inPos = !(group.userData['outsidePos'] as boolean);
+      swing.position.set(s + 0.01, 0, inPos ? v1 : v0);
+      swing.rotation.y = (inPos ? -1 : 1) * Math.PI * 0.46;
+      group.add(swing);
+      return;
+    }
     if (o.type === 'sliding') {
       const half = o.width / 2 + 0.03;
       add(half, o.height - top, 0.03, s + half / 2, 0, vm - 0.02, leafMat);
@@ -988,18 +1117,19 @@ export class ApartmentEngine {
     if (record) this.emitChange();
   }
 
-  /** Every window in an outside wall: its middle on the room's side, the way it faces into the room, and its size. */
+  /** Every window (and glass door) in an outside wall: its middle on the room's side, the way it faces into the room, and its size. */
   private windows(): WindowSpot[] {
     if (this.windowSpots) return this.windowSpots;
     const out: WindowSpot[] = [];
     for (const o of this.spec.openings) {
       const w = this.spec.walls.find((x) => x.id === o.wall);
-      if (!w || o.type !== 'window' || (w.rooms[0] === null) === (w.rooms[1] === null)) continue;
+      const side = w ? this.air.indoorSide(w) : null;
+      if (!w || side === null || (o.type !== 'window' && !this.glazed(w, o))) continue;
       const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1;
       const dx = (w.b[0] - w.a[0]) / len, dz = (w.b[1] - w.a[1]) / len;
-      const inward = w.rooms[0] === null ? 1 : -1; // the wall's normal (dz, dx) points at rooms[1]
+      const inward = side === 1 ? 1 : -1; // the wall's normal (dz, dx) points at rooms[1]
       const nx = dz * inward, nz = dx * inward;
-      out.push({ x: w.a[0] + dx * o.t + nx * 0.06, y: o.sill + o.height / 2, z: w.a[1] + dz * o.t + nz * 0.06, nx, nz, w: o.width, h: o.height, room: w.rooms[0] ?? w.rooms[1] });
+      out.push({ x: w.a[0] + dx * o.t + nx * 0.06, y: o.sill + o.height / 2, z: w.a[1] + dz * o.t + nz * 0.06, nx, nz, w: o.width, h: o.height, room: w.rooms[side] });
     }
     return (this.windowSpots = out);
   }
@@ -1047,7 +1177,7 @@ export class ApartmentEngine {
   /** Points the window lights at the windows nearest (x, z), those of `room` first. None in the views from above. */
   private aimWindowLights(x: number, z: number, room: string | null, fade = false): void {
     const n = this.view === 'room' ? WINDOW_LIGHTS[this.quality] : 0;
-    const lit = !this.outside; // out in the garden they stay in place but dark: the sky lights the home there
+    const lit = !this.openAir; // out in the garden or on the balcony they stay in place but dark: the sky lights the home there
     const k = INDOOR[this.time];
     const order = n ? [...this.windowRuns()].sort((p, q) => (p.room === room ? 0 : 100) + Math.hypot(p.x - x, p.z - z) - ((q.room === room ? 0 : 100) + Math.hypot(q.x - x, q.z - z))) : [];
     // a light that already stands at one of the wanted windows stays there; the others take the windows left over
@@ -1129,9 +1259,9 @@ export class ApartmentEngine {
     this.sun.intensity = s.sunI * (walk ? k.sun : 1);
     this.hemi.color.set(s.hemi);
     // where the window lights are switched off to keep up (the lowest picture quality), the light from above makes up for them
-    this.even.hemi = !walk ? s.hemiI : this.outside ? OUTDOOR_HEMI : k.hemi * (WINDOW_LIGHTS[this.quality] ? 1 : 1.7);
-    this.even.env = walk && !this.outside ? k.env : 0.45;
-    this.even.ground.set(walk && !this.outside ? BOUNCE_COLOR : 0xcfc4b6);
+    this.even.hemi = !walk ? s.hemiI : this.openAir ? OUTDOOR_HEMI : k.hemi * (WINDOW_LIGHTS[this.quality] ? 1 : 1.7);
+    this.even.env = walk && !this.openAir ? k.env : 0.45;
+    this.even.ground.set(walk && !this.openAir ? BOUNCE_COLOR : 0xcfc4b6);
     if (!fade) {
       this.hemi.intensity = this.even.hemi;
       this.scene.environmentIntensity = this.even.env;
@@ -1776,7 +1906,7 @@ export class ApartmentEngine {
     });
     let best: { x: number; z: number; yaw: number } | null = null, bestD = Infinity;
     for (const w of this.spec.walls) {
-      if (!w.rooms.includes(room.id)) continue;
+      if (!w.rooms.includes(room.id) || !this.air.tall(w)) continue;
       const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
       const openings = this.spec.openings.filter((o) => o.wall === w.id);
       for (let t = width / 2 + 0.15; t <= len - width / 2 - 0.15 + 1e-6; t += 0.1) {
@@ -1795,9 +1925,10 @@ export class ApartmentEngine {
   private windowSpot(room: AptRoom, kind: FurnitureId, depth: number, near?: [number, number]): { x: number; z: number; yaw: number; width: number; height: number } | null {
     const big = mainRect(room.rects);
     const [rx, rz] = near ?? [(big[0] + big[2]) / 2, (big[1] + big[3]) / 2];
+    if (this.air.room(room.id)) return null; // curtains hang on the inside
     let best: { x: number; z: number; yaw: number; width: number; height: number } | null = null, bestD = Infinity;
     for (const w of this.spec.walls) {
-      if (!w.rooms.includes(room.id)) continue;
+      if (!w.rooms.includes(room.id) || !this.air.tall(w)) continue;
       for (const o of this.spec.openings) {
         if (o.wall !== w.id || (o.type !== 'window' && o.type !== 'sliding')) continue;
         const p = this.onWall(w, o.t, room.id, depth);
@@ -1836,7 +1967,7 @@ export class ApartmentEngine {
     if (!room) return;
     let best: { w: AptWall; t: number; len: number } | null = null, bestD = Infinity;
     for (const w of this.spec.walls) {
-      if (!w.rooms.includes(room.id)) continue;
+      if (!w.rooms.includes(room.id) || !this.air.tall(w)) continue;
       const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1;
       const dx = (w.b[0] - w.a[0]) / len, dz = (w.b[1] - w.a[1]) / len;
       const t = THREE.MathUtils.clamp((f.x - w.a[0]) * dx + (f.z - w.a[1]) * dz, 0, len);
@@ -1905,6 +2036,7 @@ export class ApartmentEngine {
     const eps = 0.03;
     const corners: [number, number][] = [[b.x0 + eps, b.z0 + eps], [b.x1 - eps, b.z0 + eps], [b.x1 - eps, b.z1 - eps], [b.x0 + eps, b.z1 - eps], [f.x, f.z]];
     if (!corners.every(([x, z]) => this.roomAt(x, z))) return 'Keep the piece inside the room.';
+    if ((layer === 'ceiling' || f.kind === 'curtain') && this.air.sky(this.roomAt(f.x, f.z)?.id)) return 'There is no ceiling out here.';
     if (layer === 'wall' || layer === 'top') return '';
     if (layer === 'ceiling') {
       // two things cannot hang from the same patch of ceiling
@@ -1916,6 +2048,9 @@ export class ApartmentEngine {
       return clash ? 'Another piece is in the way.' : '';
     }
     // walls: a wall's centre line may not run through the piece (rugs may slide under doorways)
+    const over = (r: Rect) => r[0] < b.x1 - eps && r[2] > b.x0 + eps && r[1] < b.z1 - eps && r[3] > b.z0 + eps;
+    if (this.spec.stairs?.some((s) => over(s.rect))) return 'The stairs are in the way.';
+    if (layer !== 'rug' && this.spec.columns?.some(over)) return 'A column is in the way.';
     if (layer !== 'rug') {
       for (const w of this.spec.walls) {
         const wx0 = Math.min(w.a[0], w.b[0]), wx1 = Math.max(w.a[0], w.b[0]), wz0 = Math.min(w.a[1], w.b[1]), wz1 = Math.max(w.a[1], w.b[1]);
@@ -1923,7 +2058,7 @@ export class ApartmentEngine {
       }
       // doorways stay clear
       for (const o of this.spec.openings) {
-        if (o.type === 'window') continue;
+        if (!walkThrough(o)) continue;
         const w = this.spec.walls.find((x) => x.id === o.wall);
         if (!w) continue;
         const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
@@ -2028,14 +2163,14 @@ export class ApartmentEngine {
    * outside wall when the plan shows no entrance), and the point on the wall to look at.
    */
   private frontSpot(back: number): { x: number; z: number; lx: number; lz: number } {
-    const outer = this.spec.walls.filter((w) => w.exterior && (w.rooms[0] === null) !== (w.rooms[1] === null));
+    const outer = this.spec.walls.filter((w) => this.air.indoorSide(w) !== null);
     const length = (w: AptWall) => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1;
     const door = this.spec.openings.find((o) => o.entrance && outer.some((w) => w.id === o.wall));
     const w = (door && outer.find((x) => x.id === door.wall)) ?? [...outer].sort((p, q) => length(q) - length(p))[0];
     const [x0, z0, x1, z1] = this.spec.bounds;
     if (!w) return { x: (x0 + x1) / 2, z: z1 + back, lx: (x0 + x1) / 2, lz: (z0 + z1) / 2 };
     const len = length(w), dx = (w.b[0] - w.a[0]) / len, dz = (w.b[1] - w.a[1]) / len;
-    const out = w.rooms[0] === null ? -1 : 1; // the wall's normal (dz, dx) points at rooms[1]
+    const out = this.air.indoorSide(w) === 1 ? -1 : 1; // the wall's normal (dz, dx) points at rooms[1]
     const nx = dz * out, nz = dx * out;
     const t = door ? door.t : len / 2;
     const lx = w.a[0] + dx * t, lz = w.a[1] + dz * t;
@@ -2121,7 +2256,9 @@ export class ApartmentEngine {
 
   private setActiveRoom(id: string | null): void {
     if (this.activeRoom === id) return;
+    const sky = this.openAir;
     this.activeRoom = id;
+    if (sky !== this.openAir && this.sun) this.applyLight(this.view === 'room' && !this.anim); // onto the balcony, or back in
     // the window lights follow into the next room, softly for whoever walks there
     if (this.sun && !this.anim) {
       const who = this.avatarOn ? this.av : { x: this.camera.position.x, z: this.camera.position.z };
@@ -2130,6 +2267,9 @@ export class ApartmentEngine {
     }
     this.options.onRoomChange?.(id);
   }
+
+  /** Is whoever walks under the open sky: in the garden or on a balcony? */
+  private get openAir(): boolean { return this.outside || this.air.room(this.activeRoom); }
 
   private setOutside(on: boolean): void {
     if (this.outside === on) return;
@@ -2221,19 +2361,22 @@ export class ApartmentEngine {
    */
   private standable(x: number, z: number): boolean {
     const inside = !!this.roomAt(x, z);
+    const near = (r: Rect, d: number) => x > r[0] - d && x < r[2] + d && z > r[1] - d && z < r[3] + d;
+    if (this.spec.stairs?.some((s) => near(s.rect, 0.12)) || this.spec.columns?.some((r) => near(r, 0.18))) return false;
     if (!inside) {
       const [x0, z0, x1, z1] = this.spec.bounds;
       if (x < x0 - YARD || x > x1 + YARD || z < z0 - YARD || z > z1 + YARD) return false;
       if (this.spec.solids.some(([a, b, c, d]) => x > a - BODY && x < c + BODY && z > b - BODY && z < d + BODY)) return false;
     }
     for (const w of this.spec.walls) {
+      if (this.air.role(w) === 'edge') continue; // off the patio onto the grass
       const dx = w.b[0] - w.a[0], dz = w.b[1] - w.a[1];
       const len = Math.hypot(dx, dz) || 1;
       // seen from outside a wall is as long as it is built (corners are squared off) and as thick as it grows outwards
       const t = THREE.MathUtils.clamp(((x - w.a[0]) * dx + (z - w.a[1]) * dz) / len, inside ? 0 : -w.extend[0], inside ? len : len + w.extend[1]);
       const d = Math.hypot(x - (w.a[0] + (dx / len) * t), z - (w.a[1] + (dz / len) * t));
       if (d > (inside ? 0.24 : w.thickness + 0.24)) continue;
-      const door = this.spec.openings.some((o) => o.wall === w.id && o.type !== 'window' && Math.abs(t - o.t) < o.width / 2 - 0.12);
+      const door = this.spec.openings.some((o) => o.wall === w.id && walkThrough(o) && Math.abs(t - o.t) < o.width / 2 - 0.12);
       if (!door) return false;
     }
     return true;
@@ -2245,7 +2388,7 @@ export class ApartmentEngine {
     const zones: { x: number; z: number; ax: number; az: number; half: number }[] = [];
     for (const o of this.spec.openings) {
       const w = this.spec.walls.find((x) => x.id === o.wall);
-      if (!w || o.type === 'window') continue;
+      if (!w || !walkThrough(o)) continue;
       const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1;
       const ax = (w.b[0] - w.a[0]) / len, az = (w.b[1] - w.a[1]) / len;
       zones.push({ x: w.a[0] + ax * o.t, z: w.a[1] + az * o.t, ax, az, half: Math.max(0, o.width / 2 - 0.12 - BODY) });
@@ -2565,6 +2708,7 @@ export class ApartmentEngine {
     // through a doorway it looks from under the lintel: any higher and it would hang in the wall above the door
     const ex = bx * (dist + 0.3), ez = bz * (dist + 0.3);
     const doorway = this.spec.walls.some((w) => {
+      if (!this.air.tall(w)) return false; // the camera looks over a railing
       const ux = w.b[0] - w.a[0], uz = w.b[1] - w.a[1], ax = w.a[0] - this.av.x, az = w.a[1] - this.av.z, det = ex * uz - ez * ux;
       if (Math.abs(det) < 1e-9) return false;
       const s = (ax * uz - az * ux) / det, t = (ax * ez - az * ex) / det;

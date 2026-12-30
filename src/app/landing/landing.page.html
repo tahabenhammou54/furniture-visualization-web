@@ -166,6 +166,10 @@
           </button>
         }
       </div>
+      <div class="hero-cta center">
+        <button type="button" class="btn" (click)="goToApp()">Try one tool free <span class="arr">→</span></button>
+        <a routerLink="/tabs/subscription" class="btn btn--ghost">Unlock every tool</a>
+      </div>
     </div>
   </section>
 
@@ -250,6 +254,19 @@
           </div>
         </div>
       </div>
+
+      <h3 class="ex-h rv">Walk through one now. No account needed.</h3>
+      <div class="ex-grid">
+        @for (h of examples; track h.id) {
+          <a class="card tick ex rv" [routerLink]="['/tabs/home-tour', h.id]">
+            <span class="ex-img">
+              <img [src]="'assets/home-tour/' + h.id + '-3d.webp'" [alt]="h.name + ' in 3D, seen from above'" loading="lazy" />
+              <img class="ex-plan" [src]="'assets/home-tour/' + h.id + '-plan.webp'" [alt]="'Floor plan of the ' + h.name.toLowerCase()" loading="lazy" />
+            </span>
+            <span class="ex-body"><b>{{ h.name }}</b><span class="muted">{{ h.rooms }} rooms, {{ h.area }} m²</span><span class="aud-go">Step inside <span class="arr">→</span></span></span>
+          </a>
+        }
+      </div>
     </div>
   </section>
 
@@ -272,6 +289,9 @@
             <span class="aud-go">{{ a.cta }} <span class="arr">→</span></span>
           </a>
         }
+      </div>
+      <div class="hero-cta center">
+        <button type="button" class="btn" (click)="goToApp()">Try it on my own room <span class="arr">→</span></button>
       </div>
     </div>
   </section>
@@ -328,6 +348,9 @@
           </button>
         }
       </div>
+      <div class="hero-cta center">
+        <button type="button" class="btn" (click)="goToApp()">See my room in a new style <span class="arr">→</span></button>
+      </div>
     </div>
   </section>
 
@@ -354,12 +377,16 @@
                 <td class="muted">{{ p.billing }}</td>
                 <td>{{ p.redesigns }}</td>
                 <td>{{ p.tours }}</td>
-                <td class="go"><a routerLink="/tabs/subscription" class="lab link">Choose →</a></td>
+                <td class="go">@if (p.price === '$0') { <button type="button" class="lab link" (click)="goToApp()">Start free →</button> } @else { <a routerLink="/tabs/subscription" class="btn btn--row">Get {{ p.name }}</a> }</td>
               </tr>
             }
           </tbody>
         </table>
       </div></div>
+      <div class="hero-cta center">
+        <a routerLink="/tabs/subscription" class="btn">Get every tool from $5.99 <span class="arr">→</span></a>
+        <button type="button" class="btn btn--ghost" (click)="goToApp()">Try one tool free first</button>
+      </div>
     </div>
   </section>
 
@@ -398,6 +425,9 @@
         <div class="lab"><span class="idx">07</span> Questions</div>
         <h2>Asked,<br />answered.</h2>
         <p class="muted">Something else? Write to <a href="mailto:homesketchai@gmail.com" class="link">homesketchai&#64;gmail.com</a>.</p>
+        <div class="hero-cta">
+          <button type="button" class="btn" (click)="goToApp()">Try it and see <span class="arr">→</span></button>
+        </div>
       </div>
       <div class="faq rv">
         @for (f of faqs; track f.q; let i = $index) {
@@ -421,11 +451,21 @@
       <h2 class="cta-h">Your next room<br />starts with a photo.</h2>
       <div class="hero-cta">
         <button type="button" class="btn" (click)="goToApp()">Start designing free <span class="arr">→</span></button>
-        <a href="#styles" class="btn btn--ghost" (click)="go('styles', $event)">Browse styles</a>
+        <a routerLink="/tabs/home-tour/example-house" class="btn btn--ghost">Walk through an example home</a>
       </div>
     </div>
   </section>
 </main>
+
+<!-- On a phone: the way in stays at hand once the first screen is gone -->
+<div class="dock" [class.show]="docked()" [attr.inert]="docked() ? null : ''">
+  @if (currentUser()) {
+    <a routerLink="/tabs/home" class="btn">Open the studio <span class="arr">→</span></a>
+  } @else {
+    <button type="button" class="btn" (click)="goToApp()">Start free <span class="arr">→</span></button>
+  }
+  <a routerLink="/tabs/subscription" class="btn btn--ghost">Plans</a>
+</div>
 
 <!-- ═════ FOOTER ═════ -->
 <footer class="foot on-navy">

@@ -116,7 +116,7 @@
                     <button type="button" class="btn-solid wide" (click)="readAgain()" [disabled]="rereading() || scanning()">
                       <ion-icon name="sparkles-outline" [class.spin]="rereading()"></ion-icon>{{ rereading() ? 'Reading your plan and photos…' : 'Read my home again, more exactly' }}
                     </button>
-                    <p class="fine">{{ rereading() ? 'This takes a few minutes. You can keep looking around; the new home opens when it is ready.' : 'Our reading got better since this tour was made: furniture stands where your photos show it. Free, once.' }}</p>
+                    <p class="fine">{{ rereading() ? 'This takes a few minutes. You can keep looking around; the new home opens when it is ready.' : 'Our reading got better since this tour was made: furniture stands where your photos show it. Counts as one new tour.' }}</p>
                   }
                   @if (found() === undefined) {
                     <button type="button" class="btn-solid wide" (click)="findFurniture()" [disabled]="scanning()">
@@ -292,6 +292,13 @@
           </div>
         }
       </div>
+
+      @if (example() && spec() && !presenting() && !editing()) {
+        <div class="mine hud">
+          <span><strong>This is an example home.</strong> Yours is built from your floor plan and photos.</span>
+          @if (canUpgrade || mayBuild()) { <button type="button" (click)="buildMine()">Build my home</button> } @else { <em>3D tours come with a plan.</em> }
+        </div>
+      }
 
       <!-- Utility rail -->
       @if (spec()) {

@@ -238,6 +238,7 @@
             }
             @if (busy() === 'chat') { <div class="fp-msg fp-msg--wait"><span class="st-spin fp-ai__spin"></span>{{ 'fp.co.thinking' | t }}</div> }
           </div>
+          @if (auth.tryUsed('copilot')) { <app-upgrade-note feature="copilot" class="fp-chat__up" /> }
           <form class="fp-chat__form" (submit)="$event.preventDefault(); sendChat()">
             <textarea #chatInput rows="2" [attr.maxlength]="chatMax" [value]="chatText()" (input)="chatText.set(fieldValue($event))" (keydown)="onChatKey($event)"
                       [placeholder]="(hearing() ? 'fp.co.listening' : 'fp.co.placeholder') | t" [attr.aria-label]="'fp.co.title' | t" autocomplete="off"></textarea>
@@ -484,6 +485,7 @@
                 }
               </div>
               <label class="fp-check fp-ai__check"><input type="checkbox" [checked]="aiFurnish()" (change)="aiFurnish.set(fieldChecked($event))" [disabled]="busy() === 'ai'"><span>{{ 'fp.ai.furnish' | t }}</span></label>
+              <app-upgrade-note feature="plan-ai" />
               @if (aiError()) { <p class="fp-ai__error" role="alert">{{ aiError() }}</p> }
               <div class="fp-ai__foot">
                 <button type="button" class="st-btn st-btn--flare" (click)="generate()" [disabled]="busy() === 'ai'">
@@ -496,6 +498,7 @@
 
             @case ('import') {
               <p class="fp-ai__text">{{ 'fp.im.text' | t }}</p>
+              <app-upgrade-note feature="plan-import" />
               <button type="button" class="fp-im__drop" [class.has-file]="impPreview()" (click)="planFile.click()" [disabled]="busy() === 'import'">
                 @if (impPreview()) {
                   <img [src]="impPreview()" alt="">

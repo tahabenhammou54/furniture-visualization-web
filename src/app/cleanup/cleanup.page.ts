@@ -32,6 +32,7 @@ import { GenerateResponse, PresetRoom } from '../models/generation.model';
 import { ImageUploadCardComponent } from '../components/image-upload-card/image-upload-card.component';
 import { RoomGalleryComponent } from '../components/room-gallery/room-gallery.component';
 import { ResultActionsComponent } from '../components/result-actions/result-actions.component';
+import { UpgradeNoteComponent } from '../components/upgrade-note/upgrade-note.component';
 import { AiLoaderComponent } from '../components/ai-loader/ai-loader.component';
 import { resizeImage, urlToFile } from '../utils/image.utils';
 import { TranslatePipe } from '../pipes/translate.pipe';
@@ -45,7 +46,7 @@ export interface CleanupStep { id: string; labelKey: string; required: boolean; 
   standalone: true,
   imports: [
     CommonModule, FormsModule, IonContent, IonIcon,
-    ImageUploadCardComponent, RoomGalleryComponent, ResultActionsComponent, AiLoaderComponent, TranslatePipe,
+    ImageUploadCardComponent, RoomGalleryComponent, UpgradeNoteComponent, ResultActionsComponent, AiLoaderComponent, TranslatePipe,
   ],
   templateUrl: './cleanup.page.html',
   styleUrls: ['./cleanup.page.scss'],

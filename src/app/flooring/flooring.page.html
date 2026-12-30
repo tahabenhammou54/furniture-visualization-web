@@ -22,7 +22,7 @@
           } @else {
             <div class="credits-chip">
               <ion-icon name="flash-outline" class="text-amber-500 dark:text-amber-400 text-xs shrink-0"></ion-icon>
-              <span class="text-xs font-semibold text-amber-600 dark:text-amber-400 leading-none">{{ auth.dailyRemaining() }}/{{ auth.dailyLimit() }}</span>
+              <span class="text-xs font-semibold text-amber-600 dark:text-amber-400 leading-none">{{ (auth.tryUsed('flooring') ? 'try.used' : 'try.free') | t }}</span>
             </div>
           }
         }
@@ -147,7 +147,8 @@
                 </div>
                 <div class="mt-4">
                   <app-result-actions [imageUrl]="generationResult()!.imageUrl" [generationId]="generationResult()!.id"
-                    [showRegenerate]="true" (regenerate)="onRegenerate()" />
+                    [showRegenerate]="!auth.tryUsed('flooring')" (regenerate)="onRegenerate()" />
+                  @if (auth.tryUsed('flooring')) { <app-upgrade-note feature="flooring" /> }
                 </div>
               </div>
             } @else {
@@ -166,6 +167,7 @@
 
       <!-- Navigation -->
       @if (!isResultStep()) {
+        @if (isLastWizardStep()) { <app-upgrade-note feature="flooring" /> }
         <div class="step-nav" [class.step-nav--first]="currentStep() === 0">
           @if (currentStep() > 0) {
             <button type="button" class="nav-back-btn" (click)="goBack()">
@@ -183,10 +185,14 @@
               <ion-icon name="chevron-forward-outline"></ion-icon>
             </button>
           } @else {
-            <button type="button" class="generate-btn" [disabled]="!canGenerate()" (click)="onGenerateAndAdvance()">
-              <ion-icon name="sparkles-outline" class="text-lg"></ion-icon>
-              {{ 'flooring.generate' | t }}
-            </button>
+            @if (auth.tryUsed('flooring')) {
+              <button type="button" class="generate-btn" (click)="auth.openPlans()"><ion-icon name="lock-closed-outline" class="text-lg"></ion-icon>{{ 'un.upgrade' | t }}</button>
+            } @else {
+              <button type="button" class="generate-btn" [disabled]="!canGenerate()" (click)="onGenerateAndAdvance()">
+                <ion-icon name="sparkles-outline" class="text-lg"></ion-icon>
+                {{ 'flooring.generate' | t }}
+              </button>
+            }
           }
         </div>
       } @else if (!isGenerating()) {
@@ -196,10 +202,14 @@
             {{ 'flooring.new_design' | t }}
           </button>
           @if (!generationResult()) {
-            <button type="button" class="generate-btn" (click)="onGenerate()">
-              <ion-icon name="sparkles-outline" class="text-lg"></ion-icon>
-              {{ 'try_again' | t }}
-            </button>
+            @if (auth.tryUsed('flooring')) {
+              <button type="button" class="generate-btn" (click)="auth.openPlans()"><ion-icon name="lock-closed-outline" class="text-lg"></ion-icon>{{ 'un.upgrade' | t }}</button>
+            } @else {
+              <button type="button" class="generate-btn" (click)="onGenerate()">
+                <ion-icon name="sparkles-outline" class="text-lg"></ion-icon>
+                {{ 'try_again' | t }}
+              </button>
+            }
           }
         </div>
       }

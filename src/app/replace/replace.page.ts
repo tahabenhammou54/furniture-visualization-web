@@ -21,6 +21,7 @@ import { GenerateResponse, PresetRoom } from '../models/generation.model';
 import { PhotoPickerComponent } from '../components/photo-picker/photo-picker.component';
 import { RoomGalleryComponent } from '../components/room-gallery/room-gallery.component';
 import { ResultActionsComponent } from '../components/result-actions/result-actions.component';
+import { UpgradeNoteComponent } from '../components/upgrade-note/upgrade-note.component';
 import { AiLoaderComponent } from '../components/ai-loader/ai-loader.component';
 import { resizeImage, urlToFile } from '../utils/image.utils';
 import { TranslatePipe } from '../pipes/translate.pipe';
@@ -35,7 +36,7 @@ export interface WizardStep { id: string; labelKey: string; required: boolean; }
   imports: [
     CommonModule, FormsModule, IonContent, IonIcon,
     PhotoPickerComponent, RoomGalleryComponent,
-    ResultActionsComponent, AiLoaderComponent, TranslatePipe,
+    UpgradeNoteComponent, ResultActionsComponent, AiLoaderComponent, TranslatePipe,
   ],
   templateUrl: './replace.page.html',
   styleUrls: ['./replace.page.scss'],

@@ -8,7 +8,7 @@ import {
   personOutline, person,
   settingsOutline, settings,
   cubeOutline, cube,
-  layersOutline,
+  layersOutline, statsChartOutline,
 } from 'ionicons/icons';
 import { filter } from 'rxjs/operators';
 import { TranslatePipe } from '../pipes/translate.pipe';
@@ -16,7 +16,7 @@ import { AuthService } from '../services/auth.service';
 import { AuthModalComponent } from '../components/auth-modal/auth-modal.component';
 import { PromoPopupComponent } from '../components/promo-popup/promo-popup.component';
 
-const TAB_ROUTES = ['/tabs/home', '/tabs/history', '/tabs/profile', '/tabs/settings'];
+const TAB_ROUTES = ['/tabs/home', '/tabs/history', '/tabs/profile', '/tabs/settings', '/tabs/admin'];
 
 @Component({
   selector: 'app-tabs',
@@ -37,7 +37,7 @@ export class TabsPage {
       personOutline, person,
       settingsOutline, settings,
       cubeOutline, cube,
-      layersOutline,
+      layersOutline, statsChartOutline,
     });
 
     const router = inject(Router);

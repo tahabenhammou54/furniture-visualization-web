@@ -22,6 +22,13 @@
       </ion-tab-button>
     }
 
+    @if (auth.isAdmin()) {
+      <ion-tab-button tab="admin" href="/tabs/admin">
+        <ion-icon name="stats-chart-outline"></ion-icon>
+        <ion-label>Admin</ion-label>
+      </ion-tab-button>
+    }
+
     <ion-tab-button tab="settings" href="/tabs/settings">
       <ion-icon name="settings-outline"></ion-icon>
       <ion-label>{{ 'tabs.settings' | t }}</ion-label>

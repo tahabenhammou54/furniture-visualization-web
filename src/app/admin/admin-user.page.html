@@ -1,0 +1,68 @@
+<ion-content [fullscreen]="true">
+  <div class="ad">
+    <a class="ad-link" routerLink="/tabs/admin">← All accounts</a>
+    @if (error()) { <p class="ad-error" role="alert">{{ error() }}</p> }
+    @if (data(); as d) {
+      <header class="ad-head">
+        <div>
+          <h1>{{ d.user.name || d.user.email }}</h1>
+          <p>{{ d.user.email }} · joined {{ d.user.joined | date: 'd MMM y' }}{{ d.user.google ? ' with Google' : '' }} · {{ d.user.verified ? 'email confirmed' : 'email not confirmed' }}</p>
+        </div>
+        <button type="button" class="ad-btn" (click)="refresh()">Refresh</button>
+      </header>
+
+      <div class="ad-tiles">
+        <div class="tile"><span>Plan</span><strong class="cap">{{ d.user.tester ? 'Team' : d.user.plan }}</strong><small>@if (d.user.planUntil && d.user.plan !== 'free') { until {{ d.user.planUntil | date: 'd MMM y' }} } @else if (d.freeTryUsed !== null) { {{ d.freeTryUsed ? 'free try used' : 'free try not used yet' }} } @else { no limits }</small></div>
+        <div class="tile"><span>AI uses</span><strong>{{ count(d.total.uses) }}</strong><small>{{ d.total.failed }} failed, {{ d.total.refused }} refused</small></div>
+        <div class="tile"><span>AI cost</span><strong>{{ money(d.total.cost) }}</strong><small>since uses are written down</small></div>
+        <div class="tile"><span>Average time</span><strong>{{ time(d.total.avgMs) }}</strong><small>longest {{ time(d.total.maxMs) }}</small></div>
+        <div class="tile"><span>Designs</span><strong>{{ count(d.user.designs) }}</strong><small>pictures made</small></div>
+        <div class="tile"><span>Last use</span><strong class="sm">{{ d.user.lastUse ? (d.user.lastUse | date: 'd MMM') : '–' }}</strong><small>{{ d.user.lastUse ? (d.user.lastUse | date: 'HH:mm') : 'nothing yet' }}</small></div>
+      </div>
+
+      @if (d.features.length) {
+        <section class="ad-card">
+          <h2>Tools used</h2>
+          <div class="ad-scroll"><table>
+            <thead><tr><th>Tool</th><th class="n">Uses</th><th class="n">Failed</th><th class="n">Refused</th><th class="n">Average time</th><th class="n">Longest</th><th class="n">Cost</th></tr></thead>
+            <tbody>@for (f of d.features; track f.name) { <tr><th scope="row">{{ featureName(f.name) }}</th><td class="n">{{ f.uses }}</td><td class="n">{{ f.failed || '–' }}</td><td class="n">{{ f.refused || '–' }}</td><td class="n">{{ time(f.avgMs) }}</td><td class="n">{{ time(f.maxMs) }}</td><td class="n">{{ money(f.cost) }}</td></tr> }</tbody>
+          </table></div>
+        </section>
+      }
+
+      <section class="ad-card">
+        <h2>Pictures</h2>
+        @if (designsError()) { <p class="ad-error">The pictures could not be loaded.</p> }
+        <div class="shots">
+          @for (g of designs(); track g.id) {
+            <figure>
+              <div>
+                @if (g.before) { <a [href]="g.before" target="_blank" rel="noopener"><img [src]="g.before" alt="Before" loading="lazy" /></a> }
+                @if (g.after) { <a [href]="g.after" target="_blank" rel="noopener"><img [src]="g.after" alt="After" loading="lazy" /></a> }
+              </div>
+              <figcaption>{{ kindName(g.kind) }}{{ g.style ? ', ' + g.style : '' }}<small>{{ g.at | date: 'd MMM y, HH:mm' }}{{ g.model ? ', ' + g.model : '' }}</small></figcaption>
+            </figure>
+          } @empty { <p class="ad-none">No pictures yet.</p> }
+        </div>
+        @if (pages() > 1) {
+          <div class="ad-pages"><button type="button" class="ad-btn" [disabled]="page() <= 1" (click)="go(page() - 1)">Back</button><span>{{ page() }} of {{ pages() }}</span><button type="button" class="ad-btn" [disabled]="page() >= pages()" (click)="go(page() + 1)">Next</button></div>
+        }
+      </section>
+
+      @if (d.tours.length) {
+        <section class="ad-card">
+          <h2>3D Home Tours</h2>
+          <div class="ad-scroll"><table>
+            <thead><tr><th>Tour</th><th>Made</th><th>Result</th><th class="n">Photos</th><th class="n">Time to build</th></tr></thead>
+            <tbody>@for (t of d.tours; track t.id) { <tr><th scope="row">{{ t.name }}</th><td class="nw">{{ t.at | date: 'd MMM y, HH:mm' }}</td><td><span class="st st--{{ t.status === 'ready' ? 'done' : t.status }}">{{ t.status }}</span>@if (t.error) { <small>{{ t.error }}</small> }</td><td class="n">{{ t.photos }}</td><td class="n">{{ time(t.ms) }}</td></tr> }</tbody>
+          </table></div>
+        </section>
+      }
+    } @else if (!error()) { <p class="ad-note">Loading…</p> }
+
+    <section class="ad-card">
+      <h2>Every use, newest first</h2>
+      <app-jobs-table [user]="id" [round]="round()" />
+    </section>
+  </div>
+</ion-content>

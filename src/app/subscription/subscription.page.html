@@ -24,17 +24,21 @@
         <div class="hs-lab hs-rule mb-5"><span><b class="sub-idx">05</b> Pricing · Plans</span></div>
         <h1 class="sub-title">Design more, <span class="sub-accent">every day.</span></h1>
         <p class="sub-lede">
-          Up to 10 AI designs a day and up to 8 home tours in 3D a month,
+          Up to 10 AI designs a day and up to 5 home tours in 3D a month,
           from <strong class="sub-accent hs-num">$5.99</strong>.
         </p>
 
-        @if (isLoggedIn && !isSubscribed) {
+        @if (isLoggedIn && !isSubscribed && auth.freeTries()) {
           <div class="sub-chip mt-5">
             <ion-icon name="flash-outline"></ion-icon>
-            <span class="hs-num">{{ auth.dailyRemaining() }}/{{ auth.dailyLimit() }}</span> free generations left today
+            {{ (auth.tryOpen() ? 'try.free' : 'try.used') | t }}
           </div>
         }
       </div>
+
+      @if (why(); as w) {
+        <p class="sub-why" role="status"><ion-icon name="information-circle-outline"></ion-icon>{{ w | t }}</p>
+      }
 
       <!-- ── Plan Grid ── -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 lg:gap-4 mb-10" [class.lg:grid-cols-5]="shownPlans.length > 4" [class.lg:grid-cols-4]="shownPlans.length <= 4">

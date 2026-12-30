@@ -14,6 +14,7 @@ import {
 import { isPlatformBrowser } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { EXAMPLE_HOMES } from '../home-tour/examples';
 import { SeoService } from '../services/seo.service';
 import { AuthService } from '../services/auth.service';
 import { HOUSE_LEVELS, HOUSE_ROOMS, HOUSE_STYLES, HouseLevel, HouseState, HouseStyle } from './house-types';
@@ -107,13 +108,15 @@ export class LandingPage implements AfterViewInit, OnDestroy {
 
   /* ── 02 3D tour ── */
   readonly tourSpecs = [
-    { k: 'Input', v: 'Floor plan + up to 12 room photos' },
+    { k: 'Input', v: 'Floor plan + up to 6 room photos' },
     { k: 'Scale', v: 'Read from the printed dimensions' },
     { k: 'Grid', v: '2.5 cm' },
     { k: 'Views', v: '3D · Plan · Walk-in' },
     { k: 'Looks', v: '10 guest-ready styles' },
     { k: 'Repeatable', v: 'Same files, same home' },
   ];
+
+  readonly examples = EXAMPLE_HOMES;
 
   /* ── 03 process ── */
   readonly steps = [
@@ -139,16 +142,16 @@ export class LandingPage implements AfterViewInit, OnDestroy {
 
   /* ── 05 pricing (mirrors the subscription page and /pricing; credits as in the API's scripts/creem-setup.js) ── */
   readonly plans = [
-    { name: 'Free', price: '$0', billing: 'Free forever', redesigns: '1 credit a day', tours: '1 a month', note: '' },
-    { name: 'Weekly', price: '$5.99', billing: 'Billed weekly', redesigns: '50 credits a week (up to 10 a day)', tours: '4 a month', note: '' },
-    { name: 'Monthly', price: '$14.99', billing: 'Billed monthly', redesigns: '150 credits a month (up to 10 a day)', tours: '8 a month', note: '' },
-    { name: 'Yearly', price: '$129.99', billing: '$10.83 / month, billed yearly', redesigns: '1,800 credits a year (up to 10 a day)', tours: '8 a month', note: 'Save 28%' },
+    { name: 'Free', price: '$0', billing: 'Free forever', redesigns: 'One try with one tool', tours: 'Example homes', note: '' },
+    { name: 'Weekly', price: '$5.99', billing: 'Billed weekly', redesigns: '50 credits a week (up to 10 a day)', tours: '2 a week', note: '' },
+    { name: 'Monthly', price: '$14.99', billing: 'Billed monthly', redesigns: '120 credits a month (up to 10 a day)', tours: '5 a month', note: '' },
+    { name: 'Yearly', price: '$129.99', billing: '$10.83 / month, billed yearly', redesigns: '1,440 credits a year (up to 10 a day)', tours: '5 a month', note: 'Save 28%' },
   ];
 
   /* ── 07 questions (same text as the FAQ structured data) ── */
   open = signal<number | null>(0);
   readonly faqs = [
-    { q: 'Is HomeSketch AI free to use?', a: 'Yes, HomeSketch AI is free to start. You can redesign rooms, try different styles, and explore features at no cost. The free plan includes 1 design a day; paid plans include 10 a day and more 3D home tours.' },
+    { q: 'Is HomeSketch AI free to use?', a: 'Yes, HomeSketch AI is free to start. A free account can try one AI tool of your choice, once, and walk through the 3D example homes; paid plans open every tool, with up to 10 designs a day and 3D tours of your own home.' },
     { q: 'What types of rooms can HomeSketch AI redesign?', a: 'HomeSketch AI can redesign any room including living rooms, bedrooms, kitchens, bathrooms, home offices, exterior facades, and gardens.' },
     { q: 'How long does AI room redesign take?', a: 'AI room redesigns typically take only 20–40 seconds. Simply upload your photo, choose a style, and your redesign is ready in under a minute.' },
     { q: 'What design styles does HomeSketch AI support?', a: 'HomeSketch AI supports 20+ styles including Modern, Minimalist, Japandi, Luxury, Boho, Scandinavian, Industrial, Coastal, Mediterranean, Farmhouse, Art Deco, Rustic, Mid-Century, and more.' },
@@ -160,7 +163,13 @@ export class LandingPage implements AfterViewInit, OnDestroy {
 
   private io: IntersectionObserver | null = null;
   private spy: IntersectionObserver | null = null;
-  private onScroll = () => this.stuck.set(this.el.nativeElement.scrollTop > 8);
+  /** The button bar on phones: from the end of the first screen until the last one, which has its own buttons. */
+  docked = signal(false);
+  private onScroll = () => {
+    const { scrollTop, clientHeight, scrollHeight } = this.el.nativeElement;
+    this.stuck.set(scrollTop > 8);
+    this.docked.set(scrollTop > clientHeight * 0.9 && scrollTop < scrollHeight - clientHeight * 2.2);
+  };
 
   constructor(
     @Inject(PLATFORM_ID) private pid: object,

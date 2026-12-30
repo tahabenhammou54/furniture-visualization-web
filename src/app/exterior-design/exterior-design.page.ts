@@ -32,6 +32,7 @@ import { PhotoPickerComponent } from '../components/photo-picker/photo-picker.co
 import { ExteriorGalleryComponent } from '../components/exterior-gallery/exterior-gallery.component';
 import { StyleSelectorComponent } from '../components/style-selector/style-selector.component';
 import { ResultActionsComponent } from '../components/result-actions/result-actions.component';
+import { UpgradeNoteComponent } from '../components/upgrade-note/upgrade-note.component';
 import { AiLoaderComponent } from '../components/ai-loader/ai-loader.component';
 import { resizeImage, urlToFile } from '../utils/image.utils';
 import { TranslatePipe } from '../pipes/translate.pipe';
@@ -64,7 +65,7 @@ export interface WizardStep { id: string; labelKey: string; required: boolean; }
   imports: [
     CommonModule, FormsModule, IonContent, IonIcon,
     PhotoPickerComponent, ExteriorGalleryComponent, StyleSelectorComponent,
-    ResultActionsComponent, AiLoaderComponent, TranslatePipe, PalettePickerComponent,
+    UpgradeNoteComponent, ResultActionsComponent, AiLoaderComponent, TranslatePipe, PalettePickerComponent,
   ],
   templateUrl: './exterior-design.page.html',
   styleUrls: ['./exterior-design.page.scss'],

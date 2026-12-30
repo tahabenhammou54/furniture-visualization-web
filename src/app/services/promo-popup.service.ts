@@ -12,7 +12,7 @@ export class PromoPopupService {
     // Read subscription directly from the user object (avoids stale computed cache)
     const sub = (this.auth.currentUser as any)?.subscription;
     const isPro = sub && sub !== 'free';
-    if (isPro) return;
+    if (isPro || !this.auth.freeTries()) return; // a plan, or a test account
 
     setTimeout(() => {
       // Run inside Angular zone to guarantee change detection fires

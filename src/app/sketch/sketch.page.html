@@ -20,7 +20,7 @@
           } @else {
             <div class="credits-chip">
               <ion-icon name="flash-outline" class="text-xs shrink-0"></ion-icon>
-              <span class="leading-none hs-num">{{ auth.dailyRemaining() }}/{{ auth.dailyLimit() }}</span>
+              <span class="leading-none hs-num">{{ (auth.tryUsed('sketch') ? 'try.used' : 'try.free') | t }}</span>
             </div>
           }
         }
@@ -211,7 +211,8 @@
                 </div>
                 <div class="mt-4">
                   <app-result-actions [imageUrl]="generationResult()!.imageUrl" [generationId]="generationResult()!.id"
-                    [showRegenerate]="true" (regenerate)="onRegenerate()" />
+                    [showRegenerate]="!auth.tryUsed('sketch')" (regenerate)="onRegenerate()" />
+                  @if (auth.tryUsed('sketch')) { <app-upgrade-note feature="sketch" /> }
                 </div>
                 <div class="sketch-recap">
                   <span class="sketch-recap__grow"><strong>{{ pieceCount() }}</strong> {{ 'sketchpage.pieces_placed' | t }}</span>
@@ -235,6 +236,7 @@
 
       <!-- Navigation -->
       @if (!isResultStep()) {
+        @if (isLastWizardStep()) { <app-upgrade-note feature="sketch" /> }
         @if (blockReason(); as reason) {
           <p class="block-hint"><ion-icon name="information-circle-outline"></ion-icon>{{ reason | t }}</p>
         }
@@ -251,10 +253,14 @@
               <ion-icon name="chevron-forward-outline"></ion-icon>
             </button>
           } @else {
-            <button type="button" class="generate-btn" [disabled]="!canGenerate()" (click)="onGenerateAndAdvance()">
-              <ion-icon name="sparkles-outline" class="text-lg"></ion-icon>
-              {{ 'sketchpage.render' | t }}
-            </button>
+            @if (auth.tryUsed('sketch')) {
+              <button type="button" class="generate-btn" (click)="auth.openPlans()"><ion-icon name="lock-closed-outline" class="text-lg"></ion-icon>{{ 'un.upgrade' | t }}</button>
+            } @else {
+              <button type="button" class="generate-btn" [disabled]="!canGenerate()" (click)="onGenerateAndAdvance()">
+                <ion-icon name="sparkles-outline" class="text-lg"></ion-icon>
+                {{ 'sketchpage.render' | t }}
+              </button>
+            }
           }
         </div>
       } @else if (!isGenerating()) {
@@ -264,10 +270,14 @@
             {{ 'sketchpage.new_sketch' | t }}
           </button>
           @if (!generationResult()) {
-            <button type="button" class="generate-btn" (click)="onGenerate()">
-              <ion-icon name="sparkles-outline" class="text-lg"></ion-icon>
-              {{ 'try_again' | t }}
-            </button>
+            @if (auth.tryUsed('sketch')) {
+              <button type="button" class="generate-btn" (click)="auth.openPlans()"><ion-icon name="lock-closed-outline" class="text-lg"></ion-icon>{{ 'un.upgrade' | t }}</button>
+            } @else {
+              <button type="button" class="generate-btn" (click)="onGenerate()">
+                <ion-icon name="sparkles-outline" class="text-lg"></ion-icon>
+                {{ 'try_again' | t }}
+              </button>
+            }
           }
         </div>
       }

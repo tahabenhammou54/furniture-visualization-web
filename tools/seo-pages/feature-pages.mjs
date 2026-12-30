@@ -58,7 +58,7 @@ export const FEATURE_PAGES = [
     faq: [
       ['Is the floor plan maker really free?', 'Yes. Drawing, the 3D view and every export are free, and you can draw without an account. An account is only needed to save plans and to use the AI generator.'],
       ['Can I export my plan to AutoCAD?', 'Yes. Export as DXF and open it in AutoCAD or any CAD program that reads DXF.'],
-      ['Can the AI draw the plan for me?', 'Yes. Describe the home in a sentence or two (rooms, sizes, floors) and it draws a first plan you can edit. Signed-in accounts get a number of AI plans per day.'],
+      ['Can the AI draw the plan for me?', 'Yes. Describe the home in a sentence or two (rooms, sizes, floors) and it draws a first plan you can edit. A free account can use its one free try on it; paid plans include more.'],
       ['Can I draw a house with several floors?', 'Yes. Add as many floors as you need; each one shows the floor below as a guide.'],
       ['Metric or imperial?', 'Both. Switch units in the settings; sizes typed in feet and inches are understood too.'],
     ],

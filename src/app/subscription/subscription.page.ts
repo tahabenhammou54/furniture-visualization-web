@@ -10,6 +10,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { IonContent, IonIcon } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
@@ -25,6 +26,7 @@ import {
   personOutline,
   alertCircleOutline,
   refreshOutline,
+  informationCircleOutline,
 } from 'ionicons/icons';
 import { AuthService } from '../services/auth.service';
 import { CheckoutConfig, PaddleEvent, PaddleService } from '../services/paddle.service';
@@ -42,6 +44,8 @@ export interface PaymentRecord {
   plan: SubscriptionPlan | null;
   status: string;
 }
+
+const WHY = ['FREE_TRY_USED', 'PLAN_NEEDED', 'FREE_BUDGET', 'IP_LIMIT'];
 
 const PAYMENT_STATUS: Record<string, string> = {
   completed: 'sub.pay.completed',
@@ -141,6 +145,10 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
     'sub.feature.everywhere',
   ]);
 
+  /** Why a tool sent the person here (the server's code), said above the plans. */
+  private readonly query = toSignal(this.route.queryParamMap);
+  readonly why = computed(() => ((w) => (w && WHY.includes(w) ? `why.${w}` : null))(this.query()?.get('why')));
+
   selectedPlan = signal<SubscriptionPlan>('yearly');
   loading = signal(false);
   error = signal<string | null>(null);
@@ -188,6 +196,7 @@ export class SubscriptionPage implements AfterViewInit, OnDestroy {
       personOutline,
       alertCircleOutline,
       refreshOutline,
+      informationCircleOutline,
     });
   }
 

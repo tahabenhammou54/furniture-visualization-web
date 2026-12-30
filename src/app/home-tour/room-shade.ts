@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ApartmentSpec } from '../models/apartment.model';
+import { OpenAir, walkThrough } from './open-air';
 
 /** How far (m) the soft darkening in the corners of a room reaches. */
 const REACH = 0.6;
@@ -16,18 +17,19 @@ export class RoomShade {
   private readonly areas: THREE.DataTexture;
   private readonly uniforms: Record<string, THREE.IUniform>;
 
-  constructor(spec: ApartmentSpec) {
+  constructor(spec: ApartmentSpec, air = new OpenAir(spec)) {
     const [bx0, bz0, bx1, bz1] = spec.bounds;
     const x0 = bx0 - 0.5, z0 = bz0 - 0.5, w = Math.ceil((bx1 - bx0 + 1) / CELL), h = Math.ceil((bz1 - bz0 + 1) / CELL);
     // the standing stretches of every wall: up to its doorways, on past its windows
     const runs: [number, number, number, number, number][] = [];
     for (const wall of spec.walls) {
+      if (!air.tall(wall)) continue; // no dark corner along a railing
       const len = Math.hypot(wall.b[0] - wall.a[0], wall.b[1] - wall.a[1]) || 1;
       const dx = (wall.b[0] - wall.a[0]) / len, dz = (wall.b[1] - wall.a[1]) / len;
       const half = wall.exterior ? 0 : wall.thickness / 2; // outside walls grow outwards from this line
       let from = 0;
       const put = (to: number) => { if (to - from > 0.02) runs.push([wall.a[0] + dx * from, wall.a[1] + dz * from, wall.a[0] + dx * to, wall.a[1] + dz * to, half]); };
-      for (const o of spec.openings.filter((q) => q.wall === wall.id && q.type !== 'window').sort((p, q) => p.t - q.t)) {
+      for (const o of spec.openings.filter((q) => q.wall === wall.id && walkThrough(q)).sort((p, q) => p.t - q.t)) {
         put(o.t - o.width / 2);
         from = o.t + o.width / 2;
       }

@@ -65,7 +65,7 @@ export const PAGES = [
       ['Do I need design or 3D skills?', 'No. You need a photo of the room. The advanced controls are optional.'],
       ['Will it keep my windows and walls?', 'Yes. The AI is instructed to keep the architecture, the camera angle and the light direction of your photo, and to change the furnishing and finishes.'],
       ['Can I use my own furniture?', 'Yes. Upload photos of up to 8 pieces, or choose from the catalogue. With Sketch &amp; Place you decide exactly where each one goes.'],
-      ['Is it free?', 'Every account gets a free redesign every day. Paid plans raise the daily limit.'],
+      ['Is it free?', 'You can try one AI tool of your choice for free, no card needed. Paid plans open every tool, with design credits for up to 10 designs a day.'],
     ],
     related: ['airbnb-interior-design', 'furniture-visualizer', 'virtual-staging', '3d-home-tour'],
     audience: 'Homeowners and renters',
@@ -308,7 +308,7 @@ export const PAGES = [
     nav: '3D Home Tour',
     title: 'Floor Plan to 3D: Walk Through Your Home | HomeSketch AI',
     description:
-      'Turn a 2D floor plan and room photos into a furnished 3D home you can walk through. Real dimensions, the same result every time, and a free sample home.',
+      'Turn a 2D floor plan and room photos into a furnished 3D home you can walk through. Real dimensions, the same result every time, and free example homes to try.',
     kicker: '3D Home Tour · experimental',
     h1: 'Floor plan in. <span class="em">3D home out.</span>',
     lede:
@@ -316,10 +316,11 @@ export const PAGES = [
     cta: { label: 'Build a 3D tour', href: '/tabs/home-tour' },
     hero: { img: 'home-tour', w: 960, h: 644, alt: 'A blueprint floor plan of a two-bedroom apartment next to the same apartment as a furnished 3D model seen from above', caption: 'The plan sets the shape of the home. Photos set the look of each room.' },
     facts: [
-      ['Input', 'Floor plan image + up to 12 room photos'],
+      ['Input', 'Floor plan image + up to 6 room photos'],
       ['Output', 'Furnished 3D home, orbit and walk modes'],
       ['Status', 'Experimental, improving quickly'],
-      ['Try it', '<a href="/tabs/home-tour/showcase">Open the sample home</a>, no account needed'],
+      ['Try it', '<a href="/tabs/home-tour/example-house">Walk through an example home</a>, no account needed'],
+      ['Price', 'Your own home: with every <a href="/pricing">paid plan</a>. Example homes: free'],
     ],
     sections: [
       {
@@ -360,7 +361,7 @@ export const PAGES = [
     ],
     steps: [
       ['Upload the plan', 'A clear top-down plan works best. A listing screenshot is fine.'],
-      ['Add room photos', 'Optional, up to 12. They set each room&#39;s colours, floor and furniture.'],
+      ['Add room photos', 'Optional, up to 6. They set each room&#39;s colours, floor and furniture.'],
       ['Explore in 3D', 'Orbit, walk through, switch layouts and palettes, and compare versions.'],
     ],
     faq: [
@@ -368,7 +369,8 @@ export const PAGES = [
       ['Is it accurate to the centimetre?', 'It uses the printed dimensions, so room sizes follow the plan. Small details such as wall thickness are approximated. The feature is experimental.'],
       ['Do I need room photos?', 'No. Photos make each room look like the real one. Without them, rooms are furnished to suit their type.'],
       ['Does it run in the browser?', 'Yes. The tour runs in any modern browser, on desktop and mobile, and in the Android app.'],
-      ['Can I try it without uploading anything?', 'Yes. <a href="/tabs/home-tour/showcase">Open the sample home</a>: a furnished apartment you can orbit and walk through, with no account.'],
+      ['Can I try it without uploading anything?', 'Yes. Three furnished example homes are open to everyone, with no account: the <a href="/tabs/home-tour/showcase">sample home</a>, a <a href="/tabs/home-tour/example-apartment">city apartment</a> and a <a href="/tabs/home-tour/example-house">family house</a>.'],
+      ['Is it free?', 'Walking through the example homes is free. 3D tours of your own home come with every paid plan: 2 a week on the weekly plan, 5 a month on the monthly and yearly plans.'],
       ['I don&#39;t have a floor plan. What now?', 'Draw one in the free <a href="/floor-plan-maker">floor plan maker</a>, export it as an image, and upload it here.'],
     ],
     related: ['floor-plan-maker', 'airbnb-interior-design', 'architects', 'virtual-staging'],

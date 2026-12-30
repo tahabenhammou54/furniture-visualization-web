@@ -19,6 +19,7 @@ import { ToastService } from '../services/toast.service';
 import { I18nService } from '../services/i18n.service';
 import { CopilotTurn, DEFAULT_SETTINGS, FloorPlanService, PlanDraft, PlanImportQuota, PlanImportState, PlanSettings, SavedPlan } from '../services/floor-plan.service';
 import { TranslatePipe } from '../pipes/translate.pipe';
+import { UpgradeNoteComponent } from '../components/upgrade-note/upgrade-note.component';
 import { CAN_PRINT, saveFile } from '../home-tour/platform';
 import {
   ITEM_COLORS, Plan, PlanFloor, PlanItem, PlanNote, PlanOpening, PlanRoom, PlanWall, Pt, ROOM_COLORS, UNIT_LABEL, Units, add, addCorner,
@@ -89,7 +90,7 @@ const LINE_TOOLS = ['dim', 'line', 'dashed', 'dotted', 'arrow'];
 @Component({
   selector: 'app-floor-plan',
   standalone: true,
-  imports: [CommonModule, FormsModule, IonContent, IonIcon, TranslatePipe],
+  imports: [CommonModule, FormsModule, IonContent, IonIcon, TranslatePipe, UpgradeNoteComponent],
   templateUrl: './floor-plan.page.html',
   styleUrls: ['./floor-plan.page.scss'],
 })
@@ -1493,7 +1494,7 @@ export class FloorPlanPage implements OnDestroy {
       },
       error: (e) => {
         this.busy.set(null);
-        this.aiError.set(this.tr(e?.status === 429 ? 'fp.ai.limit' : e?.status === 400 ? 'fp.ai.short' : 'fp.ai.failed'));
+        this.aiError.set(this.tr(e?.status === 402 ? 'fp.try_used' : e?.status === 403 ? 'fp.need_email' : e?.status === 429 ? 'fp.ai.limit' : e?.status === 400 ? 'fp.ai.short' : 'fp.ai.failed'));
       },
     });
   }
@@ -1567,7 +1568,7 @@ export class FloorPlanPage implements OnDestroy {
       },
       error: (e) => fail(
         // a free account that has used its imports is also taken to the plans page (the app does that for every 402)
-        e?.status === 402 ? 'fp.im.limit_free' : e?.status === 429 ? 'fp.im.limit'
+        e?.status === 402 ? 'fp.im.limit_free' : e?.status === 403 ? 'fp.need_email' : e?.status === 429 ? 'fp.im.limit'
           : e?.status === 400 || e?.status === 415 ? 'fp.im.type' : e?.status === 413 ? 'fp.im.big' : 'fp.im.failed',
       ),
     });
@@ -1815,7 +1816,7 @@ export class FloorPlanPage implements OnDestroy {
       error: (e) => {
         // the second round failed: what the first one drew stands
         if (retry) { this.endChat({ ...msg, text: msg.text || this.tr('fp.co.error'), failed: retry.problems.length }, true, reshaped); return; }
-        this.endChat({ who: 'ai', text: this.tr(e?.status === 429 ? 'fp.co.limit' : e?.status === 422 ? 'fp.co.blocked' : 'fp.co.error'), error: true }, false, false);
+        this.endChat({ who: 'ai', text: this.tr(e?.status === 402 ? 'fp.try_used' : e?.status === 403 ? 'fp.need_email' : e?.status === 429 ? 'fp.co.limit' : e?.status === 422 ? 'fp.co.blocked' : 'fp.co.error'), error: true }, false, false);
       },
     });
   }

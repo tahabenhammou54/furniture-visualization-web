@@ -5,7 +5,7 @@ import { BehaviorSubject, Observable, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { StorageService } from './storage.service';
 import { AuthResponse } from '../models/api-response.model';
-import { AuthCredentials, RegisterDto, User } from '../models/user.model';
+import { AuthCredentials, FreeFeature, RegisterDto, User } from '../models/user.model';
 
 const TOKEN_KEY = 'auth_token';
 
@@ -17,25 +17,34 @@ export class AuthService {
 
   currentUser$ = this._currentUser$.asObservable();
   readonly credits = signal<number | null>(null);
-  readonly dailyGenerationCount = signal<number>(0);
+  private readonly user = signal<User | null>(null);
 
-  private static readonly DAILY_LIMITS: Record<string, number> = {
-    free: 1, weekly: 10, monthly: 10, yearly: 10, lifetime: 10,
-  };
+  /** The team's admin section is open to this account (the server checks every request again). */
+  readonly isAdmin = computed(() => this.user()?.admin === true);
 
-  readonly dailyLimit = computed(() => {
-    const plan = this.currentUser?.subscription || 'free';
-    return AuthService.DAILY_LIMITS[plan] ?? 1;
-  });
+  readonly isPro = computed(() => (this.user()?.subscription || 'free') !== 'free');
 
-  readonly isPro = computed(() => {
-    const plan = this.currentUser?.subscription || 'free';
-    return plan !== 'free';
-  });
+  /**
+   * A free account may try one AI tool, once, ever: the uses left of each feature (GET /auth/me). null for accounts
+   * that are not held by this (a plan, a test account) and while nobody is signed in.
+   */
+  readonly freeTries = computed(() => this.user()?.freeTries ?? null);
+  /** The one free try is still there, for any tool. */
+  readonly tryOpen = computed(() => ((t) => !!t && t.replace > 0 && t.cleanup > 0)(this.freeTries()));
 
-  readonly dailyRemaining = computed(() => {
-    return Math.max(0, this.dailyLimit() - this.dailyGenerationCount());
-  });
+  /** A free account that cannot use this feature any more: its try is used, or went to another tool. */
+  tryUsed(feature: FreeFeature): boolean {
+    const tries = this.freeTries();
+    return !!tries && !(tries[feature] > 0);
+  }
+
+  /** Free tries wait until the email address is confirmed. */
+  readonly emailPending = computed(() => this.user()?.emailVerified === false && !!this.freeTries());
+  /** The window that asks for the code (VerifyEmailComponent). */
+  readonly verifyOpen = signal(false);
+  /** The account it opened for by itself: once is enough. */
+  private askedFor?: string;
+
   isAuthenticated$ = this._currentUser$.asObservable().pipe(
     // map to boolean — consumers can use !!user
   );
@@ -94,6 +103,19 @@ export class AuthService {
     }
   }
 
+  sendEmailCode(): Observable<{ sent: boolean; verified: boolean }> {
+    return this.http.post<{ sent: boolean; verified: boolean }>(`${this.apiUrl}/auth/email-code`, {});
+  }
+
+  confirmEmail(code: string): Observable<{ verified: boolean }> {
+    return this.http.post<{ verified: boolean }>(`${this.apiUrl}/auth/confirm-email`, { code });
+  }
+
+  /** The button in the email carries the code itself. */
+  confirmEmailLink(t: string): Observable<{ verified: boolean }> {
+    return this.http.post<{ verified: boolean }>(`${this.apiUrl}/auth/confirm-email-link`, { t });
+  }
+
   forgotPassword(email: string): Observable<any> {
     return this.http.post(`${this.apiUrl}/users/forgot-password`, { email });
   }
@@ -143,6 +165,11 @@ export class AuthService {
     }
   }
 
+  /** The plans page. `why` is the server's reason for sending someone there. */
+  openPlans(why?: string): void {
+    this.router.navigate(['/tabs/subscription'], { queryParams: why ? { why } : {} });
+  }
+
   logout(): void {
     this.clearSession().then(() => {
       this.router.navigate(['/auth/login'], { replaceUrl: true });
@@ -166,7 +193,12 @@ export class AuthService {
   private setUser(user: User | null): void {
     this._currentUser$.next(user);
     this.credits.set(user?.credits ?? null);
-    this.dailyGenerationCount.set(user?.dailyGenerationCount ?? 0);
+    this.user.set(user);
+    if (user && this.emailPending() && this.askedFor !== user._id) {
+      this.askedFor = user._id;
+      this.verifyOpen.set(true);
+    }
+    if (!user) this.verifyOpen.set(false);
   }
 
   private async clearSession(): Promise<void> {

@@ -6,7 +6,9 @@
  */
 
 export type RoomType =
-  | 'living' | 'dining' | 'kitchen' | 'bedroom' | 'bathroom' | 'hallway' | 'closet' | 'laundry' | 'office' | 'balcony' | 'other';
+  | 'living' | 'dining' | 'kitchen' | 'bedroom' | 'bathroom' | 'hallway' | 'closet' | 'laundry' | 'office' | 'garage'
+  /** Everything under the open sky: balcony, terrace, patio, porch (the name tells which). */
+  | 'balcony' | 'other';
 
 export type FurnitureId =
   | 'sofa-3' | 'sofa-l' | 'armchair' | 'chair' | 'stool' | 'bench' | 'ottoman'
@@ -24,6 +26,18 @@ export type FurnitureId =
 export type FloorId = 'oak' | 'walnut' | 'light-wood' | 'marble' | 'terracotta' | 'grey-tile' | 'concrete' | 'carpet';
 
 export type Rect = [number, number, number, number]; // x0, z0, x1, z1
+
+/** A flight of stairs to the floor above: the floor it takes, and which way it climbs on the plan. */
+export interface AptStairs {
+  id: string;
+  room: string;
+  rect: Rect;
+  up: 'up' | 'down' | 'left' | 'right';
+  /** Turns back on itself over a landing. */
+  turn?: boolean;
+  /** Only leads to the floor below. */
+  below?: boolean;
+}
 
 export interface AptRoom {
   id: string;
@@ -48,7 +62,7 @@ export interface AptWall {
   extend: [number, number];
 }
 
-export type AptOpeningType = 'door' | 'sliding' | 'opening' | 'window';
+export type AptOpeningType = 'door' | 'sliding' | 'opening' | 'window' | 'garage';
 
 export interface AptOpening {
   id: string;
@@ -156,6 +170,9 @@ export interface ApartmentSpec {
   rooms: AptRoom[];
   walls: AptWall[];
   solids: Rect[];
+  /** Free-standing columns inside rooms. */
+  columns?: Rect[];
+  stairs?: AptStairs[];
   openings: AptOpening[];
   furniture: AptFurniture[];
   cameras: AptCamera[];
@@ -213,10 +230,13 @@ export interface ApartmentMedia {
   photoCount: number;
 }
 
-/** New tours allowed per rolling 30 days (GET /apartment/quota). */
+/** New tours the plan allows in its period (GET /apartment/quota). `days` is null for the one free tour. */
 export interface TourQuota {
   plan: string;
   used: number;
   limit: number;
   remaining: number;
+  days?: number | null;
+  /** Photos one tour may have. */
+  maxPhotos?: number;
 }

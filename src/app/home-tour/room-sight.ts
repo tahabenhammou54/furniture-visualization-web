@@ -1,4 +1,5 @@
 import { AptRoom, AptWall, ApartmentSpec } from '../models/apartment.model';
+import { OpenAir } from './open-air';
 
 interface Gate { rooms: [string | null, string | null]; ax: number; az: number; bx: number; bz: number }
 interface Pane { room: string; x: number; z: number; nx: number; nz: number }
@@ -21,8 +22,11 @@ const distance = (x: number, z: number, ax: number, az: number, bx: number, bz: 
 export class RoomSight {
   private readonly gates: Gate[] = [];
   private readonly panes: Pane[] = [];
+  /** Balconies and terraces: seen over their railing by whoever looks out on their side. */
+  private readonly open: AptRoom[];
 
-  constructor(spec: ApartmentSpec) {
+  constructor(spec: ApartmentSpec, air = new OpenAir(spec)) {
+    this.open = spec.rooms.filter((r) => air.room(r.id));
     const walls = new Map(spec.walls.map((w) => [w.id, w]));
     for (const o of spec.openings) {
       const w = walls.get(o.wall);
@@ -30,13 +34,15 @@ export class RoomSight {
       const len = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1;
       const dx = (w.b[0] - w.a[0]) / len, dz = (w.b[1] - w.a[1]) / len;
       const at = (t: number): [number, number] => [w.a[0] + dx * t, w.a[1] + dz * t];
-      const [r0, r1] = w.rooms;
+      if (o.type === 'garage') continue; // shut
+      const [r0, r1] = w.rooms, side = air.indoorSide(w);
       if (r0 && r1) {
         const [ax, az] = at(o.t - o.width / 2), [bx, bz] = at(o.t + o.width / 2);
         this.gates.push({ rooms: [r0, r1], ax, az, bx, bz });
-      } else if (r0 || r1) {
-        const [x, z] = at(o.t), out = r0 ? 1 : -1; // the wall's normal (dz, dx) points at its second room
-        this.panes.push({ room: (r0 ?? r1)!, x, z, nx: dz * out, nz: dx * out });
+      }
+      if (side !== null) {
+        const [x, z] = at(o.t), out = side === 0 ? 1 : -1; // the wall's normal (dz, dx) points at its second room
+        this.panes.push({ room: w.rooms[side]!, x, z, nx: dz * out, nz: dx * out });
       }
     }
     spec.rooms.forEach((r, i) => { for (const q of spec.rooms.slice(i + 1)) this.openBorders(r, q, spec.walls); });
@@ -70,6 +76,18 @@ export class RoomSight {
   from(x: number, z: number, room: string): Set<string> {
     const seen = new Set<string>();
     this.look(x, z, room, [0, TURN], seen, [room]);
+    // on a balcony: over the railing, into every window that faces this way, and onto the other balconies
+    if (this.open.some((r) => seen.has(r.id))) {
+      if (this.open.some((r) => r.id === room)) {
+        for (const r of this.open) seen.add(r.id);
+        for (const q of this.panes) if ((x - q.x) * q.nx + (z - q.z) * q.nz > 0) seen.add(q.room);
+      }
+    }
+    // out of a window onto a balcony on that side of the home
+    for (const p of this.panes) {
+      if (!seen.has(p.room)) continue;
+      for (const r of this.open) if (r.rects.some(([x0, z0, x1, z1]) => [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].some(([a, b]) => (a - p.x) * p.nx + (b - p.z) * p.nz > 0.1))) seen.add(r.id);
+    }
     // out of one window and in through another: only where the two outside walls face each other
     for (const p of this.panes) {
       if (!seen.has(p.room)) continue;
